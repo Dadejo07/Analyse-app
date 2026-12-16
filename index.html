@@ -207,7 +207,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -544,25 +544,35 @@ const VStore = {
   async opfs(){ try{ return navigator.storage && navigator.storage.getDirectory ? await navigator.storage.getDirectory() : null; }catch(e){ return null; } },
   idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('analyse-video',1); r.onupgradeneeded=()=>r.result.createObjectStore('v'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
   async idbDo(mode, fn){ const db=await this.idb(); return new Promise((res,rej)=>{ const st=db.transaction('v',mode).objectStore('v'); const r=fn(st); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
-  async get(id){
+  async get(id, size){
     const root=await this.opfs();
-    if(root){ try{ const fh=await root.getFileHandle('v-'+id); const f=await fh.getFile(); if(f.size>0) return f; }catch(e){} }
+    if(root){ try{ const fh=await root.getFileHandle('v-'+id); const f=await fh.getFile(); if(f.size>0 && (!size || f.size===size)) return f; }catch(e){} }
     try{ return await this.idbDo('readonly', st=>st.get(id)) || null; }catch(e){ return null; }
   },
   async put(id, file, onProgress){
+    // 1) in een worker, in stukjes van 8 MB (werkt in Safari)
+    if(window.Worker){
+      const r=await new Promise(res=>{ let wk;
+        try{ wk=new Worker('store-worker.js'); }catch(e){ return res({error:'geen worker'}); }
+        wk.onmessage=ev=>{ const d=ev.data; if(d.p!=null) onProgress&&onProgress(d.p); if(d.done){ wk.terminate(); res({ok:true}); } if(d.error){ wk.terminate(); res({error:d.error}); } };
+        wk.onerror=ev=>{ wk.terminate(); res({error:ev.message||'worker-fout'}); };
+        wk.postMessage({id, file}); });
+      if(r.ok) return 'opfs-worker';
+      console.warn('worker-opslag lukte niet:', r.error);
+    }
+    // 2) zonder worker, ook in stukjes
     const root=await this.opfs();
     if(root){ try{
       const fh=await root.getFileHandle('v-'+id,{create:true});
       if(fh.createWritable){
-        const w=await fh.createWritable(); let done=0;
-        const counter=new TransformStream({transform(chunk,ctl){ done+=chunk.byteLength; onProgress&&onProgress(done/file.size); ctl.enqueue(chunk); }});
-        await file.stream().pipeThrough(counter).pipeTo(w);
-        return 'opfs';
+        const w=await fh.createWritable(); const CH=8*1024*1024;
+        for(let off=0; off<file.size; off+=CH){ await w.write(await file.slice(off,off+CH).arrayBuffer()); onProgress&&onProgress(Math.min(1,(off+CH)/file.size)); }
+        await w.close(); return 'opfs';
       }
-      await root.removeEntry('v-'+id).catch(()=>{});
-    }catch(e){ try{ await root.removeEntry('v-'+id); }catch(_){} } }
-    onProgress&&onProgress(0.5);
-    await this.idbDo('readwrite', st=>st.put(file, id)); onProgress&&onProgress(1);
+    }catch(e){} try{ await root.removeEntry('v-'+id); }catch(_){} }
+    // 3) alleen kleine video's in IndexedDB
+    if(file.size>300e6) throw new Error('dit apparaat ondersteunt het bewaren van grote video\'s niet');
+    onProgress&&onProgress(0.5); await this.idbDo('readwrite', st=>st.put(file, id)); onProgress&&onProgress(1);
     return 'idb';
   },
   async del(id){
@@ -609,7 +619,7 @@ function startCoder(tlId){
   const m=S.matches.find(x=>x.id===t.matchId);
   if(!videoFiles[m.id]){
     if(m.stored){ $('#app').innerHTML='<h1>Video laden…</h1>'; $('#app').classList.remove('hidden'); coder.classList.add('hidden');
-      VStore.get(m.id).then(f=>{ if(view.name!=='code'||view.arg!==tlId) return;
+      VStore.get(m.id, m.storedSize).then(f=>{ if(view.name!=='code'||view.arg!==tlId) return;
         if(f){ videoFiles[m.id]={url:URL.createObjectURL(f),name:m.videoName,size:f.size,fromStore:true}; render(); }
         else { m.stored=false; saveMatch(m); askVideo(m,t); } });
       return; }
