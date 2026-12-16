@@ -114,6 +114,18 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 .tree li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
 #drawer{position:absolute}
+#plPanel{position:absolute;top:0;bottom:0;left:0;width:min(360px,85vw);background:var(--panel);border-right:1px solid var(--line);z-index:9;transform:translateX(-102%);transition:transform .25s;display:flex;flex-direction:column;padding:calc(var(--safe-t) + 10px) 12px calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px)}
+#plPanel.open{transform:none}
+#coder.pl-open.float #transport,#coder.pl-open.strip #transport{left:calc(min(360px,85vw) + 8px)}
+#plPanel .clip{display:flex;align-items:center;gap:8px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+#plPanel .clip:active{background:var(--panel2)}
+#plPanel .fold{display:flex;align-items:center;gap:8px;padding:12px 4px 6px;font-weight:600;cursor:pointer}
+#plBody{flex:1;overflow:auto;margin-top:8px}
+.player{width:min(960px,94vw)!important;padding:14px!important}
+.player video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block}
+.player .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.player .bar button.on{background:var(--accent);color:#fff}
+.player progress{flex:1;min-width:120px;height:6px;accent-color:var(--accent)}
 #selBar{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);min-height:52px}
 #selInfo{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 
@@ -160,6 +172,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
     <button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
     <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
+    <button id="plBtn">Playlists</button>
     <button id="drawerBtn">Tijdlijn</button>
   </div>
   <div id="transport">
@@ -176,6 +189,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
   </div>
   <div id="pad"></div>
   <div id="padTab" class="hidden">Codeblad</div>
+  <div id="plPanel"><div class="row"><b style="font-size:18px">Playlists</b><span class="spacer"></span><button class="small ghost" id="plClose">Sluiten</button></div><select id="plSel" style="margin-top:10px;width:100%"></select><div id="plBody"></div></div>
   <div id="drawerHandle"></div>
   <div id="drawer">
     <div id="drawerTop"></div>
@@ -193,7 +207,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -611,7 +625,7 @@ function startCoder(tlId){
   $('#opacity').value=S.settings.padOpacity;
   applyZoom(); applyLayout(); buildPad(); refreshStoreInfo(); closeDrawer(); updateSel(); loop();
 }
-function stopCoder(){ if(!C) return; vid.pause(); savePos(true); C=null; }
+function stopCoder(){ if(!C) return; $('#plPanel').classList.remove('open'); vid.pause(); savePos(true); C=null; }
 function askVideo(m, t){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Kies de video</h1>
     <p>Kies de video van <b>${esc(m.name)}</b> uit Bestanden:<br><span class="muted">${esc(m.videoName)} · ${fmt(m.duration)}</span></p>
@@ -967,7 +981,7 @@ function openMomentPanel(mo){
   $('#mpNewPl',mp).onclick=async()=>{ const n=await prompt2('Naam van de playlist', C.m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(C.m.id,n); await savePl(pl); openMomentPanel(mo); };
   mp.querySelectorAll('[data-newf]').forEach(x=>x.onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(!n) return; const pl=S.pls[x.dataset.newf]; pl.items.push(newFolder(n)); await savePl(pl); openMomentPanel(mo); });
   mp.querySelectorAll('[data-add]').forEach(x=>x.onclick=async()=>{ const pl=S.pls[x.dataset.add]; addToPlaylist(pl, x.dataset.f, mo, b); await savePl(pl);
-    toast('Toegevoegd aan '+pl.name); openMomentPanel(mo); });
+    toast('Toegevoegd aan '+pl.name); openMomentPanel(mo); if(plPanel.classList.contains('open')){ plOpenId=pl.id; renderPlPanel(); } });
 }
 
 /* ================= Playlists ================= */
@@ -1028,6 +1042,69 @@ function renderPlaylist(){
   document.querySelectorAll('[data-rm]').forEach(x=>x.onclick=async()=>{ const {arr,i}=listOf(x.dataset.rm); const n=arr[i];
     if(n.type===1 && n.children.length && !await ask('Map verwijderen?', `${esc(n.name)} met ${n.children.length} clips.`, 'Verwijder', true)) return;
     arr.splice(i,1); save(); });
+}
+
+
+/* ================= Playlist-zijpaneel en clipvenster ================= */
+const plPanel=$('#plPanel'); let plOpenId=null; const plCollapsed=new Set();
+new MutationObserver(()=>coder.classList.toggle('pl-open',plPanel.classList.contains('open'))).observe(plPanel,{attributes:true,attributeFilter:['class']});
+$('#plBtn').onclick=()=>{ plPanel.classList.contains('open') ? plPanel.classList.remove('open') : (renderPlPanel(), plPanel.classList.add('open')); };
+$('#plClose').onclick=()=>plPanel.classList.remove('open');
+$('#plSel').onchange=e=>{ plOpenId=e.target.value; renderPlPanel(); };
+function renderPlPanel(){
+  if(!C) return; const pls=playlistsOf(C.m.id);
+  if(!pls.find(p=>p.id===plOpenId)) plOpenId=pls.length?pls[pls.length-1].id:null;
+  $('#plSel').innerHTML=pls.map(p=>`<option value="${p.id}"${p.id===plOpenId?' selected':''}>${esc(p.name)}</option>`).join('');
+  $('#plSel').classList.toggle('hidden',!pls.length);
+  const pl=S.pls[plOpenId];
+  if(!pl){ $('#plBody').innerHTML='<p class="muted">Nog geen playlist. Open de tijdlijn, tik op een moment en kies <b>＋ Nieuwe playlist</b>.</p>'; return; }
+  const flat=allClips(pl);
+  const clipRow=c=>`<div class="clip" data-ci="${flat.indexOf(c)}"><span class="dot" style="background:#${c.color}${c.color==='000000'?';outline:1px solid #ccc':''}"></span><span style="flex:1">${esc(c.name)}</span><span class="muted small">${(c.end-c.start).toFixed(0)} s</span></div>`;
+  $('#plBody').innerHTML = pl.items.map(n=> n.type===1
+    ? `<div class="fold" data-fold="${n.id}"><span>${plCollapsed.has(n.id)?'▸':'▾'}</span><span class="dot" style="background:#${n.color}"></span><span style="flex:1">${esc(n.name)}</span><span class="muted small">${n.children.length}</span></div>
+       ${plCollapsed.has(n.id)?'':`<div style="padding-left:18px">${n.children.map(clipRow).join('')||'<div class="muted small" style="padding:6px">Leeg</div>'}</div>`}`
+    : clipRow(n)).join('') || '<p class="muted">Deze playlist is nog leeg.</p>';
+  $('#plBody').querySelectorAll('[data-fold]').forEach(f=>f.onclick=()=>{ const id=f.dataset.fold; plCollapsed.has(id)?plCollapsed.delete(id):plCollapsed.add(id); renderPlPanel(); });
+  $('#plBody').querySelectorAll('[data-ci]').forEach(r=>r.onclick=()=>openClipPlayer(pl,+r.dataset.ci));
+}
+function openClipPlayer(pl, idx){
+  const flat=allClips(pl); if(!flat.length) return;
+  const wasPlaying=!vid.paused; vid.pause();
+  let i=clamp(idx,0,flat.length-1), loop=false, cont=false;
+  modal(`<div class="row"><h3 id="cpTitle" style="margin:0;flex:1"></h3><span class="muted small" id="cpPos"></span></div>
+    <video id="cpVid" playsinline webkit-playsinline style="margin-top:10px"></video>
+    <div class="bar"><button id="cpPrev">⏮</button><button id="cpPlay">▶︎</button><button id="cpNext">⏭</button>
+      <progress id="cpProg" max="1" value="0"></progress><span class="small muted" id="cpTime" style="font-variant-numeric:tabular-nums"></span></div>
+    <div class="bar"><button class="small" id="cpLoop">🔁 Herhalen</button><button class="small" id="cpCont">⏩ Doorspelen</button>
+      <select id="cpRate" class="small"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <span class="spacer"></span><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>`,
+  (m,close)=>{
+    m.classList.add('player'); const v=$('#cpVid',m); v.src=vid.currentSrc||vid.src; v.playbackRate=1;
+    const cur=()=>flat[i];
+    const load=(play)=>{ const c=cur(); $('#cpTitle',m).textContent=c.name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length;
+      const go=()=>{ v.currentTime=c.start; if(play) v.play().catch(()=>{}); };
+      if(v.readyState>=1) go(); else v.addEventListener('loadedmetadata',go,{once:true}); };
+    const tick=()=>{ if(!m.isConnected) return; const c=cur(); const t=v.currentTime;
+      $('#cpProg',m).value=clamp((t-c.start)/Math.max(0.1,c.end-c.start),0,1); $('#cpTime',m).textContent=fmt(Math.max(0,t-c.start))+' / '+fmt(c.end-c.start);
+      if(!v.paused && t>=c.end){ if(loop){ v.currentTime=c.start; } else if(cont && i<flat.length-1){ i++; load(true); } else { v.pause(); v.currentTime=c.end; } }
+      requestAnimationFrame(tick); };
+    v.onplay=()=>$('#cpPlay',m).textContent='❚❚'; v.onpause=()=>$('#cpPlay',m).textContent='▶︎';
+    $('#cpPlay',m).onclick=()=>{ const c=cur(); if(v.paused){ if(v.currentTime>=c.end-0.05||v.currentTime<c.start) v.currentTime=c.start; v.play().catch(()=>{}); } else v.pause(); };
+    $('#cpPrev',m).onclick=()=>{ if(i>0){ i--; load(true); } else load(true); };
+    $('#cpNext',m).onclick=()=>{ if(i<flat.length-1){ i++; load(true); } };
+    $('#cpLoop',m).onclick=e=>{ loop=!loop; e.currentTarget.classList.toggle('on',loop); };
+    $('#cpCont',m).onclick=e=>{ cont=!cont; e.currentTarget.classList.toggle('on',cont); };
+    $('#cpRate',m).onchange=e=>{ v.playbackRate=parseFloat(e.target.value); };
+    const done=()=>{ v.pause(); v.removeAttribute('src'); v.load(); close(); window.removeEventListener('keydown',kh,true); };
+    $('#cpClose',m).onclick=()=>{ done(); if(wasPlaying) vid.play().catch(()=>{}); };
+    $('#cpGo',m).onclick=()=>{ const c=cur(); done(); plPanel.classList.remove('open'); vid.currentTime=c.start;
+      const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
+    m.parentNode.onclick=e=>{ if(e.target===m.parentNode){ done(); } };
+    const kh=e=>{ if(e.key==='Escape'){ e.preventDefault(); done(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
+      else if(e.key==='ArrowRight'){ e.preventDefault(); $('#cpNext',m).click(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#cpPrev',m).click(); } };
+    window.addEventListener('keydown',kh,true);
+    load(true); requestAnimationFrame(tick);
+  });
 }
 
 /* ================= Start ================= */
