@@ -145,6 +145,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
     <button id="undoBtn" title="Laatste moment ongedaan maken">↶ Ongedaan</button>
     <button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
+    <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
     <button id="drawerBtn">Tijdlijn</button>
   </div>
   <div id="transport">
@@ -178,7 +179,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -225,7 +226,7 @@ const DB = {
 /* ================= Staat ================= */
 const DEFAULT_SETTINGS = {
   pauseAfterTap:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
-  keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'' },
+  keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'' },
   landscapeLayout:'float', padOpacity:0.9
 };
 const S = { settings:null, sheets:[], matches:[], tls:{} };
@@ -243,6 +244,9 @@ const saveSheets = () => DB.set('sheets', S.sheets);
 const saveMatch = m => DB.set('match:'+m.id, m);
 const saveTl = t => DB.set('tl:'+t.id, t);
 const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
+// vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
+function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
+const rowsOf = t => [startRow(t), ...t.sheet.buttons];
 const tlName = (t,m) => baseName(m.videoName)+' V'+t.version;
 
 async function load(){
@@ -421,7 +425,7 @@ function renderSettings(){
   const st=S.settings;
   const keyRow=(label,get,set)=>({label,get,set});
   const keys=[ keyRow('Snelheidspedaal',()=>st.pedalKey,v=>st.pedalKey=v), keyRow('Play / pauze',()=>st.keys.play,v=>st.keys.play=v),
-    keyRow('5 s terug',()=>st.keys.back,v=>st.keys.back=v), keyRow('5 s vooruit',()=>st.keys.fwd,v=>st.keys.fwd=v), keyRow('Ongedaan maken',()=>st.keys.undo,v=>st.keys.undo=v) ];
+    keyRow('5 s terug',()=>st.keys.back,v=>st.keys.back=v), keyRow('5 s vooruit',()=>st.keys.fwd,v=>st.keys.fwd=v), keyRow('Ongedaan maken',()=>st.keys.undo,v=>st.keys.undo=v), keyRow('Aftrap (Start)',()=>st.keys.start,v=>st.keys.start=v) ];
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Instellingen</h1>
     <h2>Coderen</h2>
     <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en label</label>
@@ -447,7 +451,7 @@ function renderSettings(){
 
 /* ================= Export en back-up ================= */
 function buildExport(t, m){
-  const rows = t.sheet.buttons.map(b=>({
+  const rows = rowsOf(t).filter(b=>b.id!=='__start'||t.moments.some(x=>x.b==='__start')).map(b=>({
     highlights: t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s).map(x=>{
       const h={uuid:x.uuid, start:x.s, end:x.e};
       if (x.l && x.l.length) h.events = x.l.map(name=>({name}));
@@ -590,7 +594,7 @@ function flash(id){ const el=pad.querySelector(`[data-b="${id}"]`); if(el){ el.c
 function codeTap(id){
   if(!C) return;
   if(document.querySelector('.modalbg')) return;
-  const b=C.t.sheet.buttons.find(x=>x.id===id); if(!b) return;
+  const b=rowsOf(C.t).find(x=>x.id===id); if(!b) return;
   const now=vid.currentTime, dur=vid.duration||C.m.duration;
   flash(id);
   if(b.mode==='toggle'){
@@ -606,11 +610,11 @@ function addMoment(b, s, e){
   const mo={uuid:uuid(), b:b.id, s:+s.toFixed(3), e:+Math.max(e,s+0.1).toFixed(3), c:'', l:[], made:Date.now()};
   C.t.moments.push(mo); saveTl(C.t);
   toast(`${b.name} · ${fmt(mo.s)}–${fmt(mo.e)}`);
-  if(S.settings.pauseAfterTap) editMoment(mo, true);
+  if(S.settings.pauseAfterTap && b.id!=='__start') editMoment(mo, true);
 }
 function editMoment(mo, fresh){
   const wasPlaying=!vid.paused; vid.pause();
-  const b=C.t.sheet.buttons.find(x=>x.id===mo.b)||{name:'?',color:'#888'};
+  const b=rowsOf(C.t).find(x=>x.id===mo.b)||{name:'?',color:'#888'};
   const labels=C.t.sheet.labels;
   const sel=new Set(mo.l||[]);
   const hasSR=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
@@ -645,11 +649,12 @@ function updateActive(){
 async function undo(){
   if(!C||!C.t.moments.length) return toast('Niets om ongedaan te maken');
   const last=C.t.moments.reduce((a,x)=>(x.made||0)>=(a.made||0)?x:a);
-  const b=C.t.sheet.buttons.find(x=>x.id===last.b);
+  const b=rowsOf(C.t).find(x=>x.id===last.b);
   C.t.moments=C.t.moments.filter(x=>x!==last); saveTl(C.t); if(C.selected===last) C.selected=null; updateSel();
   toast('Verwijderd: '+(b?b.name:'moment')+' '+fmt(last.s));
 }
 $('#undoBtn').onclick=undo;
+$('#startBtn').onclick=()=>codeTap('__start');
 $('#backBtn').onclick=()=>{ const id=C?C.m.id:null; go(id?'match':'home', id); };
 
 /* afspelen */
@@ -683,6 +688,7 @@ window.addEventListener('keydown', e=>{
   if(k===st.keys.back){ e.preventDefault(); skip(e.shiftKey?-10:-5); return; }
   if(k===st.keys.fwd){ e.preventDefault(); skip(e.shiftKey?10:5); return; }
   if(st.keys.undo && k===st.keys.undo){ e.preventDefault(); undo(); return; }
+  if(st.keys.start && k===st.keys.start){ e.preventDefault(); codeTap('__start'); return; }
 });
 window.addEventListener('keyup', e=>{
   if(!C) return; const st=S.settings;
@@ -726,7 +732,7 @@ function tlGeom(){ const w=cv.width/(window.devicePixelRatio||1), h=cv.height/(w
 const timeToX=(t,g)=>g.px+(t-vid.currentTime)*C.pps;
 function drawTimeline(){
   if(!C||!drawer.classList.contains('open')) return;
-  const dpr=window.devicePixelRatio||1, g=tlGeom(), T=vid.currentTime||0, btns=C.t.sheet.buttons;
+  const dpr=window.devicePixelRatio||1, g=tlGeom(), T=vid.currentTime||0, btns=rowsOf(C.t);
   const maxScroll=Math.max(0, btns.length*ROWH - (g.h-RULER)); C.scrollY=clamp(C.scrollY,0,maxScroll);
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,g.w,g.h);
   ctx.fillStyle='#1b1d21'; ctx.fillRect(0,0,g.w,g.h);
@@ -743,13 +749,13 @@ function drawTimeline(){
     if(i%2) { ctx.fillStyle='rgba(255,255,255,.025)'; ctx.fillRect(LBL,y,g.w-LBL,ROWH); }
     ctx.save(); ctx.beginPath(); ctx.rect(LBL,y,g.w-LBL,ROWH); ctx.clip();
     C.t.moments.forEach(mo=>{ if(mo.b!==b.id) return; const x0=timeToX(mo.s,g), x1=timeToX(mo.e,g); if(x1<LBL||x0>g.w) return;
-      ctx.fillStyle=b.color; ctx.globalAlpha=.9; ctx.fillRect(x0,y+4,Math.max(2,x1-x0),ROWH-8); ctx.globalAlpha=1;
+      ctx.fillStyle=b.color; ctx.globalAlpha=.9; ctx.fillRect(x0,y+4,Math.max(2,x1-x0),ROWH-8); ctx.globalAlpha=1; if(b.color==='#000000'){ ctx.strokeStyle='#e8e8ea'; ctx.lineWidth=1; ctx.strokeRect(x0+.5,y+4.5,Math.max(2,x1-x0)-1,ROWH-9); }
       if(mo.c||(mo.l&&mo.l.length)){ ctx.fillStyle=textColor(b.color); ctx.fillRect(x0+3,y+7,4,4); }
       if(C.selected===mo){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.strokeRect(x0+1,y+3,Math.max(2,x1-x0)-2,ROWH-6); } });
     if(C.t.open[b.id]!==undefined){ const x0=timeToX(Math.min(C.t.open[b.id],T)-b.pre,g), x1=timeToX(Math.max(C.t.open[b.id],T),g);
       ctx.strokeStyle=b.color; ctx.setLineDash([5,4]); ctx.lineWidth=2; ctx.strokeRect(x0,y+5,x1-x0,ROWH-10); ctx.setLineDash([]); }
     ctx.restore();
-    ctx.fillStyle='#24272c'; ctx.fillRect(0,y,LBL,ROWH); ctx.fillStyle=b.color; ctx.fillRect(0,y+4,5,ROWH-8);
+    ctx.fillStyle='#24272c'; ctx.fillRect(0,y,LBL,ROWH); ctx.fillStyle=b.color==='#000000'?'#e8e8ea':b.color; ctx.fillRect(0,y+4,5,ROWH-8);
     ctx.fillStyle='#e8e8ea'; ctx.font='13px -apple-system,sans-serif';
     let name=b.name; while(ctx.measureText(name).width>LBL-16 && name.length>3) name=name.slice(0,-2); if(name!==b.name) name+='…';
     ctx.fillText(name,11,y+ROWH/2);
@@ -781,7 +787,7 @@ function drawTimeline(){
   // zoeken max. één keer per beeld
   (function tick(){ if(pending!==null){ vid.currentTime=pending; pending=null; } requestAnimationFrame(tick); })();
   function tapAt(p){ const g=tlGeom(); if(p.y<RULER) return;
-    const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=C.t.sheet.buttons[i]; if(!b) return;
+    const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=rowsOf(C.t)[i]; if(!b) return;
     const t=vid.currentTime+(p.x-g.px)/C.pps; const tol=6/C.pps;
     const hits=C.t.moments.filter(mo=>mo.b===b.id && t>=mo.s-tol && t<=mo.e+tol);
     if(!hits.length){ C.selected=null; updateSel(); return; }
@@ -792,7 +798,7 @@ function updateSel(){
   if(!C) return; const mo=C.selected;
   $('#selEdit').classList.toggle('hidden',!mo); $('#selDel').classList.toggle('hidden',!mo);
   if(!mo){ $('#selInfo').innerHTML='<span class="muted">Tik op een blokje om naar dat moment te springen.</span>'; return; }
-  const b=C.t.sheet.buttons.find(x=>x.id===mo.b)||{name:'?'};
+  const b=rowsOf(C.t).find(x=>x.id===mo.b)||{name:'?'};
   $('#selInfo').innerHTML=`<b>${esc(b.name)}</b> · ${fmt(mo.s)}–${fmt(mo.e)}${mo.l&&mo.l.length?' · '+esc(mo.l.join(', ')):''}${mo.c?' · <span class="muted">'+esc(mo.c)+'</span>':''}`;
 }
 $('#selEdit').onclick=()=>{ if(C&&C.selected) editMoment(C.selected,false); };
