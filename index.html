@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Analyse">
+<meta name="theme-color" content="#111214">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Analyse</title>
+<style>
+/* ===== Kleuren: alles op één plek ===== */
+:root{
+  --bg:#111214; --panel:#1b1d21; --panel2:#24272c; --line:#33373e;
+  --text:#e8e8ea; --muted:#9a9ea6; --accent:#4f8cff; --danger:#ff5a52; --ok:#3ccf7a;
+  --playhead:#ff3b30;
+  --pad-opacity:0.9;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select{-webkit-user-select:text;user-select:text;font:inherit;color:inherit}
+button{font:inherit;color:inherit;border:0;background:var(--panel2);border-radius:12px;padding:12px 16px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.25)}
+button.primary{background:var(--accent);color:#fff}
+button.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button.small{padding:7px 11px;font-size:14px;border-radius:9px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+h1{font-size:26px;margin:0 0 16px}
+h2{font-size:19px;margin:22px 0 10px}
+input[type=text],input[type=number],textarea,select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+
+/* ===== Schermen ===== */
+#app{position:fixed;inset:0;padding:calc(var(--safe-t) + 16px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 20px);overflow:auto;-webkit-overflow-scrolling:touch}
+.home{display:grid;grid-template-columns:240px 1fr;gap:24px;height:100%}
+.menu{display:flex;flex-direction:column;gap:12px}
+.menu button{text-align:left;padding:18px 18px;font-size:18px}
+.menu .brand{font-size:22px;font-weight:700;margin:4px 0 10px}
+.list{display:flex;flex-direction:column;gap:10px;overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card.click{cursor:pointer}
+.card .title{font-size:18px;font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.topnav{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+@media (max-width:700px){.home{grid-template-columns:1fr}}
+
+/* codeblad-bouwer */
+.btnedit{display:grid;grid-template-columns:44px 1fr 120px 74px 74px 96px auto;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+.btnedit input[type=color]{width:44px;height:40px;border:0;padding:0;background:none;border-radius:8px}
+.btnedit .lbl{font-size:11px;color:var(--muted);display:block}
+@media (max-width:900px){.btnedit{grid-template-columns:44px 1fr 1fr;}}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.swatch{width:26px;height:26px;border-radius:7px;border:2px solid transparent;padding:0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:8px 14px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ===== Coderen ===== */
+#coder{position:fixed;inset:0;background:#000;overflow:hidden;touch-action:none}
+#vwrap{position:absolute;overflow:hidden;background:#000}
+#vid{width:100%;height:100%;object-fit:contain;transform-origin:0 0;display:block}
+#topbar{position:absolute;display:flex;gap:8px;align-items:center;z-index:5;padding:8px}
+#topbar button{background:rgba(36,39,44,.85);padding:9px 12px;font-size:15px}
+#title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-shadow:0 1px 3px #000}
+#transport{position:absolute;display:flex;gap:8px;align-items:center;z-index:5;padding:8px}
+#transport button{background:rgba(36,39,44,.85);min-width:52px;padding:12px 10px;font-size:16px}
+#transport #playBtn{min-width:64px;font-size:20px}
+#transport select{background:rgba(36,39,44,.85);border:0;padding:12px 8px}
+#timecode{font-variant-numeric:tabular-nums;font-size:15px;padding:0 6px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#pedalBtn{width:86px;height:86px;border-radius:50%!important;font-weight:700;font-size:20px!important;background:rgba(79,140,255,.25)!important;border:2px solid var(--accent)!important}
+#pedalBtn.on{background:var(--accent)!important;color:#fff}
+#pad{position:absolute;z-index:4;opacity:var(--pad-opacity);transition:opacity .4s}
+#pad.idle{opacity:calc(var(--pad-opacity) * .35)}
+.code{position:relative;border-radius:16px;font-weight:700;font-size:15px;line-height:1.1;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.5);border:3px solid transparent}
+.code .kbd{position:absolute;top:4px;right:7px;font-size:10px;opacity:.6;font-weight:500}
+.code .run{position:absolute;bottom:4px;left:0;right:0;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.code.active{border-color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,255,255,.35)}}
+.code.flash{filter:brightness(1.6)}
+#padTab{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:6;background:rgba(36,39,44,.9);border-radius:12px 0 0 12px;padding:22px 8px;writing-mode:vertical-rl;font-size:14px}
+#drawerHandle{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:180px;height:26px;z-index:7;display:flex;align-items:flex-start;justify-content:center;padding-top:9px}
+#drawerHandle::after{content:"";width:60px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+#drawer{position:absolute;left:0;right:0;bottom:0;height:42%;background:var(--panel);border-top:1px solid var(--line);z-index:8;transform:translateY(100%);transition:transform .25s;display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
+#drawer.open{transform:none}
+#coder.drawer-open.float #transport,#coder.drawer-open.strip #transport{bottom:calc(42% + 8px)}
+#coder.drawer-open.portrait #pad{bottom:42%}
+#coder.strip #drawer{right:250px}
+#coder.drawer-open #drawerHandle{display:none}
+#drawerTop{height:30px;display:flex;align-items:center;justify-content:center;flex:none}
+#drawerTop::after{content:"";width:60px;height:5px;border-radius:3px;background:var(--line)}
+#tlCanvas{flex:1;width:100%;touch-action:none;display:block}
+#selBar{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);min-height:52px}
+#selInfo{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+
+/* portret: video boven, codeblad eronder */
+#coder.portrait #topbar{top:var(--safe-t);left:0;right:0}
+#coder.portrait #vwrap{top:calc(var(--safe-t) + 56px);left:0;right:0;height:56.25vw}
+#coder.portrait #transport{top:calc(var(--safe-t) + 56px + 56.25vw);left:0;right:0;justify-content:center;flex-wrap:wrap}
+#coder.portrait #pad{top:calc(var(--safe-t) + 56px + 56.25vw + 112px);left:0;right:0;bottom:30px;padding:10px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:120px;gap:12px;overflow:auto;opacity:1}
+#coder.portrait #padTab{display:none}
+/* liggend, strook */
+#coder.strip #topbar{top:var(--safe-t);left:var(--safe-l);right:250px}
+#coder.strip #vwrap{top:0;left:0;right:250px;bottom:0}
+#coder.strip #transport{bottom:calc(var(--safe-b) + 26px);left:calc(var(--safe-l) + 4px)}
+#coder.strip #pad{top:0;right:0;bottom:0;width:250px;background:var(--panel);padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) 30px 10px;display:flex;flex-direction:column;gap:10px;overflow:auto;opacity:1}
+#coder.strip .code{min-height:72px;flex:none}
+#coder.strip #padTab{display:none}
+/* liggend, zwevend */
+#coder.float #topbar{top:var(--safe-t);left:var(--safe-l);right:var(--safe-r)}
+#coder.float #vwrap{inset:0}
+#coder.float #transport{bottom:calc(var(--safe-b) + 26px);left:calc(var(--safe-l) + 4px);flex-wrap:wrap;max-width:46vw}
+#coder.float #pad{right:0;bottom:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#coder.float #pad .code{position:absolute;width:96px;height:96px;border-radius:50%;pointer-events:auto;font-size:13px}
+#coder.float #pad.hiddenpad{display:none}
+
+/* modals */
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px;font-size:20px}
+.modal textarea{width:100%;min-height:90px;resize:vertical}
+.modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:100;transition:opacity .3s;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<section id="coder" class="hidden">
+  <div id="vwrap"><video id="vid" playsinline webkit-playsinline preload="auto"></video></div>
+  <div id="topbar">
+    <button id="backBtn">‹ Terug</button>
+    <span id="title"></span>
+    <span class="spacer"></span>
+    <button id="undoBtn" title="Laatste moment ongedaan maken">↶ Ongedaan</button>
+    <button id="layoutBtn"></button>
+    <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
+    <button id="drawerBtn">Tijdlijn</button>
+  </div>
+  <div id="transport">
+    <button id="pedalBtn">2×</button>
+    <button data-skip="-10">-10</button>
+    <button data-skip="-5">-5</button>
+    <button id="playBtn">▶︎</button>
+    <button data-skip="5">+5</button>
+    <button data-skip="10">+10</button>
+    <select id="rateSel">
+      <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <span id="timecode">00:00</span>
+  </div>
+  <div id="pad"></div>
+  <div id="padTab" class="hidden">Codeblad</div>
+  <div id="drawerHandle"></div>
+  <div id="drawer">
+    <div id="drawerTop"></div>
+    <canvas id="tlCanvas"></canvas>
+    <div id="selBar"><span id="selInfo" class="muted">Tik op een blokje om naar dat moment te springen.</span>
+      <button class="small hidden" id="selEdit">Bewerk</button>
+      <button class="small danger hidden" id="selDel">Verwijder</button>
+    </div>
+  </div>
+</section>
+
+<input type="file" id="fileVideo" accept="video/*,.mp4,.mov,.m4v" class="hidden">
+<input type="file" id="fileJson" accept=".json,application/json" class="hidden">
+<div id="toast" style="opacity:0"></div>
+
+<script>
+'use strict';
+const APP_VERSION = '1.0.0';
+
+/* ================= Hulpjes ================= */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function uuid(){
+  if (crypto.randomUUID) return crypto.randomUUID().toUpperCase();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+  const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return (h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)).toUpperCase();
+}
+const shortId = () => Math.random().toString(36).slice(2,10);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function fmt(t, frac){
+  t = Math.max(0, t||0); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=Math.floor(t%60);
+  let r = (h? h+':'+String(m).padStart(2,'0') : String(m).padStart(2,'0'))+':'+String(s).padStart(2,'0');
+  if (frac) r += ','+Math.floor((t%1)*10);
+  return r;
+}
+const baseName = n => String(n||'').replace(/\.[^.]+$/,'');
+function textColor(hex){
+  const c = hex.replace('#',''); const r=parseInt(c.slice(0,2),16), g=parseInt(c.slice(2,4),16), b=parseInt(c.slice(4,6),16);
+  return (0.299*r+0.587*g+0.114*b) > 150 ? '#111' : '#fff';
+}
+function keyName(k){
+  if (!k) return '—';
+  return ({' ':'Spatie','ArrowLeft':'←','ArrowRight':'→','ArrowUp':'↑','ArrowDown':'↓','PageDown':'PgDn','PageUp':'PgUp','Enter':'Enter'}[k]) || (k.length===1? k.toUpperCase(): k);
+}
+const normKey = e => e.key.length===1 ? e.key.toLowerCase() : e.key;
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>t.style.opacity=0, 2200); }
+
+/* ================= Opslag (IndexedDB) ================= */
+const DB = {
+  db:null,
+  open(){ return new Promise((res,rej)=>{ const r=indexedDB.open('analyse-app',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{this.db=r.result;res()}; r.onerror=()=>rej(r.error); }); },
+  tx(mode){ return this.db.transaction('kv',mode).objectStore('kv'); },
+  set(k,v){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').put(v,k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+  del(k){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').delete(k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+  all(){ return new Promise((res,rej)=>{ const out={}; const r=this.tx('readonly').openCursor();
+    r.onsuccess=()=>{ const c=r.result; if(c){ out[c.key]=c.value; c.continue(); } else res(out); }; r.onerror=()=>rej(r.error); }); }
+};
+
+/* ================= Staat ================= */
+const DEFAULT_SETTINGS = {
+  pauseAfterTap:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
+  keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'' },
+  landscapeLayout:'float', padOpacity:0.9
+};
+const S = { settings:null, sheets:[], matches:[], tls:{} };
+const videoFiles = {}; // matchId -> {url,name,size} (alleen deze sessie)
+
+function defaultSheet(){
+  const mk=(name,color,key)=>({id:shortId(),uuid:uuid(),name,color,mode:'toggle',pre:3,post:0,key});
+  return { id:shortId(), name:'Standaard', buttons:[
+    mk('Verdedigen','#F52400','1'), mk('Omschakeling V-A','#FDFA53','2'),
+    mk('Aanvallen','#71F44A','3'), mk('Omschakeling A-V','#73F8FC','4') ],
+    labels:['Nabespreking','Rustbespreking','Database','VAR'] };
+}
+const saveSettings = () => DB.set('settings', S.settings);
+const saveSheets = () => DB.set('sheets', S.sheets);
+const saveMatch = m => DB.set('match:'+m.id, m);
+const saveTl = t => DB.set('tl:'+t.id, t);
+const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
+const tlName = (t,m) => baseName(m.videoName)+' V'+t.version;
+
+async function load(){
+  await DB.open();
+  const all = await DB.all();
+  S.settings = Object.assign({}, DEFAULT_SETTINGS, all.settings||{});
+  S.settings.keys = Object.assign({}, DEFAULT_SETTINGS.keys, (all.settings||{}).keys||{});
+  S.sheets = all.sheets || [defaultSheet()];
+  if (!all.sheets) await saveSheets();
+  S.matches = Object.keys(all).filter(k=>k.startsWith('match:')).map(k=>all[k]).sort((a,b)=>b.created-a.created);
+  Object.keys(all).filter(k=>k.startsWith('tl:')).forEach(k=>S.tls[all[k].id]=all[k]);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+}
+
+/* ================= Modals ================= */
+function modal(html, onMount){
+  const bg=document.createElement('div'); bg.className='modalbg'; bg.innerHTML='<div class="modal">'+html+'</div>';
+  document.body.appendChild(bg); const close=()=>bg.remove(); onMount && onMount(bg.firstChild, close); return close;
+}
+function ask(title, text, okLabel='OK', danger=false){
+  return new Promise(res=>{ modal(`<h3>${esc(title)}</h3><div>${text}</div><div class="actions"><button class="ghost" data-a="0">Annuleren</button><button class="${danger?'danger':'primary'}" data-a="1">${esc(okLabel)}</button></div>`,
+    (m,close)=>m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{close();res(b.dataset.a==='1')})); });
+}
+function prompt2(title, value){
+  return new Promise(res=>{ modal(`<h3>${esc(title)}</h3><input type="text" style="width:100%" value="${esc(value)}"><div class="actions"><button class="ghost" data-a="0">Annuleren</button><button class="primary" data-a="1">Opslaan</button></div>`,
+    (m,close)=>{ const i=$('input',m); i.focus(); i.select();
+      const done=ok=>{close();res(ok?i.value.trim():null)};
+      m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>done(b.dataset.a==='1'));
+      i.onkeydown=e=>{ if(e.key==='Enter') done(true); }; }); });
+}
+function pickFile(input){
+  return new Promise(res=>{ input.value=''; input.onchange=()=>res(input.files[0]||null); input.click(); });
+}
+
+/* ================= Navigatie ================= */
+let view = {name:'home'};
+function go(name, arg){ view={name,arg}; render(); }
+function render(){
+  const app=$('#app');
+  $('#coder').classList.toggle('hidden', view.name!=='code');
+  app.classList.toggle('hidden', view.name==='code');
+  if (view.name!=='code') stopCoder();
+  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, settings:renderSettings, match:renderMatch, code:()=>startCoder(view.arg)})[view.name]();
+}
+
+/* ---------- Hoofdmenu ---------- */
+function renderHome(){
+  const items = S.matches.map(m=>{
+    const tls=tlsOf(m.id); const n=tls.reduce((a,t)=>a+t.moments.length,0);
+    return `<div class="card click" data-m="${m.id}"><div class="title">${esc(m.name)}</div>
+      <div class="muted small">${esc(m.videoName)}</div>
+      <div class="muted small" style="margin-top:6px">${new Date(m.created).toLocaleDateString('nl-NL')} · ${tls.length} tijdlijn${tls.length===1?'':'en'} · ${n} moment${n===1?'':'en'}</div></div>`;
+  }).join('') || '<div class="muted">Nog geen wedstrijden. Tik op <b>Nieuwe wedstrijd</b> en kies de video uit Bestanden.</div>';
+  $('#app').innerHTML = `<div class="home"><div class="menu"><div class="brand">Analyse</div>
+    <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
+    <button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
+    <div class="spacer"></div><div class="muted small">Versie ${APP_VERSION}</div></div>
+    <div><h1>Wedstrijden</h1><div class="list">${items}</div></div></div>`;
+  $('#newMatch').onclick=newMatch; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
+  document.querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>go('match', c.dataset.m));
+}
+
+function videoMeta(file){
+  return new Promise((res,rej)=>{ const v=document.createElement('video'); v.preload='metadata'; v.muted=true;
+    const url=URL.createObjectURL(file);
+    v.onloadedmetadata=()=>res({url,duration:v.duration}); v.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Video kan niet worden gelezen'))}; v.src=url; });
+}
+function chooseSheet(title){
+  return new Promise(res=>{
+    modal(`<h3>${esc(title)}</h3><div class="list">${S.sheets.map(s=>`<button data-s="${s.id}" style="text-align:left">${esc(s.name)} <span class="muted small">· ${s.buttons.length} knoppen</span></button>`).join('')}</div>
+      <div class="actions"><button class="ghost" data-x>Annuleren</button></div>`,
+      (m,close)=>{ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{close();res(S.sheets.find(s=>s.id===b.dataset.s))}); $('[data-x]',m).onclick=()=>{close();res(null)}; });
+  });
+}
+async function newMatch(){
+  const file = await pickFile($('#fileVideo')); if(!file) return;
+  let meta; try{ meta=await videoMeta(file); }catch(e){ return toast(e.message); }
+  const sheet = S.sheets.length===1 ? S.sheets[0] : await chooseSheet('Welk codeblad?'); if(!sheet) return;
+  const m = { id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
+  videoFiles[m.id] = {url:meta.url, name:file.name, size:file.size};
+  S.matches.unshift(m); await saveMatch(m);
+  const t = newTimeline(m, sheet); await saveTl(t);
+  go('code', t.id);
+}
+function newTimeline(m, sheet){
+  const v = tlsOf(m.id).reduce((a,t)=>Math.max(a,t.version),0)+1;
+  const t = { id:shortId(), matchId:m.id, version:v, created:Date.now(), sheet:JSON.parse(JSON.stringify(sheet)), moments:[], open:{} };
+  S.tls[t.id]=t; return t;
+}
+
+/* ---------- Wedstrijd ---------- */
+function renderMatch(){
+  const m = S.matches.find(x=>x.id===view.arg); if(!m) return go('home');
+  const tls = tlsOf(m.id);
+  $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Wedstrijden</button></div>
+    <h1>${esc(m.name)}</h1><div class="muted">Originele video: ${esc(m.videoName)} · ${fmt(m.duration)}</div>
+    <div class="row" style="margin-top:12px"><button id="rename">Naam wijzigen</button><button id="newTl">＋ Nieuwe tijdlijn</button><button id="backup">Back-up</button><span class="spacer"></span><button class="danger" id="delM">Verwijder wedstrijd</button></div>
+    <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
+      <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">Codeblad: ${esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
+      <span class="spacer"></span><button class="primary" data-code="${t.id}">Coderen</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>`;
+  $('#back').onclick=()=>go('home');
+  $('#rename').onclick=async()=>{ const n=await prompt2('Naam van de wedstrijd', m.name); if(n){ m.name=n; await saveMatch(m); render(); } };
+  $('#newTl').onclick=async()=>{ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return; const t=newTimeline(m,s); await saveTl(t); render(); };
+  $('#backup').onclick=()=>backupMatch(m);
+  $('#delM').onclick=async()=>{ if(!await ask('Wedstrijd verwijderen?', `Alle tijdlijnen van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`, 'Verwijder', true)) return;
+    for(const t of tlsOf(m.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); }
+    S.matches=S.matches.filter(x=>x!==m); await DB.del('match:'+m.id); go('home'); };
+  document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>go('code', b.dataset.code));
+  document.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>exportTl(S.tls[b.dataset.exp]));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ const t=S.tls[b.dataset.del];
+    if(!await ask('Tijdlijn verwijderen?', `${esc(tlName(t,m))} met ${t.moments.length} momenten wordt verwijderd.`, 'Verwijder', true)) return;
+    delete S.tls[t.id]; await DB.del('tl:'+t.id); render(); });
+}
+
+/* ---------- Codebladen ---------- */
+function renderSheets(){
+  $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Codebladen</h1>
+    <div class="row" style="margin-bottom:14px"><button class="primary" id="newS">＋ Nieuw codeblad</button></div>
+    <div class="list">${S.sheets.map(s=>`<div class="card"><div class="row"><div><div class="title">${esc(s.name)}</div>
+      <div class="row" style="gap:6px;margin-top:6px">${s.buttons.map(b=>`<span class="chip small" style="background:${b.color};color:${textColor(b.color)};border:0;padding:4px 10px">${esc(b.name)}</span>`).join('')}</div></div>
+      <span class="spacer"></span><button data-e="${s.id}">Bewerken</button><button data-c="${s.id}">Kopie</button>${S.sheets.length>1?`<button class="small danger" data-d="${s.id}">Verwijder</button>`:''}</div></div>`).join('')}</div>
+    <p class="muted small">Een tijdlijn bewaart zijn eigen kopie van het codeblad. Wijzigingen hier gelden voor nieuwe tijdlijnen.</p>`;
+  $('#back').onclick=()=>go('home');
+  $('#newS').onclick=async()=>{ const s={id:shortId(),name:'Nieuw codeblad',buttons:[],labels:[]}; S.sheets.push(s); await saveSheets(); go('sheet', s.id); };
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>go('sheet', b.dataset.e));
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{ const o=S.sheets.find(s=>s.id===b.dataset.c); const s=JSON.parse(JSON.stringify(o)); s.id=shortId(); s.name+=' (kopie)'; s.buttons.forEach(x=>{x.id=shortId();x.uuid=uuid()}); S.sheets.push(s); await saveSheets(); render(); });
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{ const s=S.sheets.find(x=>x.id===b.dataset.d); if(!await ask('Codeblad verwijderen?', esc(s.name), 'Verwijder', true)) return; S.sheets=S.sheets.filter(x=>x!==s); await saveSheets(); render(); });
+}
+const SWATCHES=['#F52400','#FDFA53','#71F44A','#73F8FC','#FF6251','#E32400','#FFA57D','#D6AB36','#96D35F','#016D8E','#008CB4','#00A3D7','#A8C5FE','#B07AFF','#FF7AD9','#FFFFFF','#888888','#000000'];
+function learnKey(cb){
+  const close = modal(`<h3>Druk op een toets</h3><p class="muted">Druk nu op de toets of het pedaal. Esc of Wissen haalt de toets weg.</p><div class="actions"><button class="ghost" data-clear>Wissen</button><button class="ghost" data-x>Annuleren</button></div>`, (m,c)=>{
+    $('[data-x]',m).onclick=()=>{off();c()}; $('[data-clear]',m).onclick=()=>{off();c();cb('')}; });
+  const h=e=>{ e.preventDefault(); e.stopPropagation(); off(); close(); cb(e.key==='Escape'?'':normKey(e)); };
+  const off=()=>window.removeEventListener('keydown',h,true);
+  window.addEventListener('keydown',h,true);
+}
+function renderSheetEdit(){
+  const s=S.sheets.find(x=>x.id===view.arg); if(!s) return go('sheets');
+  const save=()=>saveSheets();
+  $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Codebladen</button></div>
+    <h1><input type="text" id="sname" value="${esc(s.name)}" style="font-size:22px;font-weight:700;width:min(500px,100%)"></h1>
+    <h2>Knoppen</h2><div class="list" id="blist">${s.buttons.map((b,i)=>`
+      <div class="btnedit" data-i="${i}">
+        <input type="color" value="${b.color}" data-f="color">
+        <div><span class="lbl">Naam</span><input type="text" value="${esc(b.name)}" data-f="name" style="width:100%"></div>
+        <div><span class="lbl">Stand</span><select data-f="mode" style="width:100%"><option value="tap"${b.mode==='tap'?' selected':''}>Tik</option><option value="toggle"${b.mode==='toggle'?' selected':''}>Aan/uit</option></select></div>
+        <div><span class="lbl">Vóór (s)</span><input type="number" min="0" step="0.5" value="${b.pre}" data-f="pre" style="width:100%"></div>
+        <div><span class="lbl">Ná (s)</span><input type="number" min="0" step="0.5" value="${b.post}" data-f="post" style="width:100%"></div>
+        <div><span class="lbl">Sneltoets</span><button class="small" data-key style="width:100%">${esc(keyName(b.key))}</button></div>
+        <div class="row" style="gap:4px"><button class="small" data-up>↑</button><button class="small" data-down>↓</button><button class="small danger" data-rm>✕</button></div>
+        <div class="swatches" style="grid-column:1/-1">${SWATCHES.map(c=>`<button class="swatch" data-sw="${c}" style="background:${c}${c===b.color?';border-color:#fff':''}"></button>`).join('')}</div>
+      </div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button id="addB">＋ Knop toevoegen</button></div>
+    <h2>Labels</h2><p class="muted small" style="margin-top:-4px">Labels kies je na een tik bij een moment. In MyVA komen ze als label (event) op de clip.</p>
+    <div class="row" id="llist">${s.labels.map((l,i)=>`<span class="chip">${esc(l)} <button class="small ghost" data-lrm="${i}" style="padding:2px 7px">✕</button></span>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input type="text" id="newL" placeholder="Nieuw label"><button id="addL">＋ Label</button></div>`;
+  $('#back').onclick=()=>go('sheets');
+  $('#sname').onchange=e=>{s.name=e.target.value.trim()||'Codeblad';save()};
+  document.querySelectorAll('.btnedit').forEach(row=>{
+    const b=s.buttons[+row.dataset.i];
+    row.querySelectorAll('[data-f]').forEach(inp=>inp.onchange=()=>{ const f=inp.dataset.f; b[f]= (f==='pre'||f==='post') ? Math.max(0,parseFloat(String(inp.value).replace(',','.'))||0) : inp.value.trim? inp.value.trim(): inp.value; if(f==='color') b.color=inp.value.toUpperCase(); save(); if(f==='color') render(); });
+    row.querySelectorAll('[data-sw]').forEach(sw=>sw.onclick=()=>{b.color=sw.dataset.sw;save();render()});
+    $('[data-key]',row).onclick=()=>learnKey(k=>{b.key=k;save();render()});
+    $('[data-up]',row).onclick=()=>{const i=+row.dataset.i; if(i>0){[s.buttons[i-1],s.buttons[i]]=[s.buttons[i],s.buttons[i-1]];save();render()}};
+    $('[data-down]',row).onclick=()=>{const i=+row.dataset.i; if(i<s.buttons.length-1){[s.buttons[i+1],s.buttons[i]]=[s.buttons[i],s.buttons[i+1]];save();render()}};
+    $('[data-rm]',row).onclick=async()=>{ if(await ask('Knop verwijderen?', esc(b.name),'Verwijder',true)){ s.buttons.splice(+row.dataset.i,1); save(); render(); } };
+  });
+  $('#addB').onclick=()=>{ s.buttons.push({id:shortId(),uuid:uuid(),name:'Nieuwe knop',color:SWATCHES[s.buttons.length%SWATCHES.length],mode:'tap',pre:5,post:5,key:''}); save(); render(); };
+  const addL=()=>{ const v=$('#newL').value.trim(); if(v && !s.labels.includes(v)){ s.labels.push(v); save(); render(); } };
+  $('#addL').onclick=addL; $('#newL').onkeydown=e=>{if(e.key==='Enter')addL()};
+  document.querySelectorAll('[data-lrm]').forEach(b=>b.onclick=()=>{ s.labels.splice(+b.dataset.lrm,1); save(); render(); });
+}
+
+/* ---------- Instellingen ---------- */
+function renderSettings(){
+  const st=S.settings;
+  const keyRow=(label,get,set)=>({label,get,set});
+  const keys=[ keyRow('Snelheidspedaal',()=>st.pedalKey,v=>st.pedalKey=v), keyRow('Play / pauze',()=>st.keys.play,v=>st.keys.play=v),
+    keyRow('5 s terug',()=>st.keys.back,v=>st.keys.back=v), keyRow('5 s vooruit',()=>st.keys.fwd,v=>st.keys.fwd=v), keyRow('Ongedaan maken',()=>st.keys.undo,v=>st.keys.undo=v) ];
+  $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Instellingen</h1>
+    <h2>Coderen</h2>
+    <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en label</label>
+    <h2>Snelheidspedaal</h2>
+    <div class="card"><div class="row"><span>Stand</span><select id="pmode"><option value="toggle"${st.pedalMode==='toggle'?' selected':''}>Schakelen (indrukken aan, nog eens uit)</option><option value="hold"${st.pedalMode==='hold'?' selected':''}>Gaspedaal (snel zolang ingedrukt)</option></select>
+      <span>Snelheid</span><select id="pspeed">${[1.5,2,4].map(v=>`<option value="${v}"${st.pedalSpeed==v?' selected':''}>${String(v).replace('.',',')}×</option>`).join('')}</select></div></div>
+    <h2>Toetsen</h2><p class="muted small" style="margin-top:-4px">Voor een bluetooth-pedaal of presenter. Sneltoetsen voor codeknoppen stel je in bij het codeblad.</p>
+    <div class="list">${keys.map((k,i)=>`<div class="card row"><span>${k.label}</span><span class="spacer"></span><button data-k="${i}">${esc(keyName(k.get()))}</button></div>`).join('')}</div>
+    <h2>Indeling liggend</h2>
+    <div class="card row"><select id="layout"><option value="float"${st.landscapeLayout==='float'?' selected':''}>Zwevend (video schermvullend)</option><option value="strip"${st.landscapeLayout==='strip'?' selected':''}>Strook (kolom rechts)</option></select></div>
+    <h2>Back-up</h2>
+    <div class="card row"><button id="restore">Back-up terugzetten</button><span class="muted small">Zet een back-upbestand van een wedstrijd terug.</span></div>
+    <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
+  $('#back').onclick=()=>go('home');
+  $('#pause').onchange=e=>{st.pauseAfterTap=e.target.checked;saveSettings()};
+  $('#pmode').onchange=e=>{st.pedalMode=e.target.value;saveSettings()};
+  $('#pspeed').onchange=e=>{st.pedalSpeed=parseFloat(e.target.value);saveSettings()};
+  $('#layout').onchange=e=>{st.landscapeLayout=e.target.value;saveSettings()};
+  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>learnKey(k=>{keys[+b.dataset.k].set(k);saveSettings();render()}));
+  $('#restore').onclick=restoreBackup;
+  if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${(e.usage/1e6).toFixed(1)} MB. Video's worden niet opgeslagen, alleen je codering. App-versie ${APP_VERSION}.`; });
+}
+
+/* ================= Export en back-up ================= */
+function buildExport(t, m){
+  const rows = t.sheet.buttons.map(b=>({
+    highlights: t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s).map(x=>{
+      const h={uuid:x.uuid, start:x.s, end:x.e};
+      if (x.l && x.l.length) h.events = x.l.map(name=>({name}));
+      if (x.c && x.c.trim()) h.comment = x.c.trim();
+      return h; }),
+    color: b.color.replace('#','').toUpperCase(), uuid: b.uuid, name: b.name }));
+  return { uuid:uuid(), state:0,
+    version:{ creationDate:new Date().toISOString().replace(/\.\d+Z$/,'Z'), platform:{name:'iPadOS',version:'Analyse '+APP_VERSION}, application:{name:'MyVideoAnalyser',version:'4.1.7 (4109)'} },
+    name: tlName(t,m), rows, sortingMode:'By colour ascending' };
+}
+async function shareOrDownload(name, text){
+  const blob = new Blob([text], {type:'application/json'});
+  const file = new File([blob], name, {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file]}); return true; } catch(e){ if(e.name==='AbortError') return false; }
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000); return true;
+}
+async function exportTl(t){
+  const m=S.matches.find(x=>x.id===t.matchId);
+  const open=Object.keys(t.open||{}).length;
+  if (open && !await ask('Er loopt nog een knop', `${open} aan/uit-knop staat nog aan. Die wordt niet meegenomen. Toch exporteren?`, 'Exporteren')) return;
+  const name = tlName(t,m)+'.MyVAProject.json';
+  if (await shareOrDownload(name, JSON.stringify(buildExport(t,m)))) toast('Export klaar: '+name);
+}
+async function backupMatch(m){
+  const data={type:'analyse-app-backup', v:1, app:APP_VERSION, made:new Date().toISOString(), match:m, timelines:tlsOf(m.id)};
+  const d=new Date(); const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  await shareOrDownload(baseName(m.videoName)+' back-up '+stamp+'.json', JSON.stringify(data));
+}
+async function restoreBackup(){
+  const f=await pickFile($('#fileJson')); if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(e){ return toast('Dit bestand is geen geldige back-up'); }
+  if(d.type!=='analyse-app-backup'||!d.match) return toast('Dit bestand is geen back-up van deze app');
+  const exists=S.matches.find(x=>x.id===d.match.id);
+  if(exists && !await ask('Wedstrijd bestaat al', `${esc(exists.name)} staat al in de app. Vervangen door de back-up?`, 'Vervangen', true)) return;
+  if(exists){ for(const t of tlsOf(exists.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } S.matches=S.matches.filter(x=>x!==exists); }
+  S.matches.unshift(d.match); await saveMatch(d.match);
+  for(const t of d.timelines){ S.tls[t.id]=t; await saveTl(t); }
+  toast('Back-up teruggezet'); go('match', d.match.id);
+}
+
+/* ================= Coderen ================= */
+const vid=$('#vid'); const coder=$('#coder'); const pad=$('#pad');
+let C=null; // actieve codeersessie
+function startCoder(tlId){
+  const t=S.tls[tlId]; if(!t) return go('home');
+  const m=S.matches.find(x=>x.id===t.matchId);
+  if(!videoFiles[m.id]) return askVideo(m, t);
+  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:false, zoom:{s:1,x:0,y:0}};
+  $('#title').textContent = tlName(t,m);
+  if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
+  const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
+  if (vid.readyState>=1) seek(); else vid.addEventListener('loadedmetadata', seek, {once:true});
+  vid.playbackRate=1; $('#rateSel').value='1';
+  document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity);
+  $('#opacity').value=S.settings.padOpacity;
+  applyZoom(); applyLayout(); buildPad(); closeDrawer(); updateSel(); loop();
+}
+function stopCoder(){ if(!C) return; vid.pause(); savePos(true); C=null; }
+function askVideo(m, t){
+  $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Kies de video</h1>
+    <p>Kies de video van <b>${esc(m.name)}</b> uit Bestanden:<br><span class="muted">${esc(m.videoName)} · ${fmt(m.duration)}</span></p>
+    <button class="primary" id="pick">Video kiezen</button>`;
+  $('#app').classList.remove('hidden'); coder.classList.add('hidden');
+  $('#back').onclick=()=>go('match', m.id);
+  $('#pick').onclick=async()=>{
+    const f=await pickFile($('#fileVideo')); if(!f) return;
+    let meta; try{ meta=await videoMeta(f); }catch(e){ return toast(e.message); }
+    const sameName=f.name===m.videoName, sameLen=Math.abs(meta.duration-m.duration)<0.5;
+    if(!(sameName&&sameLen)){
+      const why=[!sameName?`de naam is anders (<b>${esc(f.name)}</b>)`:'', !sameLen?`de lengte is anders (${fmt(meta.duration)} in plaats van ${fmt(m.duration)})`:''].filter(Boolean).join(' en ');
+      if(!await ask('Is dit dezelfde video?', `Let op: ${why}. Als het niet exact dezelfde video is als in MyVA, kloppen de tijden niet.`, 'Toch gebruiken', true)){ URL.revokeObjectURL(meta.url); return; }
+    }
+    videoFiles[m.id]={url:meta.url,name:f.name,size:f.size};
+    go('code', t.id);
+  };
+}
+function savePos(force){
+  if(!C) return; const now=Date.now();
+  if(force || now-C.lastSave>2000){ C.lastSave=now; if(!isNaN(vid.currentTime)){ C.m.lastPos=vid.currentTime; saveMatch(C.m); } }
+}
+
+/* indeling */
+const isPortrait=()=>window.innerHeight>window.innerWidth;
+function applyLayout(){
+  if(!C) return;
+  const l = isPortrait() ? 'portrait' : S.settings.landscapeLayout;
+  coder.classList.remove('portrait','float','strip'); coder.classList.add(l);
+  $('#layoutBtn').classList.toggle('hidden', l==='portrait');
+  $('#opacityWrap').classList.toggle('hidden', l!=='float');
+  $('#layoutBtn').textContent = l==='float' ? 'Strook' : 'Zwevend';
+  pad.classList.toggle('hiddenpad', l==='float' && C.hidePad);
+  $('#padTab').classList.toggle('hidden', !(l==='float' && C.hidePad));
+  layoutPad(); resizeCanvas();
+}
+window.addEventListener('resize', ()=>{ if(C){ applyLayout(); } });
+$('#layoutBtn').onclick=()=>{ S.settings.landscapeLayout = S.settings.landscapeLayout==='float'?'strip':'float'; saveSettings(); applyLayout(); };
+$('#opacity').oninput=e=>{ S.settings.padOpacity=parseFloat(e.target.value); document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity); };
+$('#opacity').onchange=()=>saveSettings();
+
+function buildPad(){
+  pad.innerHTML = C.t.sheet.buttons.map(b=>`<div class="code" data-b="${b.id}" style="background:${b.color};color:${textColor(b.color)}">
+    ${esc(b.name)}${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('');
+  pad.querySelectorAll('.code').forEach(el=>{
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); wake(); codeTap(el.dataset.b); });
+  });
+  layoutPad();
+}
+// duimboog rechtsonder (zwevend)
+function layoutPad(){
+  const els=[...pad.querySelectorAll('.code')];
+  if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.bottom='';}); return; }
+  const size=96, gap=14, safeB=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b'))||0;
+  const cx=70, cy=70+safeB+(drawer.classList.contains('open')?drawer.offsetHeight:0);
+  let r=0, i=0; // eerste knop in de hoek, daarna bogen eromheen
+  while(i<els.length){
+    const cap= r===0 ? 1 : 1+Math.floor((r*Math.PI/2)/(size+gap));
+    const n=Math.min(cap, els.length-i);
+    for(let k=0;k<n;k++){
+      const a = (n===1? 45 : k*(90/(n-1))) * Math.PI/180;
+      const el=els[i+k]; el.style.right=(cx + r*Math.cos(a) - size/2)+'px'; el.style.bottom=(cy + r*Math.sin(a) - size/2)+'px';
+    }
+    i+=n; r = r===0 ? 140 : r+size+gap;
+  }
+}
+// codeblad wegvegen (zwevend)
+(function(){ let sx=null;
+  pad.addEventListener('pointerdown',e=>{sx=e.clientX},true);
+  window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && e.clientX-sx>90){ C.hidePad=true; applyLayout(); } sx=null; });
+})();
+$('#padTab').onclick=()=>{ C.hidePad=false; applyLayout(); wake(); };
+// vervagen als je niets aanraakt
+function wake(){ if(!C) return; C.idleT=Date.now(); pad.classList.remove('idle'); }
+coder.addEventListener('pointerdown', wake, true);
+
+/* knoppen */
+function flash(id){ const el=pad.querySelector(`[data-b="${id}"]`); if(el){ el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),180); } }
+function codeTap(id){
+  if(!C) return;
+  if(document.querySelector('.modalbg')) return;
+  const b=C.t.sheet.buttons.find(x=>x.id===id); if(!b) return;
+  const now=vid.currentTime, dur=vid.duration||C.m.duration;
+  flash(id);
+  if(b.mode==='toggle'){
+    if(C.t.open[id]===undefined){ C.t.open[id]=now; saveTl(C.t); updateActive(); return; }
+    let t0=C.t.open[id], t1=now; if(t1<t0) [t0,t1]=[t1,t0];
+    delete C.t.open[id]; updateActive();
+    addMoment(b, Math.max(0,t0-b.pre), Math.min(dur,t1+b.post));
+  } else {
+    addMoment(b, Math.max(0,now-b.pre), Math.min(dur,now+b.post));
+  }
+}
+function addMoment(b, s, e){
+  const mo={uuid:uuid(), b:b.id, s:+s.toFixed(3), e:+Math.max(e,s+0.1).toFixed(3), c:'', l:[], made:Date.now()};
+  C.t.moments.push(mo); saveTl(C.t);
+  toast(`${b.name} · ${fmt(mo.s)}–${fmt(mo.e)}`);
+  if(S.settings.pauseAfterTap) editMoment(mo, true);
+}
+function editMoment(mo, fresh){
+  const wasPlaying=!vid.paused; vid.pause();
+  const b=C.t.sheet.buttons.find(x=>x.id===mo.b)||{name:'?',color:'#888'};
+  const labels=C.t.sheet.labels;
+  const sel=new Set(mo.l||[]);
+  const hasSR=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+  modal(`<h3><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b.color};margin-right:8px"></span>${esc(b.name)} <span class="muted small">${fmt(mo.s)}–${fmt(mo.e)}</span></h3>
+    <div class="row" style="align-items:flex-start"><textarea id="cmt" placeholder="Comment (typen of dicteren met de microfoon op het toetsenbord)" style="flex:1">${esc(mo.c||'')}</textarea>
+    ${hasSR?'<button id="mic" title="Inspreken">🎙</button>':''}</div>
+    ${labels.length?`<div class="row" style="margin-top:12px">${labels.map(l=>`<button class="chip${sel.has(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}
+    <div class="actions">${fresh?'<button class="ghost" data-a="skip">Overslaan</button>':'<button class="ghost" data-a="skip">Annuleren</button>'}<button class="primary" data-a="ok">Opslaan</button></div>`,
+  (m,close)=>{
+    const ta=$('#cmt',m);
+    m.querySelectorAll('[data-l]').forEach(c=>c.onclick=()=>{ const l=c.dataset.l; sel.has(l)?sel.delete(l):sel.add(l); c.classList.toggle('on'); });
+    let rec=null;
+    const done=(ok)=>{ if(rec) try{rec.stop()}catch(e){}
+      if(ok){ mo.c=ta.value.trim(); mo.l=[...sel]; saveTl(C.t); }
+      close(); window.removeEventListener('keydown',kh,true); if(wasPlaying) vid.play().catch(()=>{}); updateSel(); };
+    m.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>done(x.dataset.a==='ok'));
+    const kh=e=>{ if(e.key==='Escape'){e.preventDefault();done(false)} else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();done(true)} };
+    window.addEventListener('keydown',kh,true);
+    if(hasSR) $('#mic',m).onclick=()=>{
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition; rec=new SR(); rec.lang='nl-NL'; rec.interimResults=false;
+      const base=ta.value; $('#mic',m).textContent='● Luistert';
+      rec.onresult=ev=>{ ta.value=(base?base+' ':'')+[...ev.results].map(r=>r[0].transcript).join(' '); };
+      rec.onend=()=>{ const mb=$('#mic',m); if(mb) mb.textContent='🎙'; };
+      rec.onerror=()=>toast('Inspreken lukt niet, gebruik de microfoon op het toetsenbord');
+      try{ rec.start(); }catch(e){ toast('Inspreken lukt niet'); }
+    };
+  });
+}
+function updateActive(){
+  pad.querySelectorAll('.code').forEach(el=>el.classList.toggle('active', C.t.open[el.dataset.b]!==undefined));
+}
+async function undo(){
+  if(!C||!C.t.moments.length) return toast('Niets om ongedaan te maken');
+  const last=C.t.moments.reduce((a,x)=>(x.made||0)>=(a.made||0)?x:a);
+  const b=C.t.sheet.buttons.find(x=>x.id===last.b);
+  C.t.moments=C.t.moments.filter(x=>x!==last); saveTl(C.t); if(C.selected===last) C.selected=null; updateSel();
+  toast('Verwijderd: '+(b?b.name:'moment')+' '+fmt(last.s));
+}
+$('#undoBtn').onclick=undo;
+$('#backBtn').onclick=()=>{ const id=C?C.m.id:null; go(id?'match':'home', id); };
+
+/* afspelen */
+const setRate=()=>{ if(!C) return; vid.playbackRate = C.pedal ? S.settings.pedalSpeed : C.rate; $('#pedalBtn').classList.toggle('on', C.pedal); };
+$('#pedalBtn').textContent='';
+function pedalLabel(){ $('#pedalBtn').textContent=String(S.settings.pedalSpeed).replace('.',',')+'×'; }
+function togglePlay(){ if(vid.paused) vid.play().catch(()=>{}); else vid.pause(); }
+function skip(d){ vid.currentTime=clamp(vid.currentTime+d,0,vid.duration||0); }
+$('#playBtn').onclick=togglePlay;
+document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skip(+b.dataset.skip));
+$('#rateSel').onchange=e=>{ C.rate=parseFloat(e.target.value); setRate(); };
+vid.addEventListener('play',()=>{$('#playBtn').textContent='❚❚'; setRate();});
+vid.addEventListener('pause',()=>$('#playBtn').textContent='▶︎');
+vid.addEventListener('ratechange',()=>{ if(C){ const want=C.pedal?S.settings.pedalSpeed:C.rate; if(Math.abs(vid.playbackRate-want)>0.01) vid.playbackRate=want; } });
+// pedaal op het scherm
+const pb=$('#pedalBtn');
+pb.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!C) return; if(S.settings.pedalMode==='hold'){ C.pedal=true; } else { C.pedal=!C.pedal; } setRate(); });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>pb.addEventListener(ev,()=>{ if(C&&S.settings.pedalMode==='hold'&&C.pedal){ C.pedal=false; setRate(); } }));
+
+/* toetsen */
+window.addEventListener('keydown', e=>{
+  if(!C || view.name!=='code') return;
+  if(e.target.matches && e.target.matches('input,textarea,select')) return;
+  if(document.querySelector('.modalbg')) return;
+  const k=normKey(e), st=S.settings;
+  if(st.pedalKey && k===st.pedalKey){ e.preventDefault(); if(e.repeat) return;
+    if(st.pedalMode==='hold') C.pedal=true; else C.pedal=!C.pedal; setRate(); return; }
+  const b=C.t.sheet.buttons.find(x=>x.key && x.key===k);
+  if(b){ e.preventDefault(); if(!e.repeat) codeTap(b.id); return; }
+  if(k===st.keys.play){ e.preventDefault(); togglePlay(); return; }
+  if(k===st.keys.back){ e.preventDefault(); skip(e.shiftKey?-10:-5); return; }
+  if(k===st.keys.fwd){ e.preventDefault(); skip(e.shiftKey?10:5); return; }
+  if(st.keys.undo && k===st.keys.undo){ e.preventDefault(); undo(); return; }
+});
+window.addEventListener('keyup', e=>{
+  if(!C) return; const st=S.settings;
+  if(st.pedalKey && normKey(e)===st.pedalKey && st.pedalMode==='hold'){ C.pedal=false; setRate(); }
+});
+
+/* inzoomen op het beeld met twee vingers */
+const vw=$('#vwrap'); const vptrs=new Map(); let vg=null, lastTap=0;
+function applyZoom(){ const z=C?C.zoom:{s:1,x:0,y:0}; vid.style.transform=`translate(${z.x}px,${z.y}px) scale(${z.s})`; }
+function clampZoom(){ const z=C.zoom, w=vw.clientWidth, h=vw.clientHeight; z.s=clamp(z.s,1,5); z.x=clamp(z.x, w-w*z.s, 0); z.y=clamp(z.y, h-h*z.s, 0); }
+vw.addEventListener('pointerdown',e=>{ if(!C) return; vptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); vw.setPointerCapture(e.pointerId);
+  const now=Date.now(); if(vptrs.size===1 && now-lastTap<300){ C.zoom={s:1,x:0,y:0}; applyZoom(); } lastTap=now; startGesture(); });
+vw.addEventListener('pointermove',e=>{ if(!C||!vptrs.has(e.pointerId)) return; vptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); moveGesture(); });
+['pointerup','pointercancel'].forEach(ev=>vw.addEventListener(ev,e=>{ vptrs.delete(e.pointerId); startGesture(); }));
+function gInfo(){ const p=[...vptrs.values()], r=vw.getBoundingClientRect();
+  if(p.length>=2) return {cx:(p[0].x+p[1].x)/2-r.left, cy:(p[0].y+p[1].y)/2-r.top, d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};
+  if(p.length===1) return {cx:p[0].x-r.left, cy:p[0].y-r.top, d:0}; return null; }
+function startGesture(){ const g=gInfo(); vg = g ? {...g, z:{...C.zoom}, n:vptrs.size} : null; }
+function moveGesture(){ const g=gInfo(); if(!vg||!g||vptrs.size!==vg.n) return startGesture();
+  const z=C.zoom;
+  if(vg.n>=2){ const s=clamp(vg.z.s*g.d/vg.d,1,5); const px=(vg.cx-vg.z.x)/vg.z.s, py=(vg.cy-vg.z.y)/vg.z.s; z.s=s; z.x=g.cx-px*s; z.y=g.cy-py*s; }
+  else if(vg.z.s>1){ z.x=vg.z.x+(g.cx-vg.cx); z.y=vg.z.y+(g.cy-vg.cy); }
+  clampZoom(); applyZoom(); }
+
+/* ================= Tijdlijn-lade ================= */
+const drawer=$('#drawer'), cv=$('#tlCanvas'), ctx=cv.getContext('2d');
+const LBL=130, RULER=22, ROWH=30;
+function openDrawer(){ drawer.classList.add('open'); coder.classList.add('drawer-open'); resizeCanvas(); layoutPad(); }
+function closeDrawer(){ drawer.classList.remove('open'); coder.classList.remove('drawer-open'); layoutPad(); }
+$('#drawerBtn').onclick=()=>drawer.classList.contains('open')?closeDrawer():openDrawer();
+(function(){ // omhoog vegen vanaf de onderrand, omlaag vegen om te sluiten
+  let y0=null; const h=$('#drawerHandle');
+  h.addEventListener('pointerdown',e=>{y0=e.clientY; h.setPointerCapture(e.pointerId)});
+  h.addEventListener('pointerup',e=>{ if(y0!==null && (y0-e.clientY>25 || Math.abs(y0-e.clientY)<6)) openDrawer(); y0=null; });
+  const top=$('#drawerTop'); let t0=null;
+  top.addEventListener('pointerdown',e=>{t0=e.clientY; top.setPointerCapture(e.pointerId)});
+  top.addEventListener('pointerup',e=>{ if(t0!==null && (e.clientY-t0>25 || Math.abs(e.clientY-t0)<6)) closeDrawer(); t0=null; });
+})();
+function resizeCanvas(){ const dpr=window.devicePixelRatio||1, r=cv.getBoundingClientRect(); cv.width=Math.max(1,r.width*dpr); cv.height=Math.max(1,r.height*dpr); }
+function tlGeom(){ const w=cv.width/(window.devicePixelRatio||1), h=cv.height/(window.devicePixelRatio||1); const px=LBL+(w-LBL)/2; return {w,h,px}; }
+const timeToX=(t,g)=>g.px+(t-vid.currentTime)*C.pps;
+function drawTimeline(){
+  if(!C||!drawer.classList.contains('open')) return;
+  const dpr=window.devicePixelRatio||1, g=tlGeom(), T=vid.currentTime||0, btns=C.t.sheet.buttons;
+  const maxScroll=Math.max(0, btns.length*ROWH - (g.h-RULER)); C.scrollY=clamp(C.scrollY,0,maxScroll);
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,g.w,g.h);
+  ctx.fillStyle='#1b1d21'; ctx.fillRect(0,0,g.w,g.h);
+  // liniaal
+  const steps=[1,2,5,10,15,30,60,120,300,600,900,1800]; const step=steps.find(s=>s*C.pps>=70)||3600;
+  const tL=T-(g.px-LBL)/C.pps, tR=T+(g.w-g.px)/C.pps;
+  ctx.font='11px -apple-system,sans-serif'; ctx.textBaseline='middle';
+  for(let t=Math.max(0,Math.ceil(tL/step)*step); t<=tR; t+=step){ const x=timeToX(t,g); if(x<LBL) continue;
+    ctx.fillStyle='#33373e'; ctx.fillRect(x,RULER,1,g.h-RULER); ctx.fillStyle='#9a9ea6'; ctx.fillText(fmt(t),x+3,RULER/2); }
+  // rijen
+  ctx.save(); ctx.beginPath(); ctx.rect(0,RULER,g.w,g.h-RULER); ctx.clip();
+  btns.forEach((b,i)=>{
+    const y=RULER+i*ROWH-C.scrollY; if(y>g.h||y+ROWH<RULER) return;
+    if(i%2) { ctx.fillStyle='rgba(255,255,255,.025)'; ctx.fillRect(LBL,y,g.w-LBL,ROWH); }
+    ctx.save(); ctx.beginPath(); ctx.rect(LBL,y,g.w-LBL,ROWH); ctx.clip();
+    C.t.moments.forEach(mo=>{ if(mo.b!==b.id) return; const x0=timeToX(mo.s,g), x1=timeToX(mo.e,g); if(x1<LBL||x0>g.w) return;
+      ctx.fillStyle=b.color; ctx.globalAlpha=.9; ctx.fillRect(x0,y+4,Math.max(2,x1-x0),ROWH-8); ctx.globalAlpha=1;
+      if(mo.c||(mo.l&&mo.l.length)){ ctx.fillStyle=textColor(b.color); ctx.fillRect(x0+3,y+7,4,4); }
+      if(C.selected===mo){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.strokeRect(x0+1,y+3,Math.max(2,x1-x0)-2,ROWH-6); } });
+    if(C.t.open[b.id]!==undefined){ const x0=timeToX(Math.min(C.t.open[b.id],T)-b.pre,g), x1=timeToX(Math.max(C.t.open[b.id],T),g);
+      ctx.strokeStyle=b.color; ctx.setLineDash([5,4]); ctx.lineWidth=2; ctx.strokeRect(x0,y+5,x1-x0,ROWH-10); ctx.setLineDash([]); }
+    ctx.restore();
+    ctx.fillStyle='#24272c'; ctx.fillRect(0,y,LBL,ROWH); ctx.fillStyle=b.color; ctx.fillRect(0,y+4,5,ROWH-8);
+    ctx.fillStyle='#e8e8ea'; ctx.font='13px -apple-system,sans-serif';
+    let name=b.name; while(ctx.measureText(name).width>LBL-16 && name.length>3) name=name.slice(0,-2); if(name!==b.name) name+='…';
+    ctx.fillText(name,11,y+ROWH/2);
+  });
+  ctx.restore();
+  ctx.fillStyle='#24272c'; ctx.fillRect(0,0,LBL,RULER); ctx.fillStyle='#e8e8ea'; ctx.font='12px -apple-system,sans-serif'; ctx.fillText(fmt(T,true),8,RULER/2);
+  ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--playhead'); ctx.fillRect(g.px-1,0,2,g.h);
+}
+// aanraken: één vinger scrollen (video loopt mee), twee vingers zoomen, tik = springen
+(function(){
+  const ptrs=new Map(); let st=null;
+  const rel=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
+  cv.addEventListener('pointerdown',e=>{ if(!C) return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,rel(e)); begin(); });
+  cv.addEventListener('pointermove',e=>{ if(!C||!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,rel(e)); move(); });
+  ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{ if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+    if(st && !st.moved && st.n===1 && ev==='pointerup') tapAt(p);
+    if(ptrs.size===0 && st && st.wasPlaying && st.moved) vid.play().catch(()=>{});
+    begin(true); }));
+  function begin(keep){ const p=[...ptrs.values()]; if(!p.length){ st=null; return; }
+    const prev=st; st={n:p.length, p0:p.map(q=>({...q})), t0:vid.currentTime, sy:C.scrollY, pps:C.pps, moved:keep&&prev?prev.moved:false, wasPlaying:prev?prev.wasPlaying:!vid.paused, dir:null};
+    if(p.length===2) st.d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); }
+  let pending=null;
+  function seekTo(t){ pending=t; }
+  function move(){ const p=[...ptrs.values()]; if(!st||p.length!==st.n) return begin(true);
+    if(st.n===1){ const dx=p[0].x-st.p0[0].x, dy=p[0].y-st.p0[0].y;
+      if(!st.moved && Math.hypot(dx,dy)>6){ st.moved=true; st.dir=Math.abs(dx)>=Math.abs(dy)?'x':'y'; if(st.dir==='x'){ st.wasPlaying=!vid.paused; vid.pause(); } }
+      if(st.moved){ if(st.dir==='x') seekTo(clamp(st.t0-dx/C.pps,0,vid.duration||0)); else C.scrollY=st.sy-dy; } }
+    else if(st.n===2 && st.d>0){ const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); C.pps=clamp(st.pps*d/st.d,0.3,200); st.moved=true; } }
+  // zoeken max. één keer per beeld
+  (function tick(){ if(pending!==null){ vid.currentTime=pending; pending=null; } requestAnimationFrame(tick); })();
+  function tapAt(p){ const g=tlGeom(); if(p.y<RULER) return;
+    const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=C.t.sheet.buttons[i]; if(!b) return;
+    const t=vid.currentTime+(p.x-g.px)/C.pps; const tol=6/C.pps;
+    const hits=C.t.moments.filter(mo=>mo.b===b.id && t>=mo.s-tol && t<=mo.e+tol);
+    if(!hits.length){ C.selected=null; updateSel(); return; }
+    const mo=hits.sort((a,c)=>(a.e-a.s)-(c.e-c.s))[0];
+    C.selected=mo; vid.currentTime=mo.s; updateSel(); }
+})();
+function updateSel(){
+  if(!C) return; const mo=C.selected;
+  $('#selEdit').classList.toggle('hidden',!mo); $('#selDel').classList.toggle('hidden',!mo);
+  if(!mo){ $('#selInfo').innerHTML='<span class="muted">Tik op een blokje om naar dat moment te springen.</span>'; return; }
+  const b=C.t.sheet.buttons.find(x=>x.id===mo.b)||{name:'?'};
+  $('#selInfo').innerHTML=`<b>${esc(b.name)}</b> · ${fmt(mo.s)}–${fmt(mo.e)}${mo.l&&mo.l.length?' · '+esc(mo.l.join(', ')):''}${mo.c?' · <span class="muted">'+esc(mo.c)+'</span>':''}`;
+}
+$('#selEdit').onclick=()=>{ if(C&&C.selected) editMoment(C.selected,false); };
+$('#selDel').onclick=async()=>{ if(!C||!C.selected) return; if(!await ask('Moment verwijderen?','','Verwijder',true)) return;
+  C.t.moments=C.t.moments.filter(x=>x!==C.selected); C.selected=null; saveTl(C.t); updateSel(); };
+
+/* hoofdlus */
+let raf=0;
+function loop(){
+  cancelAnimationFrame(raf);
+  const step=()=>{ if(!C) return;
+    const T=vid.currentTime||0; $('#timecode').textContent=fmt(T)+' / '+fmt(vid.duration||C.m.duration);
+    pad.querySelectorAll('.code').forEach(el=>{ const o=C.t.open[el.dataset.b]; $('.run',el).textContent = o!==undefined ? fmt(Math.abs(T-o)) : ''; });
+    if(coder.classList.contains('float') && Date.now()-C.idleT>3000) pad.classList.add('idle');
+    drawTimeline(); savePos(false);
+    raf=requestAnimationFrame(step); };
+  pedalLabel(); updateActive(); raf=requestAnimationFrame(step);
+}
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) savePos(true); });
+window.addEventListener('pagehide',()=>savePos(true));
+
+/* ================= Start ================= */
+load().then(()=>render()).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+// testhaakje
+window.__app={S,DB,buildExport,codeTap,vid,get C(){return C}};
+</script>
+</body>
+</html>
