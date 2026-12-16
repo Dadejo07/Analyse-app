@@ -154,7 +154,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
   <div id="vwrap"><video id="vid" playsinline webkit-playsinline preload="auto"></video></div>
   <div id="topbar">
     <button id="backBtn">‹ Terug</button>
-    <span id="title"></span>
+    <span id="title"></span><span id="storeBadge" class="small muted"></span>
     <span class="spacer"></span>
     <button id="undoBtn" title="Laatste moment ongedaan maken">↶ Ongedaan</button>
     <button id="layoutBtn"></button>
@@ -193,7 +193,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -239,7 +239,7 @@ const DB = {
 
 /* ================= Staat ================= */
 const DEFAULT_SETTINGS = {
-  pauseAfterTap:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
+  pauseAfterTap:true, keepVideo:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
   keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'' },
   landscapeLayout:'float', padOpacity:0.9
 };
@@ -341,9 +341,10 @@ async function newMatch(){
   let meta; try{ meta=await videoMeta(file); }catch(e){ return toast(e.message); }
   const sheet = S.sheets.length===1 ? S.sheets[0] : await chooseSheet('Welk codeblad?'); if(!sheet) return;
   const m = { id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
-  videoFiles[m.id] = {url:meta.url, name:file.name, size:file.size};
+  videoFiles[m.id] = {url:meta.url, name:file.name, size:file.size, file};
   S.matches.unshift(m); await saveMatch(m);
   const t = newTimeline(m, sheet); await saveTl(t);
+  if(S.settings.keepVideo) storeVideo(m, file);
   go('code', t.id);
 }
 function newTimeline(m, sheet){
@@ -359,6 +360,7 @@ function renderMatch(){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Wedstrijden</button></div>
     <h1>${esc(m.name)}</h1><div class="muted">Originele video: ${esc(m.videoName)} · ${fmt(m.duration)}</div>
     <div class="row" style="margin-top:12px"><button id="rename">Naam wijzigen</button><button id="newTl">＋ Nieuwe tijdlijn</button><button id="backup">Back-up</button><span class="spacer"></span><button class="danger" id="delM">Verwijder wedstrijd</button></div>
+    <div class="card" id="storeInfo" style="margin-top:14px">${storeInfoHtml(m)}</div>
     <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
       <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">Codeblad: ${esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
       <span class="spacer"></span><button class="primary" data-code="${t.id}">Coderen</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
@@ -371,10 +373,11 @@ function renderMatch(){
   $('#back').onclick=()=>go('home');
   $('#rename').onclick=async()=>{ const n=await prompt2('Naam van de wedstrijd', m.name); if(n){ m.name=n; await saveMatch(m); render(); } };
   $('#newTl').onclick=async()=>{ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return; const t=newTimeline(m,s); await saveTl(t); render(); };
-  $('#backup').onclick=()=>backupMatch(m);
+  $('#backup').onclick=()=>backupMatch(m); bindStoreInfo(m);
   $('#delM').onclick=async()=>{ if(!await ask('Wedstrijd verwijderen?', `Alle tijdlijnen van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`, 'Verwijder', true)) return;
     for(const t of tlsOf(m.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); }
     for(const pl of playlistsOf(m.id)){ delete S.pls[pl.id]; await DB.del('pl:'+pl.id); }
+    await VStore.del(m.id);
     S.matches=S.matches.filter(x=>x!==m); await DB.del('match:'+m.id); go('home'); };
   document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>go('code', b.dataset.code));
   document.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>exportTl(S.tls[b.dataset.exp]));
@@ -451,6 +454,7 @@ function renderSettings(){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Instellingen</h1>
     <h2>Coderen</h2>
     <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en label</label>
+    <label class="row card" style="margin-top:10px"><input type="checkbox" id="keepV" ${st.keepVideo?'checked':''}> Video's in de app bewaren, zodat je ze niet steeds opnieuw hoeft te kiezen (kost opslagruimte op de iPad)</label>
     <h2>Snelheidspedaal</h2>
     <div class="card"><div class="row"><span>Stand</span><select id="pmode"><option value="toggle"${st.pedalMode==='toggle'?' selected':''}>Schakelen (indrukken aan, nog eens uit)</option><option value="hold"${st.pedalMode==='hold'?' selected':''}>Gaspedaal (snel zolang ingedrukt)</option></select>
       <span>Snelheid</span><select id="pspeed">${[1.5,2,4].map(v=>`<option value="${v}"${st.pedalSpeed==v?' selected':''}>${String(v).replace('.',',')}×</option>`).join('')}</select></div></div>
@@ -463,12 +467,13 @@ function renderSettings(){
     <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
   $('#back').onclick=()=>go('home');
   $('#pause').onchange=e=>{st.pauseAfterTap=e.target.checked;saveSettings()};
+  $('#keepV').onchange=e=>{st.keepVideo=e.target.checked;saveSettings()};
   $('#pmode').onchange=e=>{st.pedalMode=e.target.value;saveSettings()};
   $('#pspeed').onchange=e=>{st.pedalSpeed=parseFloat(e.target.value);saveSettings()};
   $('#layout').onchange=e=>{st.landscapeLayout=e.target.value;saveSettings()};
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>learnKey(k=>{keys[+b.dataset.k].set(k);saveSettings();render()}));
   $('#restore').onclick=restoreBackup;
-  if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${(e.usage/1e6).toFixed(1)} MB. Video's worden niet opgeslagen, alleen je codering. App-versie ${APP_VERSION}.`; });
+  if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${gb(e.usage)} van ${gb(e.quota)} beschikbaar. Bewaarde video's tellen hierin mee. App-versie ${APP_VERSION}.`; });
 }
 
 /* ================= Export en back-up ================= */
@@ -518,13 +523,84 @@ async function restoreBackup(){
   toast('Back-up teruggezet'); go('match', d.match.id);
 }
 
+
+/* ================= Video bewaren in de app ================= */
+// Een kopie van de video in de opslag van de app (OPFS, anders IndexedDB), zodat je hem niet steeds opnieuw hoeft te kiezen.
+const VStore = {
+  async opfs(){ try{ return navigator.storage && navigator.storage.getDirectory ? await navigator.storage.getDirectory() : null; }catch(e){ return null; } },
+  idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('analyse-video',1); r.onupgradeneeded=()=>r.result.createObjectStore('v'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async idbDo(mode, fn){ const db=await this.idb(); return new Promise((res,rej)=>{ const st=db.transaction('v',mode).objectStore('v'); const r=fn(st); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async get(id){
+    const root=await this.opfs();
+    if(root){ try{ const fh=await root.getFileHandle('v-'+id); const f=await fh.getFile(); if(f.size>0) return f; }catch(e){} }
+    try{ return await this.idbDo('readonly', st=>st.get(id)) || null; }catch(e){ return null; }
+  },
+  async put(id, file, onProgress){
+    const root=await this.opfs();
+    if(root){ try{
+      const fh=await root.getFileHandle('v-'+id,{create:true});
+      if(fh.createWritable){
+        const w=await fh.createWritable(); let done=0;
+        const counter=new TransformStream({transform(chunk,ctl){ done+=chunk.byteLength; onProgress&&onProgress(done/file.size); ctl.enqueue(chunk); }});
+        await file.stream().pipeThrough(counter).pipeTo(w);
+        return 'opfs';
+      }
+      await root.removeEntry('v-'+id).catch(()=>{});
+    }catch(e){ try{ await root.removeEntry('v-'+id); }catch(_){} } }
+    onProgress&&onProgress(0.5);
+    await this.idbDo('readwrite', st=>st.put(file, id)); onProgress&&onProgress(1);
+    return 'idb';
+  },
+  async del(id){
+    const root=await this.opfs(); if(root){ try{ await root.removeEntry('v-'+id); }catch(e){} }
+    try{ await this.idbDo('readwrite', st=>st.delete(id)); }catch(e){}
+  }
+};
+const storing = {}; // matchId -> voortgang 0..1
+async function storeVideo(m, file){
+  if(storing[m.id]!==undefined || m.stored) return;
+  if(navigator.storage && navigator.storage.estimate){ const e=await navigator.storage.estimate(); if(e.quota && e.quota-e.usage < file.size*1.05){ toast('Niet genoeg ruimte om de video in de app te bewaren'); return; } }
+  storing[m.id]=0; refreshStoreInfo();
+  try{
+    await VStore.put(m.id, file, p=>{ storing[m.id]=p; refreshStoreInfo(); });
+    m.stored=true; m.storedSize=file.size; await saveMatch(m); toast('Video bewaard in de app');
+  }catch(e){ await VStore.del(m.id); toast('Video bewaren is niet gelukt: '+e.message); }
+  delete storing[m.id]; refreshStoreInfo();
+}
+function refreshStoreInfo(){
+  const el=$('#storeInfo'); if(el && view.name==='match'){ const m=S.matches.find(x=>x.id===view.arg); if(m) el.innerHTML=storeInfoHtml(m); bindStoreInfo(m); }
+  const t=$('#storeBadge'); if(t){ const id=C?C.m.id:null; t.textContent = id && storing[id]!==undefined ? 'Video bewaren '+Math.round(storing[id]*100)+'%' : ''; }
+}
+const gb = n => n<1e9 ? Math.round(n/1e6)+' MB' : (n/1e9).toFixed(n>=1e10?0:1).replace('.',',')+' GB';
+function storeInfoHtml(m){
+  if(storing[m.id]!==undefined) return `Video wordt in de app bewaard… ${Math.round(storing[m.id]*100)}%`;
+  if(m.stored) return `Video is bewaard in de app (${gb(m.storedSize||0)}). <button class="small danger" id="vDel">Uit app verwijderen</button>`;
+  return `Video staat niet in de app. <button class="small" id="vKeep">Bewaar in app</button>`;
+}
+function bindStoreInfo(m){
+  const d=$('#vDel'); if(d) d.onclick=async()=>{ if(!await ask('Video uit de app verwijderen?','Je codering blijft bewaard. Daarna kies je de video weer uit Bestanden.','Verwijder',true)) return;
+    await VStore.del(m.id); m.stored=false; m.storedSize=0; await saveMatch(m); if(videoFiles[m.id]&&videoFiles[m.id].fromStore){ URL.revokeObjectURL(videoFiles[m.id].url); delete videoFiles[m.id]; } refreshStoreInfo(); };
+  const k=$('#vKeep'); if(k) k.onclick=async()=>{
+    let f=videoFiles[m.id]&&videoFiles[m.id].file;
+    if(!f){ f=await pickFile($('#fileVideo')); if(!f) return;
+      if(f.name!==m.videoName && !await ask('Is dit dezelfde video?',`De naam is anders (<b>${esc(f.name)}</b>).`,'Toch bewaren',true)) return; }
+    storeVideo(m,f); };
+}
+
 /* ================= Coderen ================= */
 const vid=$('#vid'); const coder=$('#coder'); const pad=$('#pad');
 let C=null; // actieve codeersessie
 function startCoder(tlId){
   const t=S.tls[tlId]; if(!t) return go('home');
   const m=S.matches.find(x=>x.id===t.matchId);
-  if(!videoFiles[m.id]) return askVideo(m, t);
+  if(!videoFiles[m.id]){
+    if(m.stored){ $('#app').innerHTML='<h1>Video laden…</h1>'; $('#app').classList.remove('hidden'); coder.classList.add('hidden');
+      VStore.get(m.id).then(f=>{ if(view.name!=='code'||view.arg!==tlId) return;
+        if(f){ videoFiles[m.id]={url:URL.createObjectURL(f),name:m.videoName,size:f.size,fromStore:true}; render(); }
+        else { m.stored=false; saveMatch(m); askVideo(m,t); } });
+      return; }
+    return askVideo(m, t);
+  }
   C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:false, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
@@ -533,7 +609,7 @@ function startCoder(tlId){
   vid.playbackRate=1; $('#rateSel').value='1';
   document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity);
   $('#opacity').value=S.settings.padOpacity;
-  applyZoom(); applyLayout(); buildPad(); closeDrawer(); updateSel(); loop();
+  applyZoom(); applyLayout(); buildPad(); refreshStoreInfo(); closeDrawer(); updateSel(); loop();
 }
 function stopCoder(){ if(!C) return; vid.pause(); savePos(true); C=null; }
 function askVideo(m, t){
@@ -550,7 +626,8 @@ function askVideo(m, t){
       const why=[!sameName?`de naam is anders (<b>${esc(f.name)}</b>)`:'', !sameLen?`de lengte is anders (${fmt(meta.duration)} in plaats van ${fmt(m.duration)})`:''].filter(Boolean).join(' en ');
       if(!await ask('Is dit dezelfde video?', `Let op: ${why}. Als het niet exact dezelfde video is als in MyVA, kloppen de tijden niet.`, 'Toch gebruiken', true)){ URL.revokeObjectURL(meta.url); return; }
     }
-    videoFiles[m.id]={url:meta.url,name:f.name,size:f.size};
+    videoFiles[m.id]={url:meta.url,name:f.name,size:f.size,file:f};
+    if(S.settings.keepVideo && !m.stored) storeVideo(m, f);
     go('code', t.id);
   };
 }
@@ -957,7 +1034,7 @@ function renderPlaylist(){
 load().then(()=>render()).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 // testhaakje
-window.__app={S,DB,buildExport,buildPlaylistExport,codeTap,vid,get C(){return C}};
+window.__app={VStore,storing,S,DB,buildExport,buildPlaylistExport,codeTap,vid,get C(){return C}};
 </script>
 </body>
 </html>
