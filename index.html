@@ -207,7 +207,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -287,6 +287,8 @@ async function load(){
   S.matches = Object.keys(all).filter(k=>k.startsWith('match:')).map(k=>all[k]).sort((a,b)=>b.created-a.created);
   Object.keys(all).filter(k=>k.startsWith('tl:')).forEach(k=>S.tls[all[k].id]=all[k]);
   Object.keys(all).filter(k=>k.startsWith('pl:')).forEach(k=>S.pls[all[k].id]=all[k]);
+  // app viel weg tijdens het bewaren van een video: halve kopie opruimen en niet automatisch opnieuw proberen
+  for(const m of S.matches){ if(m.storing){ m.storing=false; m.storeFailed=true; await saveMatch(m); VStore.del(m.id); } }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 }
 
@@ -583,12 +585,13 @@ const VStore = {
 const storing = {}; // matchId -> voortgang 0..1
 async function storeVideo(m, file){
   if(storing[m.id]!==undefined || m.stored) return;
+  m.storing=true; await saveMatch(m);
   if(navigator.storage && navigator.storage.estimate){ const e=await navigator.storage.estimate(); if(e.quota && e.quota-e.usage < file.size*1.05){ toast('Niet genoeg ruimte om de video in de app te bewaren'); return; } }
   storing[m.id]=0; refreshStoreInfo();
   try{
     await VStore.put(m.id, file, p=>{ storing[m.id]=p; refreshStoreInfo(); });
-    m.stored=true; m.storedSize=file.size; await saveMatch(m); toast('Video bewaard in de app');
-  }catch(e){ await VStore.del(m.id); toast('Video bewaren is niet gelukt: '+e.message); }
+    m.stored=true; m.storedSize=file.size; m.storing=false; m.storeFailed=false; await saveMatch(m); toast('Video bewaard in de app');
+  }catch(e){ await VStore.del(m.id); m.storing=false; m.storeFailed=true; await saveMatch(m); toast('Video bewaren is niet gelukt: '+e.message); }
   delete storing[m.id]; refreshStoreInfo();
 }
 function refreshStoreInfo(){
@@ -599,7 +602,7 @@ const gb = n => n<1e9 ? Math.round(n/1e6)+' MB' : (n/1e9).toFixed(n>=1e10?0:1).r
 function storeInfoHtml(m){
   if(storing[m.id]!==undefined) return `Video wordt in de app bewaard… ${Math.round(storing[m.id]*100)}%`;
   if(m.stored) return `Video is bewaard in de app (${gb(m.storedSize||0)}). <button class="small danger" id="vDel">Uit app verwijderen</button>`;
-  return `Video staat niet in de app. <button class="small" id="vKeep">Bewaar in app</button>`;
+  return (m.storeFailed?'<b>Het bewaren van de video is de vorige keer misgegaan.</b> ':'')+`Video staat niet in de app. <button class="small" id="vKeep">${m.storeFailed?'Opnieuw proberen':'Bewaar in app'}</button>`;
 }
 function bindStoreInfo(m){
   const d=$('#vDel'); if(d) d.onclick=async()=>{ if(!await ask('Video uit de app verwijderen?','Je codering blijft bewaard. Daarna kies je de video weer uit Bestanden.','Verwijder',true)) return;
@@ -651,7 +654,7 @@ function askVideo(m, t){
       if(!await ask('Is dit dezelfde video?', `Let op: ${why}. Als het niet exact dezelfde video is als in MyVA, kloppen de tijden niet.`, 'Toch gebruiken', true)){ URL.revokeObjectURL(meta.url); return; }
     }
     videoFiles[m.id]={url:meta.url,name:f.name,size:f.size,file:f};
-    if(S.settings.keepVideo && !m.stored) storeVideo(m, f);
+    if(S.settings.keepVideo && !m.stored && !m.storeFailed) storeVideo(m, f);
     go('code', t.id);
   };
 }
