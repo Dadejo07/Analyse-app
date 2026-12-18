@@ -156,6 +156,10 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 .modal h3{margin:0 0 12px;font-size:20px}
 .modal textarea{width:100%;min-height:90px;resize:vertical}
 .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#saveWarn{position:fixed;left:50%;top:calc(var(--safe-t) + 60px);transform:translateX(-50%);width:min(640px,92vw);background:#5a1d1a;border:1px solid var(--danger);padding:12px 16px;border-radius:12px;z-index:120}
+.flt-chip.on{background:var(--accent);color:#fff}
+.cliprow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.cliprow:hover{background:var(--panel2)}
 #toast{position:fixed;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:100;transition:opacity .3s;pointer-events:none}
 </style>
 </head>
@@ -172,6 +176,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
     <button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
     <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
+    <button id="clipsBtn">Clips</button>
     <button id="plBtn">Playlists</button>
     <button id="drawerBtn">Tijdlijn</button>
   </div>
@@ -207,7 +212,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '2.0.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -245,11 +250,25 @@ const DB = {
   open(){ return new Promise((res,rej)=>{ const r=indexedDB.open('analyse-app',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{this.db=r.result;res()}; r.onerror=()=>rej(r.error); }); },
   tx(mode){ return this.db.transaction('kv',mode).objectStore('kv'); },
-  set(k,v){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').put(v,k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+  // bewaren: bij een fout (bijv. opslag vol) niet stil falen maar waarschuwen; geeft true/false terug
+  set(k,v){ return new Promise(res=>{ let tx;
+    try{ tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); }catch(e){ storeFail(e); return res(false); }
+    tx.oncomplete=()=>{ if(storeFailed){ storeFailed=false; const b=$('#saveWarn'); if(b) b.remove(); } res(true); };
+    tx.onabort=tx.onerror=e=>{ if(e&&e.preventDefault) e.preventDefault(); storeFail(tx.error); res(false); }; }); },
   del(k){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').delete(k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
   all(){ return new Promise((res,rej)=>{ const out={}; const r=this.tx('readonly').openCursor();
     r.onsuccess=()=>{ const c=r.result; if(c){ out[c.key]=c.value; c.continue(); } else res(out); }; r.onerror=()=>rej(r.error); }); }
 };
+
+let storeFailed=false;
+function storeFail(err){
+  storeFailed=true; console.error('opslaan mislukt', err);
+  if($('#saveWarn')) return;
+  const full = err && (err.name==='QuotaExceededError' || /quota/i.test(err.message||''));
+  const d=document.createElement('div'); d.id='saveWarn';
+  d.innerHTML=`<b>Opslaan is niet gelukt${full?' (opslag vol)':''}.</b> Je laatste wijziging staat misschien niet vast. Exporteer of maak een back-up${full?', en haal een bewaarde video uit de app om ruimte te maken':''}. <button class="small" id="saveWarnX">Ok</button>`;
+  document.body.appendChild(d); $('#saveWarnX').onclick=()=>d.remove();
+}
 
 /* ================= Staat ================= */
 const DEFAULT_SETTINGS = {
@@ -275,7 +294,71 @@ const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
 const rowsOf = t => [startRow(t), ...t.sheet.buttons];
-const tlName = (t,m) => baseName(m.videoName)+' V'+t.version;
+const tlName = (t,m) => t.title ? t.title+' iPad V'+t.version : baseName(m.videoName)+' V'+t.version;
+// alle labels van een tijdlijn: die van het codeblad plus wat er op de clips staat (bijv. uit MyVA)
+function labelsOf(t){ const out=[...(t.sheet.labels||[])]; t.moments.forEach(x=>(x.l||[]).forEach(l=>{ if(!out.includes(l)) out.push(l); })); return out; }
+
+/* ---------- MyVA-tijdlijn openen ----------
+   Alles wat in het bestand staat blijft bewaard, ook velden die de app niet kent:
+   bovenkant -> t.src.top, per rij -> knop.x, per clip -> moment.x, per label -> moment.ev[naam]. */
+const H_KNOWN=['uuid','start','end','events','comment'], R_KNOWN=['uuid','name','color','highlights'];
+const omit=(o,keys)=>{ const r={}; Object.keys(o||{}).forEach(k=>{ if(!keys.includes(k)) r[k]=o[k]; }); return r; };
+function parseMyVA(text){
+  let d; try{ d=JSON.parse(text); }catch(e){ throw new Error('Dit bestand is geen geldige JSON'); }
+  if(d && d.type==='analyse-app-backup') throw new Error('Dit is een back-up van de app: zet hem terug via Instellingen');
+  if(!d || !Array.isArray(d.rows)) throw new Error('Dit is geen MyVA-tijdlijn (geen rijen gevonden)');
+  return d;
+}
+function timelineFromMyVA(d, m){
+  const v = tlsOf(m.id).reduce((a,t)=>Math.max(a,t.version),0)+1;
+  const t = { id:shortId(), matchId:m.id, version:v, created:Date.now(), moments:[], open:{}, title:d.name||'MyVA',
+    src:{ top:omit(d,['rows']), file:null } };
+  const buttons=[]; const labels=[];
+  d.rows.forEach(r=>{
+    const col='#'+String(r.color||'888888').replace('#','').toUpperCase().padStart(6,'0').slice(-6);
+    const isStart = !t.startUuid && /^start$/i.test(String(r.name||'').trim()) && col==='#000000';
+    let bid;
+    if(isStart){ t.startUuid=r.uuid||uuid(); t.startX=omit(r,R_KNOWN); t.startKeep=true; bid='__start'; }
+    else { const b={id:shortId(), uuid:r.uuid||uuid(), name:String(r.name||'Rij'), color:col, mode:'tap', pre:5, post:5, key:'', x:omit(r,R_KNOWN)}; buttons.push(b); bid=b.id; }
+    (r.highlights||[]).forEach(h=>{
+      const s=+h.start||0, e=Math.max(+h.end||0, s);
+      const ev={}; const l=[];
+      (h.events||[]).forEach(x=>{ const n=String(x&&x.name!=null?x.name:''); if(!n) return; if(!l.includes(n)) l.push(n); ev[n]=x; if(!labels.includes(n)) labels.push(n); });
+      t.moments.push({ uuid:h.uuid||uuid(), b:bid, s, e, c:h.comment||'', l, ev, x:omit(h,H_KNOWN), made:0 });
+    });
+  });
+  t.sheet={ id:shortId(), name:'Uit MyVA: '+(d.name||'tijdlijn'), buttons, labels };
+  return t;
+}
+async function importMyVA(m){
+  const f=await pickFile($('#fileJson')); if(!f) return;
+  let d; try{ d=parseMyVA(await f.text()); }catch(e){ return toast(e.message); }
+  const t=timelineFromMyVA(d, m); t.src.file=f.name;
+  const last=t.moments.reduce((a,x)=>Math.max(a,x.e),0);
+  if(m.duration && last>m.duration+1 && !await ask('Tijden lopen door na de video',
+    `De laatste clip eindigt op ${fmt(last)}, de video duurt ${fmt(m.duration)}. Misschien is dit niet dezelfde video of camerahoek als in MyVA. Toch openen?`,'Toch openen',true)) return;
+  S.tls[t.id]=t; await saveTl(t);
+  toast(`Geopend: ${t.sheet.buttons.length+(t.startKeep?1:0)} rijen, ${t.moments.length} clips`);
+  return t;
+}
+async function openMyVAProject(){
+  const f=await pickFile($('#fileJson')); if(!f) return;
+  let d; try{ d=parseMyVA(await f.text()); }catch(e){ return toast(e.message); }
+  if(!await ask('Kies nu de video', `Tijdlijn <b>${esc(d.name||f.name)}</b> gelezen. Kies de mp4 van dezelfde camerahoek als in MyVA (meestal Overview).`,'Video kiezen')) return;
+  const file=await pickFile($('#fileVideo')); if(!file) return;
+  let meta; try{ meta=await videoMeta(file); }catch(e){ return toast(e.message); }
+  const m={ id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
+  const t=timelineFromMyVA(d, m); t.src.file=f.name;
+  const last=t.moments.reduce((a,x)=>Math.max(a,x.e),0);
+  if(last>meta.duration+1 && !await ask('Tijden lopen door na de video',
+    `De laatste clip eindigt op ${fmt(last)}, de video duurt ${fmt(meta.duration)}. Misschien is dit niet dezelfde video of camerahoek als in MyVA. Toch openen?`,'Toch openen',true)){ URL.revokeObjectURL(meta.url); return; }
+  videoFiles[m.id]={url:meta.url, name:file.name, size:file.size, file};
+  S.matches.unshift(m); await saveMatch(m);
+  S.tls[t.id]=t; await saveTl(t);
+  if(S.settings.keepVideo) storeVideo(m, file);
+  toast(`Geopend: ${t.sheet.buttons.length+(t.startKeep?1:0)} rijen, ${t.moments.length} clips`);
+  go('match', m.id);
+}
 
 async function load(){
   await DB.open();
@@ -320,7 +403,7 @@ function render(){
   $('#coder').classList.toggle('hidden', view.name!=='code');
   app.classList.toggle('hidden', view.name==='code');
   if (view.name!=='code') stopCoder();
-  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, settings:renderSettings, match:renderMatch, playlist:renderPlaylist, code:()=>startCoder(view.arg)})[view.name]();
+  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, code:()=>startCoder(view.arg)})[view.name]();
 }
 
 /* ---------- Hoofdmenu ---------- */
@@ -330,13 +413,14 @@ function renderHome(){
     return `<div class="card click" data-m="${m.id}"><div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.videoName)}</div>
       <div class="muted small" style="margin-top:6px">${new Date(m.created).toLocaleDateString('nl-NL')} · ${tls.length} tijdlijn${tls.length===1?'':'en'} · ${n} moment${n===1?'':'en'}</div></div>`;
-  }).join('') || '<div class="muted">Nog geen wedstrijden. Tik op <b>Nieuwe wedstrijd</b> en kies de video uit Bestanden.</div>';
+  }).join('') || '<div class="muted">Nog geen wedstrijden. Tik op <b>Nieuwe wedstrijd</b> en kies de video uit Bestanden, of open een tijdlijn die je uit MyVA hebt geëxporteerd.</div>';
   $('#app').innerHTML = `<div class="home"><div class="menu"><div class="brand">Analyse</div>
     <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
+    <button id="openMyVA">Open MyVA-tijdlijn</button>
     <button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
     <div class="spacer"></div><div class="muted small">Versie ${APP_VERSION}</div></div>
     <div><h1>Wedstrijden</h1><div class="list">${items}</div></div></div>`;
-  $('#newMatch').onclick=newMatch; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
+  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
   document.querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>go('match', c.dataset.m));
 }
 
@@ -375,11 +459,11 @@ function renderMatch(){
   const tls = tlsOf(m.id);
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Wedstrijden</button></div>
     <h1>${esc(m.name)}</h1><div class="muted">Originele video: ${esc(m.videoName)} · ${fmt(m.duration)}</div>
-    <div class="row" style="margin-top:12px"><button id="rename">Naam wijzigen</button><button id="newTl">＋ Nieuwe tijdlijn</button><button id="backup">Back-up</button><span class="spacer"></span><button class="danger" id="delM">Verwijder wedstrijd</button></div>
+    <div class="row" style="margin-top:12px"><button id="rename">Naam wijzigen</button><button id="newTl">＋ Nieuwe tijdlijn</button><button id="impTl">＋ MyVA-tijdlijn openen</button><button id="backup">Back-up</button><span class="spacer"></span><button class="danger" id="delM">Verwijder wedstrijd</button></div>
     <div class="card" id="storeInfo" style="margin-top:14px">${storeInfoHtml(m)}</div>
     <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
-      <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">Codeblad: ${esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
-      <span class="spacer"></span><button class="primary" data-code="${t.id}">Coderen</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
+      <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">${t.src?'Uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
+      <span class="spacer"></span><button class="primary" data-code="${t.id}">${t.src?'Bewerken':'Coderen'}</button><button data-clips="${t.id}">Clips</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
     <h2>Playlists</h2><div class="row" style="margin-bottom:10px"><button id="newPl">＋ Nieuwe playlist</button></div>
     <div class="list">${playlistsOf(m.id).map(pl=>`<div class="card click" data-pl="${pl.id}"><div class="row"><div><div class="title">${esc(pl.name)}</div>
       <div class="muted small">${pl.items.filter(n=>n.type===1).length} mappen · ${allClips(pl).length} clips</div></div><span class="spacer"></span><button data-plexp="${pl.id}">Exporteer .MyVAplaylist</button></div></div>`).join('')||'<div class="muted">Nog geen playlists.</div>'}</div>`;
@@ -389,6 +473,8 @@ function renderMatch(){
   $('#back').onclick=()=>go('home');
   $('#rename').onclick=async()=>{ const n=await prompt2('Naam van de wedstrijd', m.name); if(n){ m.name=n; await saveMatch(m); render(); } };
   $('#newTl').onclick=async()=>{ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return; const t=newTimeline(m,s); await saveTl(t); render(); };
+  $('#impTl').onclick=async()=>{ if(await importMyVA(m)) render(); };
+  document.querySelectorAll('[data-clips]').forEach(b=>b.onclick=()=>go('clips', b.dataset.clips));
   $('#backup').onclick=()=>backupMatch(m); bindStoreInfo(m);
   $('#delM').onclick=async()=>{ if(!await ask('Wedstrijd verwijderen?', `Alle tijdlijnen van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`, 'Verwijder', true)) return;
     for(const t of tlsOf(m.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); }
@@ -494,16 +580,19 @@ function renderSettings(){
 
 /* ================= Export en back-up ================= */
 function buildExport(t, m){
-  const rows = rowsOf(t).filter(b=>b.id!=='__start'||t.moments.some(x=>x.b==='__start')).map(b=>({
+  const top=(t.src&&t.src.top)||{};
+  const rows = rowsOf(t).filter(b=>b.id!=='__start'||t.startKeep||t.moments.some(x=>x.b==='__start')).map(b=>Object.assign({},
+    b.id==='__start' ? (t.startX||{}) : (b.x||{}), {
     highlights: t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s).map(x=>{
-      const h={uuid:x.uuid, start:x.s, end:x.e};
-      if (x.l && x.l.length) h.events = x.l.map(name=>({name}));
+      const h=Object.assign({}, x.x||{}, {uuid:x.uuid, start:x.s, end:x.e});
+      if (x.l && x.l.length) h.events = x.l.map(name=>(x.ev&&x.ev[name])||{name});
       if (x.c && x.c.trim()) h.comment = x.c.trim();
       return h; }),
     color: b.color.replace('#','').toUpperCase(), uuid: b.uuid, name: b.name }));
-  return { uuid:uuid(), state:0,
-    version:{ creationDate:new Date().toISOString().replace(/\.\d+Z$/,'Z'), platform:{name:'iPadOS',version:'Analyse '+APP_VERSION}, application:{name:'MyVideoAnalyser',version:'4.1.7 (4109)'} },
-    name: tlName(t,m), rows, sortingMode:'By colour ascending' };
+  const app=(top.version&&top.version.application)||{name:'MyVideoAnalyser',version:'4.1.7 (4109)'};
+  return Object.assign({}, top, { uuid:uuid(), state:top.state??0,
+    version:Object.assign({}, top.version||{}, { creationDate:new Date().toISOString().replace(/\.\d+Z$/,'Z'), platform:{name:'iPadOS',version:'Analyse '+APP_VERSION}, application:app }),
+    name: tlName(t,m), rows, sortingMode: top.sortingMode||'By colour ascending' });
 }
 async function shareOrDownload(name, text){
   const blob = new Blob([text], {type:'application/json'});
@@ -628,7 +717,7 @@ function startCoder(tlId){
       return; }
     return askVideo(m, t);
   }
-  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:false, zoom:{s:1,x:0,y:0}};
+  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!!t.src, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
   const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
@@ -637,6 +726,9 @@ function startCoder(tlId){
   document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity);
   $('#opacity').value=S.settings.padOpacity;
   applyZoom(); applyLayout(); buildPad(); refreshStoreInfo(); closeDrawer(); updateSel(); loop();
+  // vanuit de clipslijst: direct naar dat moment
+  if(C.t.jumpTo){ const mo=C.t.moments.find(x=>x.uuid===C.t.jumpTo); delete C.t.jumpTo;
+    if(mo){ const j=()=>{ vid.currentTime=mo.s; openDrawer(); openMomentPanel(mo); }; if(vid.readyState>=1) j(); else vid.addEventListener('loadedmetadata',j,{once:true}); } }
 }
 function stopCoder(){ if(!C) return; $('#plPanel').classList.remove('open'); vid.pause(); savePos(true); C=null; }
 function askVideo(m, t){
@@ -742,7 +834,7 @@ function addMoment(b, s, e){
 function editMoment(mo, fresh){
   const wasPlaying=!vid.paused; vid.pause();
   const b=rowsOf(C.t).find(x=>x.id===mo.b)||{name:'?',color:'#888'};
-  const labels=C.t.sheet.labels;
+  const labels=labelsOf(C.t);
   const sel=new Set(mo.l||[]);
   const hasSR=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
   modal(`<h3><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b.color};margin-right:8px"></span>${esc(b.name)} <span class="muted small">${fmt(mo.s)}–${fmt(mo.e)}</span></h3>
@@ -782,6 +874,7 @@ async function undo(){
 }
 $('#undoBtn').onclick=undo;
 $('#startBtn').onclick=()=>codeTap('__start');
+$('#clipsBtn').onclick=()=>{ if(C) go('clips', C.t.id); };
 $('#backBtn').onclick=()=>{ const id=C?C.m.id:null; go(id?'match':'home', id); };
 
 /* afspelen */
@@ -876,7 +969,7 @@ function drawTimeline(){
     if(i%2) { ctx.fillStyle='rgba(255,255,255,.025)'; ctx.fillRect(LBL,y,g.w-LBL,ROWH); }
     ctx.save(); ctx.beginPath(); ctx.rect(LBL,y,g.w-LBL,ROWH); ctx.clip();
     C.t.moments.forEach(mo=>{ if(mo.b!==b.id) return; const x0=timeToX(mo.s,g), x1=timeToX(mo.e,g); if(x1<LBL||x0>g.w) return;
-      ctx.fillStyle=b.color; ctx.globalAlpha=.9; ctx.fillRect(x0,y+4,Math.max(2,x1-x0),ROWH-8); ctx.globalAlpha=1; if(b.color==='#000000'){ ctx.strokeStyle='#e8e8ea'; ctx.lineWidth=1; ctx.strokeRect(x0+.5,y+4.5,Math.max(2,x1-x0)-1,ROWH-9); }
+      ctx.fillStyle=b.color; ctx.globalAlpha=matchesFilter(C.t,mo)?.9:.18; ctx.fillRect(x0,y+4,Math.max(2,x1-x0),ROWH-8); ctx.globalAlpha=1; if(b.color==='#000000'){ ctx.strokeStyle='#e8e8ea'; ctx.lineWidth=1; ctx.strokeRect(x0+.5,y+4.5,Math.max(2,x1-x0)-1,ROWH-9); }
       if(mo.c||(mo.l&&mo.l.length)){ ctx.fillStyle=textColor(b.color); ctx.fillRect(x0+3,y+7,4,4); }
       if(C.selected===mo){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.strokeRect(x0+1,y+3,Math.max(2,x1-x0)-2,ROWH-6); } });
     if(C.t.open[b.id]!==undefined){ const x0=timeToX(Math.min(C.t.open[b.id],T)-b.pre,g), x1=timeToX(Math.max(C.t.open[b.id],T),g);
@@ -954,8 +1047,9 @@ function closeMomentPanel(){ mp.classList.add('hidden'); mp.innerHTML=''; if(C){
 function openMomentPanel(mo){
   if(!C) return; C.selected=mo; updateSel(); vid.pause();
   const b=rowsOf(C.t).find(x=>x.id===mo.b)||{name:'?',color:'#888'};
-  const labels=C.t.sheet.labels||[];
+  const labels=labelsOf(C.t);
   const dur=vid.duration||C.m.duration;
+  const rows=rowsOf(C.t);
   const pls=playlistsOf(C.m.id);
   const inPl=pl=>allClips(pl).some(c=>c.m===mo.uuid);
   mp.innerHTML=`<div class="row"><h3><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)}</h3>
@@ -966,8 +1060,10 @@ function openMomentPanel(mo){
       <div class="edge" style="margin-top:8px"><span class="lab">Eind</span><button data-e="e" data-d="-1">−1</button><button data-e="e" data-d="-0.2">−0,2</button><span class="val" id="mpE"></span><button data-e="e" data-d="0.2">+0,2</button><button data-e="e" data-d="1">+1</button></div>
       <div class="row small muted" style="margin-top:8px">Video staat op het begin of eind dat je aanpast. <button class="small ghost" id="mpSetS">Begin = hier</button><button class="small ghost" id="mpSetE">Eind = hier</button></div>
       <textarea id="mpC" placeholder="Comment" style="width:100%;margin-top:10px;min-height:60px">${esc(mo.c||'')}</textarea>
-      ${labels.length?`<div class="row" style="margin-top:8px;gap:6px">${labels.map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}
-      <div class="row" style="margin-top:12px"><button class="small danger" id="mpDel">Verwijder moment</button></div>
+      <div class="row" style="margin-top:8px;gap:6px">${labels.map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}
+        <button class="small ghost" id="mpAddL">＋ Label</button></div>
+      <div class="row" style="margin-top:12px"><span class="small muted">Rij</span><select id="mpRow" class="small">${rows.map(r=>`<option value="${r.id}"${r.id===mo.b?' selected':''}>${esc(r.name)}</option>`).join('')}</select>
+        <span class="spacer"></span><button class="small" id="mpDup">Kopie maken</button><button class="small danger" id="mpDel">Verwijder moment</button></div>
     </div><div>
       <div class="row"><b>Playlists</b><span class="spacer"></span><button class="small" id="mpNewPl">＋ Nieuwe playlist</button></div>
       ${pls.length? pls.map(pl=>`<div class="pl-row"><span class="pname">${inPl(pl)?'✓ ':''}${esc(pl.name)}</span>
@@ -989,12 +1085,70 @@ function openMomentPanel(mo){
   $('#mpClose',mp).onclick=closeMomentPanel;
   $('#mpC',mp).oninput=e=>{ mo.c=e.target.value; saveTl(C.t); updateSel(); };
   mp.querySelectorAll('[data-l]').forEach(c=>c.onclick=()=>{ const l=c.dataset.l; mo.l=mo.l||[]; mo.l.includes(l)?mo.l.splice(mo.l.indexOf(l),1):mo.l.push(l); c.classList.toggle('on'); saveTl(C.t); updateSel(); });
+  $('#mpAddL',mp).onclick=async()=>{ const n=await prompt2('Nieuw label',''); if(!n) return;
+    if(!C.t.sheet.labels.includes(n)) C.t.sheet.labels.push(n);
+    mo.l=mo.l||[]; if(!mo.l.includes(n)) mo.l.push(n); saveTl(C.t); updateSel(); openMomentPanel(mo); };
+  $('#mpRow',mp).onchange=e=>{ mo.b=e.target.value; const nb=rows.find(r=>r.id===mo.b);
+    Object.values(S.pls).forEach(pl=>{ let ch=false; allClips(pl).forEach(c=>{ if(c.m===mo.uuid&&nb){ c.color=nb.color.replace('#','').toUpperCase(); ch=true; } }); if(ch) savePl(pl); });
+    saveTl(C.t); updateSel(); openMomentPanel(mo); toast('Verplaatst naar '+(nb?nb.name:'rij')); };
+  $('#mpDup',mp).onclick=()=>{ const cp=Object.assign(JSON.parse(JSON.stringify(mo)),{uuid:uuid(),made:Date.now()}); C.t.moments.push(cp); saveTl(C.t); openMomentPanel(cp); toast('Kopie gemaakt'); };
   $('#mpDel',mp).onclick=async()=>{ if(!await ask('Moment verwijderen?','Het moment verdwijnt ook uit de playlists.','Verwijder',true)) return;
     C.t.moments=C.t.moments.filter(x=>x!==mo); removeClipsOf(mo.uuid); C.selected=null; saveTl(C.t); updateSel(); closeMomentPanel(); };
   $('#mpNewPl',mp).onclick=async()=>{ const n=await prompt2('Naam van de playlist', C.m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(C.m.id,n); await savePl(pl); openMomentPanel(mo); };
   mp.querySelectorAll('[data-newf]').forEach(x=>x.onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(!n) return; const pl=S.pls[x.dataset.newf]; pl.items.push(newFolder(n)); await savePl(pl); openMomentPanel(mo); });
   mp.querySelectorAll('[data-add]').forEach(x=>x.onclick=async()=>{ const pl=S.pls[x.dataset.add]; addToPlaylist(pl, x.dataset.f, mo, b); await savePl(pl);
     toast('Toegevoegd aan '+pl.name); openMomentPanel(mo); if(plPanel.classList.contains('open')){ plOpenId=pl.id; renderPlPanel(); } });
+}
+
+/* ================= Clipslijst met filter ================= */
+// Filter per tijdlijn (alleen deze sessie): rijen, labels en zoektekst. In de tijdlijn worden andere clips gedimd.
+const FILTERS={};
+const filterOf=t=>FILTERS[t.id]||(FILTERS[t.id]={rows:[],labels:[],q:''});
+const filterActive=t=>{ const f=FILTERS[t.id]; return !!f && (f.rows.length||f.labels.length||f.q.trim()); };
+function matchesFilter(t,mo){
+  const f=FILTERS[t.id]; if(!f) return true;
+  if(f.rows.length && !f.rows.includes(mo.b)) return false;
+  if(f.labels.length && !(mo.l||[]).some(l=>f.labels.includes(l))) return false;
+  const q=f.q.trim().toLowerCase(); if(q && !String(mo.c||'').toLowerCase().includes(q)) return false;
+  return true;
+}
+function renderClips(){
+  const t=S.tls[view.arg]; if(!t) return go('home');
+  const m=S.matches.find(x=>x.id===t.matchId); const f=filterOf(t);
+  const rows=rowsOf(t).filter(b=>b.id!=='__start'||t.moments.some(x=>x.b==='__start'));
+  const labels=labelsOf(t);
+  const cnt=id=>t.moments.filter(x=>x.b===id).length, lcnt=l=>t.moments.filter(x=>(x.l||[]).includes(l)).length;
+  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ ${esc(m.name)}</button><span class="spacer"></span><button class="primary" id="toCode">Open tijdlijn</button></div>
+    <h1>Clips · ${esc(tlName(t,m))}</h1>
+    <h2>Rijen</h2><div class="row" style="gap:6px">${rows.map(b=>`<button class="chip small flt-chip${f.rows.includes(b.id)?' on':''}" data-fr="${b.id}"><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)} <span class="muted">${cnt(b.id)}</span></button>`).join('')}</div>
+    ${labels.length?`<h2>Labels</h2><div class="row" style="gap:6px">${labels.map(l=>`<button class="chip small flt-chip${f.labels.includes(l)?' on':''}" data-fl="${esc(l)}">${esc(l)} <span class="muted">${lcnt(l)}</span></button>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:14px"><input type="search" id="fq" placeholder="Zoek in comments" value="${esc(f.q)}" style="flex:1;min-width:200px">
+      <button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button></div>
+    <div class="muted small" id="fcount" style="margin:10px 0"></div>
+    <div class="card" style="padding:0" id="clist"></div>`;
+  const list=()=>{
+    const all=t.moments.filter(mo=>matchesFilter(t,mo)).sort((a,c)=>a.s-c.s);
+    $('#fcount').textContent=`${all.length} van ${t.moments.length} clips`+(filterActive(t)?' (gefilterd)':'');
+    $('#clist').innerHTML=all.map(mo=>{ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'?',color:'#888888'};
+      return `<div class="cliprow" data-mo="${mo.uuid}"><span class="muted small" style="width:58px;font-variant-numeric:tabular-nums">${fmt(mo.s)}</span>
+        <span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>
+        <span style="flex:1"><b>${esc(b.name)}</b> <span class="muted small">${(mo.e-mo.s).toFixed(0)} s</span>${(mo.l||[]).length?' · <span class="small">'+esc(mo.l.join(', '))+'</span>':''}${mo.c?'<div class="muted small">'+esc(mo.c)+'</div>':''}</span></div>`; }).join('')
+      || '<div class="muted" style="padding:14px">Geen clips met dit filter.</div>';
+    document.querySelectorAll('[data-mo]').forEach(r=>r.onclick=()=>{ t.jumpTo=r.dataset.mo; go('code', t.id); });
+    return all;
+  };
+  list();
+  $('#back').onclick=()=>go('match', m.id);
+  $('#toCode').onclick=()=>go('code', t.id);
+  document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{ const id=b.dataset.fr; f.rows.includes(id)?f.rows.splice(f.rows.indexOf(id),1):f.rows.push(id); render(); });
+  document.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{ const l=b.dataset.fl; f.labels.includes(l)?f.labels.splice(f.labels.indexOf(l),1):f.labels.push(l); render(); });
+  $('#fq').oninput=e=>{ f.q=e.target.value; list(); };
+  $('#fclear').onclick=()=>{ delete FILTERS[t.id]; render(); };
+  $('#f2pl').onclick=async()=>{ const all=list(); if(!all.length) return toast('Geen clips om toe te voegen');
+    const name=[...f.labels, ...f.rows.map(id=>(rowsOf(t).find(x=>x.id===id)||{}).name).filter(Boolean)].join(' + ')||'Alle clips';
+    const n=await prompt2('Naam van de playlist', m.name+' - '+name); if(!n) return;
+    const pl=newPlaylist(m.id,n); all.forEach(mo=>addToPlaylist(pl,'',mo,rowsOf(t).find(x=>x.id===mo.b))); await savePl(pl);
+    toast(all.length+' clips in '+n); go('playlist', pl.id); };
 }
 
 /* ================= Playlists ================= */
@@ -1124,7 +1278,7 @@ function openClipPlayer(pl, idx){
 load().then(()=>render()).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 // testhaakje
-window.__app={VStore,storing,S,DB,buildExport,buildPlaylistExport,codeTap,vid,get C(){return C}};
+window.__app={VStore,storing,S,DB,buildExport,buildPlaylistExport,codeTap,vid,timelineFromMyVA,parseMyVA,matchesFilter,FILTERS,get C(){return C}};
 </script>
 </body>
 </html>
