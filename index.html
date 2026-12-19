@@ -312,7 +312,15 @@ function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',
 const rowsOf = t => [startRow(t), ...t.sheet.buttons];
 const tlName = (t,m) => t.title ? t.title+' iPad V'+t.version : baseName(m.videoName)+' V'+t.version;
 // alle labels van een tijdlijn: die van het codeblad plus wat er op de clips staat (bijv. uit MyVA)
-function labelsOf(t){ const out=[...(t.sheet.labels||[])]; t.moments.forEach(x=>(x.l||[]).forEach(l=>{ if(!out.includes(l)) out.push(l); })); return out; }
+// labels die je later bij het codeblad toevoegt, gelden ook voor tijdlijnen die al bestaan;
+// een tijdlijn uit MyVA (geen eigen codeblad) krijgt de labels van alle codebladen erbij
+function labelsOf(t){
+  const out=[]; const add=l=>{ if(l && !out.includes(l)) out.push(l); };
+  (t.sheet.labels||[]).forEach(add);
+  const linked=S.sheets.find(s=>s.id===t.sheet.id);
+  (linked ? [linked] : t.src ? S.sheets : []).forEach(s=>(s.labels||[]).forEach(add));
+  t.moments.forEach(x=>(x.l||[]).forEach(add));
+  return out; }
 
 /* ---------- MyVA-tijdlijn openen ----------
    Alles wat in het bestand staat blijft bewaard, ook velden die de app niet kent:
