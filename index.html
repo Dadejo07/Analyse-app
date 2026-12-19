@@ -160,6 +160,16 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 .flt-chip.on{background:var(--accent);color:#fff}
 .cliprow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .cliprow:hover{background:var(--panel2)}
+/* linkshandig: codeblad links, bediening rechts */
+#coder.lefty.float #pad{right:auto;left:0}
+#coder.lefty.float #transport{left:auto!important;right:calc(var(--safe-r) + 4px);justify-content:flex-end}
+#coder.lefty #padTab{right:auto;left:0;border-radius:0 12px 12px 0}
+#coder.lefty.strip #topbar{left:250px;right:var(--safe-r)}
+#coder.lefty.strip #vwrap{left:250px;right:0}
+#coder.lefty.strip #transport{left:calc(250px + 4px)!important}
+#coder.lefty.strip #pad{right:auto;left:0;padding:calc(var(--safe-t) + 10px) 10px 30px calc(var(--safe-l) + 10px)}
+#coder.lefty.strip #drawer{right:0;left:250px}
+.bkwarn{background:#4a3a12;border:1px solid #d6ab36;border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:100;transition:opacity .3s;pointer-events:none}
 </style>
 </head>
@@ -184,7 +194,9 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
     <button id="pedalBtn">2×</button>
     <button data-skip="-10">-10</button>
     <button data-skip="-5">-5</button>
+    <button data-frame="-1" title="1 beeld terug">‹|</button>
     <button id="playBtn">▶︎</button>
+    <button data-frame="1" title="1 beeld vooruit">|›</button>
     <button data-skip="5">+5</button>
     <button data-skip="10">+10</button>
     <select id="rateSel">
@@ -212,7 +224,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -272,9 +284,9 @@ function storeFail(err){
 
 /* ================= Staat ================= */
 const DEFAULT_SETTINGS = {
-  pauseAfterTap:true, keepVideo:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
-  keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'' },
-  landscapeLayout:'float', padOpacity:0.9
+  sv:2, pauseAfterTap:false, keepVideo:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
+  keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'', frameBack:',', frameFwd:'.' },
+  landscapeLayout:'float', padOpacity:0.9, hand:'right'
 };
 const S = { settings:null, sheets:[], matches:[], tls:{}, pls:{} };
 const videoFiles = {}; // matchId -> {url,name,size} (alleen deze sessie)
@@ -284,12 +296,16 @@ function defaultSheet(){
   return { id:shortId(), name:'Standaard', buttons:[
     mk('Verdedigen','#F52400','1'), mk('Omschakeling V-A','#FDFA53','2'),
     mk('Aanvallen','#71F44A','3'), mk('Omschakeling A-V','#73F8FC','4') ],
-    labels:['Nabespreking','Rustbespreking','Database','VAR'] };
+    labels:['Nabespreking','Rustbespreking','Database','VAR'], exclusive:true };
 }
 const saveSettings = () => DB.set('settings', S.settings);
 const saveSheets = () => DB.set('sheets', S.sheets);
 const saveMatch = m => DB.set('match:'+m.id, m);
-const saveTl = t => DB.set('tl:'+t.id, t);
+const saveTl = t => { t.changed=Date.now(); return DB.set('tl:'+t.id, t); };
+// aan/uit-knoppen sluiten elkaar af (fases): standaard aan, ook voor oudere codebladen
+const isExclusive = sh => sh.exclusive!==false;
+// is er gecodeerd sinds de laatste back-up?
+const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.created||0) > (m.backupAt||0));
 const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
@@ -365,6 +381,8 @@ async function load(){
   const all = await DB.all();
   S.settings = Object.assign({}, DEFAULT_SETTINGS, all.settings||{});
   S.settings.keys = Object.assign({}, DEFAULT_SETTINGS.keys, (all.settings||{}).keys||{});
+  // 2.1: 'pauzeren na tik' gaat eenmalig uit (sneller coderen); daarna geldt je eigen keuze
+  if(all.settings && !all.settings.sv){ S.settings.pauseAfterTap=false; S.settings.sv=2; await saveSettings(); }
   S.sheets = all.sheets || [defaultSheet()];
   if (!all.sheets) await saveSheets();
   S.matches = Object.keys(all).filter(k=>k.startsWith('match:')).map(k=>all[k]).sort((a,b)=>b.created-a.created);
@@ -412,7 +430,7 @@ function renderHome(){
     const tls=tlsOf(m.id); const n=tls.reduce((a,t)=>a+t.moments.length,0);
     return `<div class="card click" data-m="${m.id}"><div class="title">${esc(m.name)}</div>
       <div class="muted small">${esc(m.videoName)}</div>
-      <div class="muted small" style="margin-top:6px">${new Date(m.created).toLocaleDateString('nl-NL')} · ${tls.length} tijdlijn${tls.length===1?'':'en'} · ${n} moment${n===1?'':'en'}</div></div>`;
+      <div class="muted small" style="margin-top:6px">${new Date(m.created).toLocaleDateString('nl-NL')} · ${tls.length} tijdlijn${tls.length===1?'':'en'} · ${n} moment${n===1?'':'en'}${needsBackup(m)?' · <span style="color:#d6ab36">geen recente back-up</span>':''}</div></div>`;
   }).join('') || '<div class="muted">Nog geen wedstrijden. Tik op <b>Nieuwe wedstrijd</b> en kies de video uit Bestanden, of open een tijdlijn die je uit MyVA hebt geëxporteerd.</div>';
   $('#app').innerHTML = `<div class="home"><div class="menu"><div class="brand">Analyse</div>
     <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
@@ -460,6 +478,7 @@ function renderMatch(){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Wedstrijden</button></div>
     <h1>${esc(m.name)}</h1><div class="muted">Originele video: ${esc(m.videoName)} · ${fmt(m.duration)}</div>
     <div class="row" style="margin-top:12px"><button id="rename">Naam wijzigen</button><button id="newTl">＋ Nieuwe tijdlijn</button><button id="impTl">＋ MyVA-tijdlijn openen</button><button id="backup">Back-up</button><span class="spacer"></span><button class="danger" id="delM">Verwijder wedstrijd</button></div>
+    ${needsBackup(m)?`<div class="bkwarn"><span style="flex:1"><b>Nog geen back-up van je laatste codering.</b> Bewaar hem in Bestanden of iCloud, zodat je niets kwijtraakt als de iPad vol raakt of Safari opslag wist.</span><button class="primary" id="bkNow">Back-up maken</button></div>`:''}
     <div class="card" id="storeInfo" style="margin-top:14px">${storeInfoHtml(m)}</div>
     <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
       <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">${t.src?'Uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
@@ -476,6 +495,7 @@ function renderMatch(){
   $('#impTl').onclick=async()=>{ if(await importMyVA(m)) render(); };
   document.querySelectorAll('[data-clips]').forEach(b=>b.onclick=()=>go('clips', b.dataset.clips));
   $('#backup').onclick=()=>backupMatch(m); bindStoreInfo(m);
+  if($('#bkNow')) $('#bkNow').onclick=()=>backupMatch(m);
   $('#delM').onclick=async()=>{ if(!await ask('Wedstrijd verwijderen?', `Alle tijdlijnen van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`, 'Verwijder', true)) return;
     for(const t of tlsOf(m.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); }
     for(const pl of playlistsOf(m.id)){ delete S.pls[pl.id]; await DB.del('pl:'+pl.id); }
@@ -527,6 +547,7 @@ function renderSheetEdit(){
         <div class="swatches" style="grid-column:1/-1">${SWATCHES.map(c=>`<button class="swatch" data-sw="${c}" style="background:${c}${c===b.color?';border-color:#fff':''}"></button>`).join('')}</div>
       </div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button id="addB">＋ Knop toevoegen</button></div>
+    <label class="row card" style="margin-top:12px"><input type="checkbox" id="excl" ${isExclusive(s)?'checked':''}> Aan/uit-knoppen sluiten elkaar af: tik je een nieuwe fase aan, dan stopt de vorige vanzelf (één tik per fasewissel)</label>
     <h2>Labels</h2><p class="muted small" style="margin-top:-4px">Labels kies je na een tik bij een moment. In MyVA komen ze als label (event) op de clip.</p>
     <div class="row" id="llist">${s.labels.map((l,i)=>`<span class="chip">${esc(l)} <button class="small ghost" data-lrm="${i}" style="padding:2px 7px">✕</button></span>`).join('')}</div>
     <div class="row" style="margin-top:10px"><input type="text" id="newL" placeholder="Nieuw label"><button id="addL">＋ Label</button></div>`;
@@ -541,6 +562,7 @@ function renderSheetEdit(){
     $('[data-down]',row).onclick=()=>{const i=+row.dataset.i; if(i<s.buttons.length-1){[s.buttons[i+1],s.buttons[i]]=[s.buttons[i],s.buttons[i+1]];save();render()}};
     $('[data-rm]',row).onclick=async()=>{ if(await ask('Knop verwijderen?', esc(b.name),'Verwijder',true)){ s.buttons.splice(+row.dataset.i,1); save(); render(); } };
   });
+  $('#excl').onchange=e=>{ s.exclusive=e.target.checked; save(); };
   $('#addB').onclick=()=>{ s.buttons.push({id:shortId(),uuid:uuid(),name:'Nieuwe knop',color:SWATCHES[s.buttons.length%SWATCHES.length],mode:'tap',pre:5,post:5,key:''}); save(); render(); };
   const addL=()=>{ const v=$('#newL').value.trim(); if(v && !s.labels.includes(v)){ s.labels.push(v); save(); render(); } };
   $('#addL').onclick=addL; $('#newL').onkeydown=e=>{if(e.key==='Enter')addL()};
@@ -552,7 +574,8 @@ function renderSettings(){
   const st=S.settings;
   const keyRow=(label,get,set)=>({label,get,set});
   const keys=[ keyRow('Snelheidspedaal',()=>st.pedalKey,v=>st.pedalKey=v), keyRow('Play / pauze',()=>st.keys.play,v=>st.keys.play=v),
-    keyRow('5 s terug',()=>st.keys.back,v=>st.keys.back=v), keyRow('5 s vooruit',()=>st.keys.fwd,v=>st.keys.fwd=v), keyRow('Ongedaan maken',()=>st.keys.undo,v=>st.keys.undo=v), keyRow('Aftrap (Start)',()=>st.keys.start,v=>st.keys.start=v) ];
+    keyRow('5 s terug',()=>st.keys.back,v=>st.keys.back=v), keyRow('5 s vooruit',()=>st.keys.fwd,v=>st.keys.fwd=v), keyRow('Ongedaan maken',()=>st.keys.undo,v=>st.keys.undo=v), keyRow('Aftrap (Start)',()=>st.keys.start,v=>st.keys.start=v),
+    keyRow('1 beeld terug',()=>st.keys.frameBack,v=>st.keys.frameBack=v), keyRow('1 beeld vooruit',()=>st.keys.frameFwd,v=>st.keys.frameFwd=v) ];
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Instellingen</h1>
     <h2>Coderen</h2>
     <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en label</label>
@@ -563,7 +586,8 @@ function renderSettings(){
     <h2>Toetsen</h2><p class="muted small" style="margin-top:-4px">Voor een bluetooth-pedaal of presenter. Sneltoetsen voor codeknoppen stel je in bij het codeblad.</p>
     <div class="list">${keys.map((k,i)=>`<div class="card row"><span>${k.label}</span><span class="spacer"></span><button data-k="${i}">${esc(keyName(k.get()))}</button></div>`).join('')}</div>
     <h2>Indeling liggend</h2>
-    <div class="card row"><select id="layout"><option value="float"${st.landscapeLayout==='float'?' selected':''}>Zwevend (video schermvullend)</option><option value="strip"${st.landscapeLayout==='strip'?' selected':''}>Strook (kolom rechts)</option></select></div>
+    <div class="card row"><select id="layout"><option value="float"${st.landscapeLayout==='float'?' selected':''}>Zwevend (video schermvullend)</option><option value="strip"${st.landscapeLayout==='strip'?' selected':''}>Strook (kolom aan de zijkant)</option></select>
+      <select id="hand"><option value="right"${st.hand!=='left'?' selected':''}>Codeknoppen rechts (rechtshandig)</option><option value="left"${st.hand==='left'?' selected':''}>Codeknoppen links (linkshandig)</option></select></div>
     <h2>Back-up</h2>
     <div class="card row"><button id="restore">Back-up terugzetten</button><span class="muted small">Zet een back-upbestand van een wedstrijd terug.</span></div>
     <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
@@ -573,6 +597,7 @@ function renderSettings(){
   $('#pmode').onchange=e=>{st.pedalMode=e.target.value;saveSettings()};
   $('#pspeed').onchange=e=>{st.pedalSpeed=parseFloat(e.target.value);saveSettings()};
   $('#layout').onchange=e=>{st.landscapeLayout=e.target.value;saveSettings()};
+  $('#hand').onchange=e=>{st.hand=e.target.value;saveSettings()};
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>learnKey(k=>{keys[+b.dataset.k].set(k);saveSettings();render()}));
   $('#restore').onclick=restoreBackup;
   if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${gb(e.usage)} van ${gb(e.quota)} beschikbaar. Bewaarde video's tellen hierin mee. App-versie ${APP_VERSION}.`; });
@@ -613,7 +638,8 @@ async function exportTl(t){
 async function backupMatch(m){
   const data={type:'analyse-app-backup', v:1, app:APP_VERSION, made:new Date().toISOString(), match:m, timelines:tlsOf(m.id), playlists:playlistsOf(m.id)};
   const d=new Date(); const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  await shareOrDownload(baseName(m.videoName)+' back-up '+stamp+'.json', JSON.stringify(data));
+  if(await shareOrDownload(baseName(m.videoName)+' back-up '+stamp+'.json', JSON.stringify(data))){
+    m.backupAt=Date.now(); await saveMatch(m); toast('Back-up gemaakt'); if(view.name==='match') render(); }
 }
 async function restoreBackup(){
   const f=await pickFile($('#fileJson')); if(!f) return;
@@ -625,6 +651,7 @@ async function restoreBackup(){
   S.matches.unshift(d.match); await saveMatch(d.match);
   for(const t of d.timelines){ S.tls[t.id]=t; await saveTl(t); }
   for(const pl of (d.playlists||[])){ S.pls[pl.id]=pl; await savePl(pl); }
+  d.match.backupAt=Date.now(); await saveMatch(d.match);
   toast('Back-up teruggezet'); go('match', d.match.id);
 }
 
@@ -761,6 +788,7 @@ function applyLayout(){
   if(!C) return;
   const l = isPortrait() ? 'portrait' : S.settings.landscapeLayout;
   coder.classList.remove('portrait','float','strip'); coder.classList.add(l);
+  coder.classList.toggle('lefty', S.settings.hand==='left');
   $('#layoutBtn').classList.toggle('hidden', l==='portrait');
   $('#opacityWrap').classList.toggle('hidden', l!=='float');
   $('#layoutBtn').textContent = l==='float' ? 'Strook' : 'Zwevend';
@@ -784,7 +812,8 @@ function buildPad(){
 // duimboog rechtsonder (zwevend)
 function layoutPad(){
   const els=[...pad.querySelectorAll('.code')];
-  if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.bottom='';}); return; }
+  if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.left=el.style.bottom='';}); return; }
+  const side = coder.classList.contains('lefty') ? 'left' : 'right';
   const size=96, gap=14, safeB=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b'))||0;
   const cx=70, cy=70+safeB+(drawer.classList.contains('open')?drawer.offsetHeight:0);
   let r=0, i=0; // eerste knop in de hoek, daarna bogen eromheen
@@ -793,7 +822,7 @@ function layoutPad(){
     const n=Math.min(cap, els.length-i);
     for(let k=0;k<n;k++){
       const a = (n===1? 45 : k*(90/(n-1))) * Math.PI/180;
-      const el=els[i+k]; el.style.right=(cx + r*Math.cos(a) - size/2)+'px'; el.style.bottom=(cy + r*Math.sin(a) - size/2)+'px';
+      const el=els[i+k]; el.style.left=el.style.right=''; el.style[side]=(cx + r*Math.cos(a) - size/2)+'px'; el.style.bottom=(cy + r*Math.sin(a) - size/2)+'px';
     }
     i+=n; r = r===0 ? 140 : r+size+gap;
   }
@@ -801,7 +830,7 @@ function layoutPad(){
 // codeblad wegvegen (zwevend)
 (function(){ let sx=null;
   pad.addEventListener('pointerdown',e=>{sx=e.clientX},true);
-  window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && e.clientX-sx>90){ C.hidePad=true; applyLayout(); } sx=null; });
+  window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && (coder.classList.contains('lefty') ? sx-e.clientX : e.clientX-sx)>90){ C.hidePad=true; applyLayout(); } sx=null; });
 })();
 $('#padTab').onclick=()=>{ C.hidePad=false; applyLayout(); wake(); };
 // vervagen als je niets aanraakt
@@ -817,7 +846,13 @@ function codeTap(id){
   const now=vid.currentTime, dur=vid.duration||C.m.duration;
   flash(id);
   if(b.mode==='toggle'){
-    if(C.t.open[id]===undefined){ C.t.open[id]=now; saveTl(C.t); updateActive(); return; }
+    if(C.t.open[id]===undefined){
+      if(isExclusive(C.t.sheet)){ // vorige fase stopt op dit moment
+        C.t.sheet.buttons.filter(o=>o.id!==id && o.mode==='toggle' && C.t.open[o.id]!==undefined).forEach(o=>{
+          const t0=Math.min(C.t.open[o.id],now), t1=Math.max(C.t.open[o.id],now); delete C.t.open[o.id];
+          addMoment(o, Math.max(0,t0-o.pre), Math.min(dur,t1+o.post), true); });
+      }
+      C.t.open[id]=now; saveTl(C.t); updateActive(); return; }
     let t0=C.t.open[id], t1=now; if(t1<t0) [t0,t1]=[t1,t0];
     delete C.t.open[id]; updateActive();
     addMoment(b, Math.max(0,t0-b.pre), Math.min(dur,t1+b.post));
@@ -825,11 +860,11 @@ function codeTap(id){
     addMoment(b, Math.max(0,now-b.pre), Math.min(dur,now+b.post));
   }
 }
-function addMoment(b, s, e){
+function addMoment(b, s, e, quiet){
   const mo={uuid:uuid(), b:b.id, s:+s.toFixed(3), e:+Math.max(e,s+0.1).toFixed(3), c:'', l:[], made:Date.now()};
   C.t.moments.push(mo); saveTl(C.t);
   toast(`${b.name} · ${fmt(mo.s)}–${fmt(mo.e)}`);
-  if(S.settings.pauseAfterTap && b.id!=='__start') editMoment(mo, true);
+  if(!quiet && S.settings.pauseAfterTap && b.id!=='__start') editMoment(mo, true);
 }
 function editMoment(mo, fresh){
   const wasPlaying=!vid.paused; vid.pause();
@@ -885,6 +920,9 @@ function togglePlay(){ if(vid.paused) vid.play().catch(()=>{}); else vid.pause()
 function skip(d){ vid.currentTime=clamp(vid.currentTime+d,0,vid.duration||0); }
 $('#playBtn').onclick=togglePlay;
 document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skip(+b.dataset.skip));
+const FRAME=1/25; // wedstrijdbeelden zijn meestal 25 beelden per seconde
+function frameStep(n){ vid.pause(); vid.currentTime=clamp(+(vid.currentTime+n*FRAME).toFixed(3),0,vid.duration||0); }
+document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>frameStep(+b.dataset.frame));
 $('#rateSel').onchange=e=>{ C.rate=parseFloat(e.target.value); setRate(); };
 vid.addEventListener('play',()=>{$('#playBtn').textContent='❚❚'; setRate();});
 vid.addEventListener('pause',()=>$('#playBtn').textContent='▶︎');
@@ -909,6 +947,8 @@ window.addEventListener('keydown', e=>{
   if(k===st.keys.fwd){ e.preventDefault(); skip(e.shiftKey?10:5); return; }
   if(st.keys.undo && k===st.keys.undo){ e.preventDefault(); undo(); return; }
   if(st.keys.start && k===st.keys.start){ e.preventDefault(); codeTap('__start'); return; }
+  if(st.keys.frameBack && k===st.keys.frameBack){ e.preventDefault(); frameStep(-1); return; }
+  if(st.keys.frameFwd && k===st.keys.frameFwd){ e.preventDefault(); frameStep(1); return; }
 });
 window.addEventListener('keyup', e=>{
   if(!C) return; const st=S.settings;
