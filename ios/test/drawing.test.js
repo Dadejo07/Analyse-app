@@ -34,7 +34,7 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
   await drag(m, [m[0] + 60, m[1] + 80]); assert.equal(await ev(() => DR.sel.pts.length), 4); ok('pijl met meerdere bochten');
   await tool('zone'); await page.click('[data-shape="oval"]'); await page.click('[data-col="#30D158"]'); await drag([1380, 740], [1640, 860]);
   await page.click('[data-shape="free"]').catch(() => {}); await tool('zone'); await page.click('[data-shape="free"]'); await page.click('[data-col="#0A84FF"]');
-  for (const p of [[180, 700], [380, 660], [470, 860], [200, 900]]) await tap(...p); assert.equal(await ev(() => DR.sel.pts.length), 4); await range('#dW', 5);
+  for (const p of [[180, 640], [380, 600], [470, 800], [200, 820]]) await tap(...p); assert.equal(await ev(() => DR.sel.pts.length), 4); await range('#dW', 5);
   await tool('zone'); const a = await at(1500, 300); await page.mouse.move(...a); await page.mouse.down(); for (let k = 0; k <= 24; k++) await page.mouse.move(a[0] + 60 * Math.sin(k / 4), a[1] + 30 - 30 * Math.cos(k / 4)); await page.mouse.up(); assert(await sel('smooth')); ok('ruimte: vierkant, rond, hoeken en uit de vrije hand');
   await range('#dPick', '#ff9500'); assert.equal(await sel('color'), '#FF9500'); ok('eigen kleur');
   await tool('ring'); await page.click('[data-col="#FF3B30"]'); await tap(1330, 558); await tool('chain'); await page.click('[data-col="#FFFFFF"]'); for (const p of [[300, 400], [610, 470], [760, 560]]) await tap(...p);

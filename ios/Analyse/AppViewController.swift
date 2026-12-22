@@ -158,7 +158,7 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             guard let player else { return reply(nil, "geen video") }
             let time = body["t"] as? Double ?? 0
             Task {
-                do { reply(try await player.frame(at: time)?.base64EncodedString(), nil) }
+                do { reply(try await player.frame(at: time, width: body["w"] as? Double)?.base64EncodedString(), nil) }
                 catch { reply(nil, error.localizedDescription) }
             }
         case "pickVideo":

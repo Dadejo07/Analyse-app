@@ -150,6 +150,12 @@
       img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t: timeOf(s) });
       await img.decode(); return img;
     };
+    // beelden om een speler te volgen: op een lagere grootte, zonder de speler zelf te verspringen
+    window.frameAt = async (v, t, w) => {
+      const s = byEl.get(v), img = new Image();
+      img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t, w });
+      await img.decode(); return img;
+    };
     const st = document.createElement('style');
     st.textContent = 'html,body,#coder,#vwrap,.playerbg,.modal.player,.player .stage{background:transparent!important}#app{background:var(--bg)}';
     document.head.appendChild(st);

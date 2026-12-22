@@ -130,10 +130,11 @@ final class VideoPlayer {
               "paused": player.timeControlStatus == .paused, "seeking": seeking])
     }
 
-    /// Het beeld op dit tijdstip, op volle grootte.
-    func frame(at seconds: Double) async throws -> Data? {
+    /// Het beeld op dit tijdstip, op volle grootte of verkleind tot de gevraagde breedte.
+    func frame(at seconds: Double, width: Double? = nil) async throws -> Data? {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
+        if let width { generator.maximumSize = CGSize(width: width, height: 0) }
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let image = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 90_000)).image
