@@ -9,6 +9,7 @@ final class AppViewController: UIViewController {
     private var players: [Int: VideoPlayer] = [:]
     private var webView: WKWebView!
     private let stage = UIView()      // het videobeeld, onder de webapp
+    private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -100,18 +101,60 @@ final class AppViewController: UIViewController {
                 try data.write(to: url)
                 return url
             }
-            let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceView = view
-            sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
-            sheet.popoverPresentationController?.permittedArrowDirections = []
-            sheet.completionWithItemsHandler = { _, done, _, _ in
+            present(urls) { done in
                 try? FileManager.default.removeItem(at: dir)
                 reply(done, nil)
             }
-            present(sheet, animated: true)
         } catch {
             reply(nil, error.localizedDescription)
         }
+    }
+
+    private func present(_ urls: [URL], done: @escaping (Bool) -> Void) {
+        let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        sheet.popoverPresentationController?.permittedArrowDirections = []
+        sheet.completionWithItemsHandler = { _, finished, _, _ in done(finished) }
+        present(sheet, animated: true)
+    }
+
+    // MARK: Filmpje maken
+
+    private func makeFilm(_ cmd: String, _ body: [String: Any]) async throws -> Any? {
+        switch cmd {
+        case "filmStart":
+            await dropFilm()
+            film = try FilmMaker(name: body["name"] as? String ?? "Filmpje", width: body["w"] as? Int ?? 1920,
+                                 height: body["h"] as? Int ?? 1080, rate: body["rate"] as? Int ?? 8_000_000)
+            UIApplication.shared.isIdleTimerDisabled = true   // het scherm blijft aan tot het filmpje klaar is
+        case "filmVideo":
+            guard let film, let url = library.url(for: body["token"] as? String ?? "") else { throw FilmMaker.Failure("de video is niet geopend") }
+            let overlays = (body["overlays"] as? [[String: Any]] ?? []).map {
+                FilmMaker.Overlay(time: $0["t"] as? Double ?? 0, image: ($0["png"] as? String).flatMap { Data(base64Encoded: $0) })
+            }
+            try await film.clip(url, from: body["from"] as? Double ?? 0, to: body["to"] as? Double ?? 0, overlays: overlays)
+        case "filmStill":
+            guard let film, let data = Data(base64Encoded: body["jpg"] as? String ?? "") else { throw FilmMaker.Failure("een beeld is niet leesbaar") }
+            try await film.still(data, duration: body["dur"] as? Double ?? 0)
+        case "filmEnd":
+            guard let film else { throw FilmMaker.Failure("er is geen filmpje bezig") }
+            let url = try await film.finish()
+            UIApplication.shared.isIdleTimerDisabled = false
+            let done = await withCheckedContinuation { next in present([url]) { next.resume(returning: $0) } }
+            await dropFilm()
+            return done
+        default:
+            await dropFilm()
+        }
+        return true
+    }
+
+    private func dropFilm() async {
+        UIApplication.shared.isIdleTimerDisabled = false
+        let old = film
+        film = nil
+        await old?.discard()
     }
 
     private static func describe(_ video: VideoLibrary.Video) -> [String: Any] {
@@ -174,6 +217,11 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
         case "unbind":
             do { try library.unbind(key); reply(true, nil) }
             catch { reply(nil, error.localizedDescription) }
+        case "filmStart", "filmVideo", "filmStill", "filmEnd", "filmStop":
+            Task {
+                do { reply(try await makeFilm(cmd, body), nil) }
+                catch { reply(nil, error.localizedDescription) }
+            }
         case "share":
             share(body["files"] as? [[String: Any]] ?? [], reply)
         default:
@@ -204,6 +252,7 @@ extension AppViewController: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         players.values.forEach { $0.close() }
         players = [:]
+        Task { await dropFilm() }
         stage.isHidden = true
         webView.load(URLRequest(url: WebFiles.start))
     }

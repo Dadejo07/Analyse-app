@@ -156,6 +156,20 @@
       img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t, w });
       await img.decode(); return img;
     };
+    // een clip, map of playlist als één mp4: de iPad schrijft het bestand, de webapp tekent wat eroverheen komt
+    const pic = (c, type, q) => { const u = c.toDataURL(type, q); return u.slice(u.indexOf(',') + 1); };
+    window.nativeFilm = {
+      ok: () => true,
+      start: o => call({ cmd: 'filmStart', name: o.name, w: o.w, h: o.h, rate: Math.round(o.rate) }),
+      video: (v, from, to, over) => {
+        const overlays = [];
+        if (over) for (let t = from; t < to - 0.001; t += 0.08) { const c = over(t + 0.04); overlays.push(c ? { t, png: pic(c, 'image/png') } : { t }); }
+        return call({ cmd: 'filmVideo', token: byEl.get(v).url.slice(PREFIX.length), from, to, overlays });
+      },
+      still: (c, dur) => call({ cmd: 'filmStill', jpg: pic(c, 'image/jpeg', 0.92), dur }),
+      end: () => call({ cmd: 'filmEnd' }),
+      cancel: () => call({ cmd: 'filmStop' })
+    };
     const st = document.createElement('style');
     st.textContent = 'html,body,#coder,#vwrap,.playerbg,.modal.player,.player .stage{background:transparent!important}#app{background:var(--bg)}';
     document.head.appendChild(st);

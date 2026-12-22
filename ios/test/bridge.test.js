@@ -24,6 +24,7 @@ function fakeNative() {
     bind: m => { binds[m.key] = m.token; localStorage.binds = JSON.stringify(binds); return true; },
     resolve: m => binds[m.key] ? video : null,
     unbind: m => { delete binds[m.key]; return true; },
+    filmStart: m => { window.__film = [m]; return true; }, filmVideo: m => { __film.push(m); return true; }, filmStill: m => { __film.push(m); return true; }, filmEnd: () => { __film.push({ cmd: 'filmEnd' }); return true; }, filmStop: () => true,
     share: m => { window.__shared = m.files; return true; },
     frame: () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; return c.toDataURL('image/jpeg').split(',')[1]; }
   };
@@ -80,6 +81,15 @@ function fakeNative() {
   assert(!st[0] && st[1] >= mo.s, st); await page.click('#cpClose'); await wait(100);
   assert.equal(await ev(() => __log.filter(m => m.cmd === 'layout').pop().video.id), mainId);
   assert(await ev(() => __log.some(m => m.cmd === 'release'))); ok('clipspeler');
+
+  // filmpje: stukken video, een stopmoment als beeld, een meelopende markering en een animatie, samen precies zo lang als de clips
+  const want = await ev(async () => { const t = __app.C.t, m0 = t.moments[0], old = [m0.s, m0.e]; m0.s = 10; m0.e = 16; const tr = [[]]; for (let i = 0; i <= 25; i++) tr[0].push([i * .08, .3 + i * .01, .5]);
+    t.drawings = [{ id: 'f', t: 12, hold: 1.5, strokes: [{ tool: 'ring', kind: 'ring', color: '#FFD60A', w: 2, pts: [[.3, .5], [.33, .5]], tr }] }]; const a = await newAnim('Loop', [{ pl: [[20, 34, 0]], strokes: [] }, { pl: [[40, 34, 0]], strokes: [] }], {}), pl = newPlaylist(t.matchId, 'Film'); addToPlaylist(pl, '', m0, null); pl.items.push({ id: 'z', uuid: uuid(), anim: a.id, name: 'Loop', color: '30D158', start: 0, end: 1 });
+    const want = allClips(pl).reduce((n, c) => n + clipLen(c, clipMoment(c).t), 0), src = vid.src; shareFilm('Film', allClips(pl), S.matches[0]); await new Promise(r => setTimeout(r, 200)); document.querySelector('[data-q="0"]').click(); window.__undo = () => { [m0.s, m0.e] = old; t.drawings = []; delete S.pls[pl.id]; delete S.anims[a.id]; }; return want; });
+  await page.waitForFunction(() => window.__film && __film.some(m => m.cmd === 'filmEnd'), null, { timeout: 40000 }); await wait(100);
+  const film = await ev(() => __film.map(m => ({ ...m, jpg: m.jpg && m.jpg.length, overlays: m.overlays && [m.overlays.length, m.overlays.filter(o => o.png).length] }))), parts = film.filter(m => m.cmd === 'filmVideo');
+  assert.deepEqual([film[0].w, film[0].h, film[0].name], [1920, 1080, 'Film']); assert.equal(parts[0].token, 'tok'); assert.deepEqual([parts[0].from, parts[parts.length - 1].to], [10, 16]); assert(parts.every((p, i) => !i || Math.abs(p.from - parts[i - 1].to) < 1e-6)); assert(parts.some(p => p.overlays[1] > 20) && parts[0].overlays[0] === 0, JSON.stringify(parts));
+  const got = parts.reduce((n, p) => n + p.to - p.from, 0) + film.filter(m => m.cmd === 'filmStill').reduce((n, m) => n + m.dur, 0); assert(Math.abs(got - want) < .05, got + ' / ' + want); assert(film.filter(m => m.cmd === 'filmStill').every(m => m.jpg > 1000)); await ev(() => __undo()); ok(`filmpje van clip en animatie: ${got.toFixed(2)} s in ${film.length - 2} stukken`);
 
   await ev(() => exportTl(__app.C.t)); await wait(200);
   const out = (await ev(() => __shared))[0], d = JSON.parse(Buffer.from(out.data, 'base64'));

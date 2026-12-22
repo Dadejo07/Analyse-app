@@ -143,15 +143,19 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 #field.playing #drawBar,#field.playing .fmen{visibility:hidden}
 #field .bdc{display:flex;align-items:center;gap:6px;font-size:14px}
 #field .bdc input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none}
-#field .fsteps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#field .fsteps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:300px}
+#field .ffoot{display:flex;flex-direction:column;gap:6px}
 #field .fsteps button{min-width:44px;font-variant-numeric:tabular-nums}
 #field .fsteps button.on{background:var(--accent);color:#fff}
 #field .fsteps button.now{box-shadow:inset 0 0 0 2px #fff}
 #field .dseg button{white-space:nowrap}
+.modal .dseg button{white-space:nowrap;width:auto}
+#field #fSecs{accent-color:var(--accent)}
 body:has(#field) #toast{top:calc(var(--safe-t) + 66px)}
 .animcard canvas{width:132px;height:89px;border-radius:8px;flex:none}
 .dbusy{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 .dbusy>div{display:flex;flex-direction:column;gap:12px;align-items:center;width:250px;padding:18px;border-radius:20px;background:rgba(24,26,31,.97)}
+.dbusy.film{position:fixed;z-index:200;background:rgba(0,0,0,.6)}
 .dbusy i{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
 .dbusy u{display:block;height:100%;width:0;background:var(--accent)}
 #coder.drawing #pad,#coder.drawing #topbar,#coder.drawing #transport,#coder.drawing #drawer,#coder.drawing #drawerHandle,#coder.drawing #plPanel{display:none}
@@ -336,7 +340,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1219,7 +1223,9 @@ function pumpSeek(s){ if(s.want!=null&&!s.video.seeking){ const t=s.want; s.want
 // Tekeningen gaan niet mee in de MyVA-tijdlijn, wel (als je dat kiest) in een .MyVAplaylist. Ze werken op twee plekken ("vlakken"): bij het coderen en in de clipspeler.
 const DR={on:false, tool:'arrow', color:'#FFD60A', w:2, dash:false, fill:.28, back:true, shape:'quad', kind:'ring', node:'ring', nc:null, nw:2, part:'line', tfill:1, cal:null, busy:null, frame:null, surf:null, tl:null, cur:null, live:null, sel:null, drag:null, undo:[], redo:[], pen:false};
 const drawingsOf=t=>t.drawings||(t.drawings=[]);
-const holdOf=d=>d.hold!==undefined?d.hold:S.settings.drawHold;
+const pauseOf=d=>d.hold!==undefined?d.hold:S.settings.drawHold; // de ingestelde pauze
+const playsOn=d=>d.board&&d.board.show&&d.board.frames?animLen(d.board):0; // het bord bij deze pauze is een animatie van zoveel seconden
+const holdOf=d=>{ const h=pauseOf(d), p=h>0?playsOn(d):0; return !p?h:d.board.show==='full'&&d.strokes.length?+(h+p).toFixed(2):Math.max(h,p); }; // de animatie past er altijd helemaal in
 const secs=n=>String(n).replace('.',',')+' s';
 const drawingAt=(t,T)=>t?drawingsOf(t).find(d=>Math.abs(d.t-T)<0.06)||null:null;
 function makeSurface(box, canvas, video, tl, opts){ // opts: zoom(), range() waarbinnen je spoelt, span = seconden per schermbreedte
@@ -1229,7 +1235,8 @@ function makeSurface(box, canvas, video, tl, opts){ // opts: zoom(), range() waa
 function videoRect(s){ // waar het videobeeld op het scherm staat (object-fit: contain), met zoom
   const w=s.box.clientWidth, h=s.box.clientHeight, vr=s.field?asp(s.field.doc):(s.video.videoWidth||16)/(s.video.videoHeight||9), z=s.zoom();
   let cw=w, ch=w/vr; if(ch>h){ ch=h; cw=h*vr; }
-  return {x:(w-cw)/2*z.s+z.x, y:(h-ch)/2*z.s+z.y, w:cw*z.s, h:ch*z.s, flat:!!s.field, u:s.field?Math.min(cw,ch)*z.s:0}; }
+  const R={x:(w-cw)/2*z.s+z.x, y:(h-ch)/2*z.s+z.y, w:cw*z.s, h:ch*z.s, flat:false, u:0}; if(!s.field) return R;
+  const A=wholeOf(s.field.doc,R.x,R.y,R.w); return {...A,win:R,flat:true,u:Math.min(A.w,A.h)}; } // het hele veld, ook als je maar een deel ziet; win = wat je ziet
 
 /* ---------- gras herkennen: om achter spelers te tekenen en spelers te verplaatsen ---------- */
 // Zoekt de kleur van het veld en geeft per beeldpunt: 1 = geen gras (speler, bal, reclame). Veldlijnen tellen als gras.
@@ -1312,22 +1319,25 @@ const toPx=(p,R)=>[R.x+p[0]*R.w, R.y+p[1]*R.h];
 const wOf=st=>st.w??2, strokeW=(st,R)=>{ const w=wOf(st); return Math.max(st.tool==='zone'?0:1.2, w<=0?0:(R.u||R.h)*(.0008*w*w+.0007*w+.003)); };
 const RING=.36, ringK=R=>R.flat?1:RING; // hoogte van een ring op het veld ten opzichte van de breedte; op het 2D-veld gewoon rond
 const nodesOf=st=>st.mid?[st.pts[0],st.mid,st.pts[1]]:st.pts;
-function linePts(st,R){ // vloeiende lijn door alle punten
+const partOf=(p,k)=>{ if(!(k<1)) return p; const l=p.slice(1).map((q,i)=>Math.hypot(q[0]-p[i][0],q[1]-p[i][1])), out=[p[0]]; let left=l.reduce((a,b)=>a+b,0)*k; for(let i=0;i<l.length;i++){ if(left<l[i]){ const z=left/l[i]; out.push([p[i][0]+(p[i+1][0]-p[i][0])*z,p[i][1]+(p[i+1][1]-p[i][1])*z]); return out; } left-=l[i]; out.push(p[i+1]); } return out; }; // het eerste deel van een lijn (st.cut), voor lijnen die zichzelf tekenen
+const linePts=(st,R)=>partOf(fullLine(st,R),st.cut);
+function fullLine(st,R){ // vloeiende lijn door alle punten
   const p=nodesOf(st).map(q=>toPx(q,R)), n=p.length; if(n<3) return n<2?[p[0],p[0]]:p; const out=[p[0]];
   for(let i=0;i<n-1;i++){ const a=p[i-1]||[2*p[0][0]-p[1][0],2*p[0][1]-p[1][1]], b=p[i], c=p[i+1], d=p[i+2]||[2*c[0]-b[0],2*c[1]-b[1]];
     for(let k=1;k<=16;k++){ const t=k/16, f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t); out.push([f(0),f(1)]); } } return out; }
 function ringOf(st,R){ const c=toPx(st.pts[0],R), e=toPx(st.pts[1]||st.pts[0],R); const rx=Math.max(6,Math.abs(e[0]-c[0])); return {x:c[0],y:c[1],rx,ry:rx*ringK(R)}; }
 function textBox(g,st,R){ const fs=(R.u||R.h)*(.018+.01*wOf(st)), p=toPx(st.pts[0],R); g.font=`700 ${fs}px -apple-system,"Helvetica Neue",Arial,sans-serif`;
   const w=g.measureText(st.text||'').width+fs*1.1, h=fs*1.6; return {x:p[0]-w/2,y:p[1]-h/2,w,h,fs}; }
+const turned=(c,p,deg)=>{ const a=(deg||0)*Math.PI/180, x=p[0]-c[0], y=p[1]-c[1]; return [c[0]+x*Math.cos(a)-y*Math.sin(a),c[1]+x*Math.sin(a)+y*Math.cos(a)]; }; // st.rot = draaiing van tekst in graden, met de klok mee
 function moveBox(st,R){ const f=toPx(st.pts[0],R), w=st.box[0]*R.w*st.k, h=st.box[1]*R.h*st.k; return {x:f[0]-w/2,y:f[1]-h,w,h}; }
 function shapePath(g,st,R){ // omtrek, ook om te bepalen wat je aantikt
-  const P=new Path2D(), pts=st.pts.map(p=>toPx(p,R));
+  const P=new Path2D(), all=st.pts.map(p=>toPx(p,R)), pts=st.tool==='pen'?partOf(all,st.cut):all;
   if(st.tool==='ring'||st.tool==='spot'){ const o=ringOf(st,R); P.ellipse(o.x,o.y,o.rx,o.ry,0,0,Math.PI*2); }
   else if(st.tool==='move'){ const b=moveBox(st,R); P.rect(b.x,b.y,b.w,b.h); }
   else if(st.tool==='circle'||st.shape==='oval'){ const a=pts[0], b=pts[1]||a; P.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2||1,Math.abs(b[1]-a[1])/2||1,0,0,Math.PI*2); }
   else if(st.tool==='zone'&&st.smooth&&pts.length>3){ const n=pts.length, m=i=>[(pts[i%n][0]+pts[(i+1)%n][0])/2,(pts[i%n][1]+pts[(i+1)%n][1])/2]; P.moveTo(...m(0)); for(let i=1;i<=n;i++) P.quadraticCurveTo(pts[i%n][0],pts[i%n][1],...m(i)); P.closePath(); }
   else if(st.tool==='zone'){ pts.forEach((p,i)=>i?P.lineTo(p[0],p[1]):P.moveTo(p[0],p[1])); P.closePath(); }
-  else if(st.tool==='text'){ const b=textBox(g,st,R); P.roundRect(b.x,b.y,b.w,b.h,b.h*.28); }
+  else if(st.tool==='text'){ const b=textBox(g,st,R), c=pts[0], box=new Path2D(); box.roundRect(b.x,b.y,b.w,b.h,b.h*.28); P.addPath(box,new DOMMatrix().translate(c[0],c[1]).rotate(st.rot||0).translate(-c[0],-c[1])); }
   else if(st.tool==='pen'){ P.moveTo(pts[0][0],pts[0][1]); // vloeiend: door de middens van de punten
     for(let i=1;i<pts.length-1;i++) P.quadraticCurveTo(pts[i][0],pts[i][1],(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2);
     const l=pts[pts.length-1]; P.lineTo(l[0],l[1]); }
@@ -1421,7 +1431,7 @@ function paintStroke(g, st, R){
     g.save(); g.shadowColor='transparent'; g.fillStyle=rgba(st.fc||st.color,st.tool==='zone'?st.fill??.28:.12); if(st.pts.length>1) g.fill(P); g.restore();
     if(st.dash) g.setLineDash([lw*1.6,lw*2.3]); g.lineWidth=lw*.7; if(lw) g.stroke(P); }
   else if(st.tool==='chain') paintChain(g,st,R);
-  else if(st.tool==='text'){ const b=textBox(g,st,R); const a=st.tfill??1; if(a>.01){ g.shadowColor=`rgba(0,0,0,${.5*a})`; g.fillStyle=rgba(st.color,a); g.fill(shapePath(g,st,R)); } if(a>=.4) g.shadowColor='transparent'; else { g.shadowColor='rgba(0,0,0,.8)'; g.shadowBlur=b.fs*.2; } g.fillStyle=a<.4?st.color:textColor(st.color); g.textAlign='center'; g.textBaseline='middle'; g.fillText(st.text,b.x+b.w/2,b.y+b.h*.53); }
+  else if(st.tool==='text'){ const b=textBox(g,st,R); const a=st.tfill??1; if(a>.01){ g.shadowColor=`rgba(0,0,0,${.5*a})`; g.fillStyle=rgba(st.color,a); g.fill(shapePath(g,st,R)); } if(a>=.4) g.shadowColor='transparent'; else { g.shadowColor='rgba(0,0,0,.8)'; g.shadowBlur=b.fs*.2; } g.fillStyle=a<.4?st.color:textColor(st.color); g.textAlign='center'; g.textBaseline='middle'; g.translate(b.x+b.w/2,b.y+b.h/2); g.rotate((st.rot||0)*Math.PI/180); g.fillText(st.text,0,b.h*.03); }
   else { if(st.dash) g.setLineDash([lw*1.6,lw*2.3]); g.stroke(shapePath(g,st,R)); }
   g.restore(); }
 function paintStrokes(g, strokes, R, mask){
@@ -1437,7 +1447,7 @@ function paintStrokes(g, strokes, R, mask){
   order(strokes.filter(s=>!back.includes(s))).forEach(s=>paintStroke(g,s,R)); g.restore(); }
 function handlesOf(st,R){ // punten waaraan je een vorm kunt verslepen; blauw = nieuwe bocht, 'size' = grootte
   if(st.tool==='pen'||st.smooth) return [];
-  if(st.tool==='text'){ const b=textBox(R.g,st,R); return [{i:'size',p:[b.x+b.w,b.y+b.h]}]; }
+  if(st.tool==='text'){ const b=textBox(R.g,st,R), c=[b.x+b.w/2,b.y+b.h/2]; return [{i:'size',p:turned(c,[b.x+b.w,b.y+b.h],st.rot)},{i:'rot',p:turned(c,[c[0],b.y-34],st.rot),from:turned(c,[c[0],b.y],st.rot)}]; }
   if(st.tool==='move'){ const b=moveBox(st,R); return [{i:'size',p:[b.x+b.w,b.y]}]; }
   const out=st.pts.map((p,i)=>({i,p:toPx(p,R)}));
   if(st.tool==='ring'||st.tool==='spot'){ const o=ringOf(st,R); out[1]={i:1,p:[o.x+o.rx,o.y]}; }
@@ -1578,15 +1588,15 @@ function paintSurface(s){
   const d=shownDrawing(s), R=videoRect(s), on=DR.on&&DR.surf===s; R.g=g; clock=!on&&(s.hold||!d)?performance.now()/1000:.35;
   if(!d){ const f=followersAt(s.tl(),s.video.currentTime); if(f.length) paintStrokes(g,f,R,null); return; }
   if(on&&DR.cal) return paintCal(g,R);
-  const show=boardAlpha(s,d,on); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:d.strokes, R, maskOf(d));
-  paintMini(g,d,R,on,show);
+  const el=on?null:heldFor(s,d), show=boardAlpha(d,on,el); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:d.strokes, R, maskOf(d));
+  paintMini(g,d,R,on,show,el);
   if(waiting(s)&&performance.now()>s.hold.until){ const t='Tik om verder te gaan'; g.font='600 15px -apple-system,sans-serif'; const q=g.measureText(t).width+32; g.fillStyle='rgba(0,0,0,.65)'; g.beginPath(); g.roundRect((w-q)/2,h-64,q,36,18); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,w/2,h-45.5); }
   if(on) paintSel(g,R); }
 function paintSel(g,R){
   if(DR.sel){ if(['text','move','pen'].includes(DR.sel.tool)||DR.sel.smooth){ g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.stroke(shapePath(g,DR.sel,R)); g.setLineDash([]); }
-    handlesOf(DR.sel,R).forEach(k=>{ g.beginPath(); g.arc(k.p[0],k.p[1],k.bend?6:8,0,Math.PI*2); g.fillStyle=k.bend?'#4f8cff':'#fff'; g.strokeStyle=k.bend?'#fff':'#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
+    handlesOf(DR.sel,R).forEach(k=>{ if(k.from){ g.beginPath(); g.moveTo(...k.from); g.lineTo(...k.p); g.strokeStyle='#4f8cff'; g.lineWidth=2; g.stroke(); } g.beginPath(); g.arc(k.p[0],k.p[1],k.bend?6:8,0,Math.PI*2); g.fillStyle=k.bend?'#4f8cff':'#fff'; g.strokeStyle=k.bend?'#fff':'#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function drawTick(s){ // elke beeldverversing: alleen opnieuw tekenen als er iets veranderd is
-  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&(d.board&&d.board.show==='full'&&d.strokes.length||d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment'))?performance.now()/33|0:0:t&&t.drawings&&t.drawings.some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth,waiting(s)&&performance.now()>s.hold.until].join('|');
+  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&heldLive(d)?performance.now()/33|0:0:t&&t.drawings&&t.drawings.some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth,waiting(s)&&performance.now()>s.hold.until].join('|');
   if(s.dirty||key!==s.shown){ const fresh=d&&!DR.on&&!s.shown.startsWith(d.id+'|'); s.shown=key; s.dirty=false; paintSurface(s);
     if(fresh&&s.canvas.animate) s.canvas.animate([{opacity:0},{opacity:1}],{duration:220}); } }
 
@@ -1662,11 +1672,11 @@ function drawUI(){
   const end=DR.sel?trackEnd(DR.sel):0; has('#dTrack',DR.sel&&man&&!field); cls('#dTrack',end); $('#dTrack').textContent=end?'Volgt '+secs(+end.toFixed(1)):'Volg speler'+(kind==='chain'?'s':''); has('#dTrL',DR.sel&&man&&!field); { const v=end?Math.round(end*2)/2:S.settings.trackSecs||4; $('#dTrS').value=v; $('#dTrV').textContent=secs(v); }
   $('#dTip').textContent=field&&kind==='select'?'Sleep een speler, de bal of een vorm':kind==='zone'?(DR.sel?(DR.sel.shape==='free'&&!DR.sel.smooth?'Tik voor nog een hoek':''):DR.shape==='free'?'Teken de vorm in één keer, of tik de hoeken aan':'Sleep over het veld'):DR.sel&&kind!=='chain'&&!TIPS[kind]?.startsWith('Sleep')?'':TIPS[kind]||'';
   $('#dDel span').textContent=DR.sel?'Wis deze':'Wis alles'; $('#dUndo').disabled=!DR.undo.length; $('#dRedo').disabled=!DR.redo.length; if(DR.cur) $('#dBoard').classList.toggle('on',!!DR.cur.board);
-  cls('#dWait',DR.cur&&DR.cur.wait); if(DR.cur) $('#dHold').textContent=holdOf(DR.cur)?secs(holdOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
+  cls('#dWait',DR.cur&&DR.cur.wait); if(DR.cur) $('#dHold').textContent=pauseOf(DR.cur)?secs(pauseOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
 const paintRange=e=>e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%');
 drawBar.addEventListener('input',e=>{ if(e.target.type==='range') paintRange(e.target); });
-const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames,up:F.doc.up}:DR.cur.strokes); };
-function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.doc.up=v.up; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
+const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames,up:F.doc.up,part:F.doc.part,col:F.doc.col,secs:F.doc.secs}:DR.cur.strokes); };
+function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.doc.up=v.up; F.doc.part=v.part; F.doc.col=v.col; F.doc.secs=v.secs; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
 function remember(before){ if(before!==snap()){ DR.undo.push(before); DR.redo=[]; } drawUI(); }
 function change(fn){ const b=snap(); fn(); remember(b); }
 function history(from,to){ if(!from.length) return; to.push(snap()); unsnap(from.pop()); DR.sel=null; drawUI(); }
@@ -1689,7 +1699,7 @@ $('#dArr').onclick=()=>{ const v=!(DR.sel?DR.sel.arr:S.settings.moveArrow); S.se
 $('#dUndo').onclick=()=>history(DR.undo,DR.redo);
 $('#dRedo').onclick=()=>history(DR.redo,DR.undo);
 $('#dDel').onclick=()=>change(()=>{ DR.cur.strokes=DR.sel?DR.cur.strokes.filter(s=>s!==DR.sel):[]; DR.sel=null; if(!DR.cur.strokes.length) DR.cur.keep=false; });
-const setHold=d=>{ const h=clamp(Math.round((holdOf(DR.cur)+d)*2)/2,0,30); DR.cur.hold=h; DR.cur.keep=h>0; if(!h) DR.cur.wait=false; if(h){ S.settings.drawHold=h; saveSettings(); } drawUI(); };
+const setHold=d=>{ const h=clamp(Math.round((pauseOf(DR.cur)+d)*2)/2,0,30); DR.cur.hold=h; DR.cur.keep=h>0; if(!h) DR.cur.wait=false; if(h){ S.settings.drawHold=h; saveSettings(); } drawUI(); };
 $('#dWait').onclick=()=>toggleWait(DR.cur);
 function toggleWait(d){ d.wait=!d.wait; if(d.wait){ d.keep=true; if(!holdOf(d)) d.hold=2; toast('Bij het afspelen gaat het beeld pas verder als je erop tikt'); } drawUI(); }
 $('#dMin').onclick=()=>setHold(-.5); $('#dPlus').onclick=()=>setHold(.5);
@@ -1713,12 +1723,16 @@ function dock(){ const d=DOCKS.includes(S.settings.drawDock)?S.settings.drawDock
 /* ---------- 2D-bord ---------- */
 // d.board = {m: veld naar beeld, pl: [[x,y,team,naam,eigen kleur]] in meters, col: kleuren per team, strokes: tekeningen op het bord, show: ''|'box'|'full', box: [x,y,breedte] in het beeld}
 // team 0 en 1 = de elftallen, 2 = overig (keeper, scheidsrechter), 3 = de bal
-const MG=3.2, FA=(PL+2*MG)/(PW+2*MG), asp=d=>d&&d.up?1/FA:FA, // up = staand veld, team A speelt naar boven
-  toBoard=(x,y,up)=>{ const a=(x+MG)/(PL+2*MG), b=(PW+MG-y)/(PW+2*MG); return up?[b,1-a]:[a,b]; }, fromBoard=(n,up)=>{ const [a,b]=up?[1-n[1],n[0]]:n; return [a*(PL+2*MG)-MG,PW+MG-b*(PW+2*MG)]; }, look=d=>({col:d.col,up:d.up,guide:d.guide});
+const MG=3.2, FA=(PL+2*MG)/(PW+2*MG), 
+  PARTS={own:[-MG,63.2],mid:[15,90],opp:[41.8,PL+MG]}, // welk stuk van de lengte je ziet; tekeningen blijven 0..1 van het hele veld
+  winOf=d=>{ const p=d&&PARTS[d.part], a=p?(p[0]+MG)/(PL+2*MG):0, b=p?(p[1]+MG)/(PL+2*MG):1; return d&&d.up?[0,1-b,1,1-a]:[a,0,b,1]; }, // uitsnede van het hele veld
+  asp=d=>{ const q=winOf(d); return (d&&d.up?1/FA:FA)*(q[2]-q[0])/(q[3]-q[1]); },
+  wholeOf=(d,x,y,w)=>{ const q=winOf(d), W=w/(q[2]-q[0]), H=W/(d&&d.up?1/FA:FA); return {x:x-q[0]*W,y:y-q[1]*H,w:W,h:H}; }, // up = staand veld, team A speelt naar boven
+  toBoard=(x,y,up)=>{ const a=(x+MG)/(PL+2*MG), b=(PW+MG-y)/(PW+2*MG); return up?[b,1-a]:[a,b]; }, fromBoard=(n,up)=>{ const [a,b]=up?[1-n[1],n[0]]:n; return [a*(PL+2*MG)-MG,PW+MG-b*(PW+2*MG)]; }, look=d=>({col:d.col,up:d.up,guide:d.guide,part:d.part});
 const GUIDES=[['d','Derden',[35,70],[]],['b','Vijf banen',[],[13.84,24.84,43.16,54.16]],['z','18 zones',[17.5,35,52.5,70,87.5],[PW/3,PW*2/3]]];
 // plek op de looplijn van p naar q; q[5] = hoeveel meter het midden naast de rechte lijn ligt (boog)
 const runPos=(p,q,k)=>{ const o=q[5]||[0,0], c=[(p[0]+q[0])/2+2*o[0],(p[1]+q[1])/2+2*o[1]]; return [0,1].map(i=>(1-k)*(1-k)*p[i]+2*k*(1-k)*c[i]+k*k*q[i]); }, moved=(p,q)=>p&&q&&Math.hypot(p[0]-q[0],p[1]-q[1])>1;
-// voetbal: 12 zwarte vijfhoeken en de naden ertussen, op een bol die meerolt
+// voetbal: 12 zwarte vijfhoeken en de naden ertussen, op een bol. De bal staat stil, ook als hij verplaatst: rollen gaf onrust
 const BALL=(()=>{ const f=(1+Math.sqrt(5))/2, V=[]; for(const a of [1,-1]) for(const b of [f,-f]) V.push([0,a,b],[a,b,0],[b,0,a]); const n=v=>{ const l=Math.hypot(...v); return v.map(x=>x/l); }, near=V.map(a=>V.filter(b=>b!==a&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<2.1)), at=(a,b,k)=>n(a.map((x,i)=>x*(1-k)+b[i]*k));
   const five=V.map((a,i)=>{ const u=n(near[i][0].map((x,j)=>x-a[j]*(near[i][0][0]*a[0]+near[i][0][1]*a[1]+near[i][0][2]*a[2])/(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]))), m=n(a), w=[m[1]*u[2]-m[2]*u[1],m[2]*u[0]-m[0]*u[2],m[0]*u[1]-m[1]*u[0]], ang=b=>Math.atan2(b[0]*w[0]+b[1]*w[1]+b[2]*w[2],b[0]*u[0]+b[1]*u[1]+b[2]*u[2]); return near[i].slice().sort((p,q)=>ang(p)-ang(q)).map(b=>at(a,b,.34)); });
   const seams=[]; V.forEach((a,i)=>near[i].forEach(b=>{ if(V.indexOf(b)>i) seams.push([at(a,b,.34),at(a,b,.66)]); })); return {five,seams}; })();
@@ -1729,7 +1743,7 @@ function paintBall(g,u,v,r,x,y){ const a=x*.55+.5, b=y*.55+.35, ca=Math.cos(a), 
   const s=g.createRadialGradient(u-r*.35,v-r*.45,r*.1,u,v,r*1.05); s.addColorStop(0,'rgba(255,255,255,.35)'); s.addColorStop(.45,'rgba(255,255,255,0)'); s.addColorStop(1,'rgba(0,0,0,.42)'); g.fillStyle=s; g.fillRect(u-r,v-r,2*r,2*r); g.restore(); }
 function linkChain(st,pl,up,again){ // een linie zit vast aan spelers en loopt met ze mee; again = opnieuw de dichtstbijzijnde spelers zoeken
   if(st.tool!=='chain') return; st.pts=st.pts.map(p=>{ let k=p[3]??-1; if(again){ const [x,y]=fromBoard(p,up); let z=3; k=-1; pl.forEach((q,i)=>{ const v=Math.hypot(q[0]-x,q[1]-y); if(q[2]!==3&&v<z){ z=v; k=i; } }); } return pl[k]?[...toBoard(pl[k][0],pl[k][1],up).map(v=>+v.toFixed(4)),.075,k]:[p[0],p[1],.05]; }); }
-function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.strokes||[],1]],trail}=o||{}, up=!!b.up, k=w/((up?PW:PL)+2*MG), h=w/asp(b), P=(x,y)=>{ const q=toBoard(x,y,up); return [X+q[0]*w,Y+q[1]*h]; }, R={x:X,y:Y,w,h,u:Math.min(w,h),flat:true,g};
+function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.strokes||[],1]],trail}=o||{}, up=!!b.up, A=wholeOf(b,X,Y,w), k=A.w/((up?PW:PL)+2*MG), h=w/asp(b), P=(x,y)=>{ const q=toBoard(x,y,up); return [A.x+q[0]*A.w,A.y+q[1]*A.h]; }, R={...A,u:Math.min(A.w,A.h),flat:true,g};
   g.save(); g.beginPath(); g.roundRect(X,Y,w,h,round); g.clip(); g.fillStyle='#2f6b3a'; g.fillRect(X,Y,w,h); for(let i=0;i<20;i+=2){ g.fillStyle='rgba(255,255,255,.045)'; const a=P(i*5.25,-MG), c=P(i*5.25+5.25,PW+MG); g.fillRect(a[0],a[1],c[0]-a[0],c[1]-a[1]); }
   if(view&&view.length>2){ g.fillStyle='rgba(255,255,255,.1)'; g.beginPath(); view.forEach((p,i)=>{ const q=P(p[0],p[1]); i?g.lineTo(...q):g.moveTo(...q); }); g.closePath(); g.fill(); }
   g.strokeStyle='rgba(255,255,255,.88)'; g.lineWidth=Math.max(1,k*.16); g.lineJoin='round'; FPOLY.forEach(l=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); g.stroke(); });
@@ -1738,18 +1752,22 @@ function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.str
   const draw=over=>layers.forEach(([l,a])=>{ if(a<=.01) return; g.save(); g.globalAlpha=a; [...l.filter(s=>s.tool==='zone'),...l.filter(s=>s.tool!=='zone')].forEach(s=>{ if((s.tool==='text')===over) paintStroke(g,s,R); }); g.restore(); });
   draw(false); // vlakken, linies en pijlen onder de spelers, tekst erboven
   if(trail){ g.setLineDash([k*.9,k*.9]); g.lineWidth=k*.35; g.strokeStyle='rgba(255,255,255,.5)'; b.pl.forEach((p,i)=>{ const q=trail[i]; if(!moved(q,p)) return; g.beginPath(); for(let z=0;z<=18;z++) g.lineTo(...P(...runPos(q,p,z/18))); g.stroke(); }); g.setLineDash([]); }
-  const rr=k*(o&&o.big?1.55:1.9); b.pl.map((p,i)=>[p,i]).sort((a,b)=>(a[0][2]===3)-(b[0][2]===3)).forEach(([[x,y,t,name,own],i])=>{ const [u,v]=P(x,y), ball=t===3, r=ball?rr*.85:rr, c=ball?'#FFFFFF':t===2&&own||b.col[t]||'#FFD60A', ink=textColor(c); if(ball) paintBall(g,u,v,r,x,y); g.save(); if(!ball){ g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=r*.5; g.shadowOffsetY=r*.18; const l=g.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r); l.addColorStop(0,mix(c,'#FFFFFF',ink==='#fff'?.22:.4)); l.addColorStop(1,c); g.fillStyle=l; g.beginPath(); g.arc(u,v,r,0,TAU); g.fill(); g.shadowColor='transparent';
+  const rr=k*(o&&o.big?1.55:1.9); b.pl.map((p,i)=>[p,i]).sort((a,b)=>(a[0][2]===3)-(b[0][2]===3)).forEach(([[x,y,t,name,own],i])=>{ const [u,v]=P(x,y), ball=t===3, r=ball?rr*.85:rr, c=ball?'#FFFFFF':t===2&&own||b.col[t]||'#FFD60A', ink=textColor(c); if(ball) paintBall(g,u,v,r,0,0); g.save(); if(!ball){ g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=r*.5; g.shadowOffsetY=r*.18; const l=g.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r); l.addColorStop(0,mix(c,'#FFFFFF',ink==='#fff'?.22:.4)); l.addColorStop(1,c); g.fillStyle=l; g.beginPath(); g.arc(u,v,r,0,TAU); g.fill(); g.shadowColor='transparent';
     g.lineWidth=Math.max(1,r*.16); g.strokeStyle=ink==='#fff'?'rgba(255,255,255,.95)':'rgba(20,22,26,.8)'; g.stroke(); }
     if(name){ const long=name.length>2, fs=r*(long?.95:1.12); g.font=`700 ${fs}px -apple-system,"Helvetica Neue",Arial,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; if(long){ g.shadowColor='rgba(0,0,0,.8)'; g.shadowBlur=fs*.3; g.fillStyle='#fff'; g.fillText(name,u,v+r+fs*.75); g.shadowColor='transparent'; } else { g.fillStyle=ink; g.fillText(name,u,v+fs*.05); } }
     if(i===sel){ g.strokeStyle='#4f8cff'; g.lineWidth=r*.3; g.beginPath(); g.arc(u,v,r*1.5,0,TAU); g.stroke(); } g.restore(); });
   if(trail&&o.bends) b.pl.forEach((p,i)=>{ const q=trail[i]; if(!moved(q,p)) return; const m=P(...runPos(q,p,.5)), on=i===sel; g.beginPath(); g.arc(m[0],m[1],on?8:5,0,TAU); g.fillStyle=on?'#4f8cff':'rgba(79,140,255,.75)'; g.strokeStyle='#fff'; g.lineWidth=on?2.5:1.5; g.fill(); g.stroke(); }); // hieraan trek je de boog
   draw(true); g.restore(); return {k,h}; }
 function miniRect(b,R,editing){ const show=b.show==='l'||b.show==='r'?'box':b.show; if(!show||(show==='full'&&!editing)) return null; const k=R.w/asp(b)/R.h, w0=Math.min(.27,.62/k), q=b.box||[b.show==='l'?.014:1-w0-.014,1-w0*k-.02,w0]; b.box=q; return {x:R.x+q[0]*R.w,y:R.y+q[1]*R.h,w:q[2]*R.w,h:q[2]*R.w/asp(b)}; }
-// 'groot' vult de pauze. Staan er ook tekeningen op het beeld, dan zie je eerst het beeld en de tweede helft het bord.
-function boardAlpha(s,d,on){ if(on||!d.board||d.board.show!=='full') return 0; if(!d.strokes.length) return 1; if(!s.hold) return 0; const len=holdOf(d)*1000, t=len-(s.hold.until-performance.now()); return clamp((t-len/2)/350+.5,0,1); }
-function paintMini(g,d,R,on,full){ const b=d.board; if(!b) return;
-  if(full>0){ g.save(); g.globalAlpha=full; g.fillStyle='#16351d'; g.fillRect(R.x,R.y,R.w,R.h); const w=Math.min(R.w,R.h*asp(b)), y0=R.y+(R.h-w/asp(b))/2; if(full<1){ const c=layer('board',g); paintBoard(c,R.x+(R.w-w)/2,y0,w,b,{big:true}); stamp(g,c); } else paintBoard(g,R.x+(R.w-w)/2,y0,w,b,{big:true}); g.restore(); return; }
-  const q=miniRect(b,R,on); if(!q) return; const {x,y,w,h}=q; g.save(); g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=w*.05; g.fillStyle='#2f6b3a'; g.beginPath(); g.roundRect(x,y,w,h,w*.03); g.fill(); g.restore(); paintBoard(g,x,y,w,b,{round:w*.03});
+// 'groot' vult de pauze. Staan er ook tekeningen op het beeld, dan zie je eerst het beeld en daarna het bord. el = seconden in de pauze, null = geen pauze bezig.
+const heldFor=(s,d)=>s.hold?holdOf(d)-(s.hold.until-performance.now())/1000:null, boardFrom=d=>d.board.show==='full'&&d.strokes.length?playsOn(d)?pauseOf(d):holdOf(d)/2:0;
+function boardAlpha(d,on,el){ if(on||!d.board||d.board.show!=='full') return 0; if(!d.strokes.length) return 1; if(el===null) return 0; return clamp((el-boardFrom(d))/.35+.5,0,1); }
+const boardMoves=d=>!!(d.board&&d.board.show&&(d.board.frames||d.board.lines!==false&&(d.board.strokes||[]).length));
+const heldLive=d=>boardMoves(d)||!!(d.board&&d.board.show==='full'&&d.strokes.length)||d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment'); // beweegt er iets tijdens de pauze?
+function paintMini(g,d,R,on,full,el){ const b=d.board; if(!b) return;
+  const t=on||el==null||!boardMoves(d)?null:Math.max(0,el-boardFrom(d)), put=(k,x,y,w,o)=>t===null?paintBoard(k,x,y,w,b,o):paintAnim(k,x,y,w,b.frames?b:{...b,frames:[{pl:b.pl,strokes:b.strokes||[]}]},t,{big:false,...o});
+  if(full>0){ g.save(); g.globalAlpha=full; g.fillStyle='#16351d'; g.fillRect(R.x,R.y,R.w,R.h); const w=Math.min(R.w,R.h*asp(b)), y0=R.y+(R.h-w/asp(b))/2; if(full<1){ const c=layer('board',g); put(c,R.x+(R.w-w)/2,y0,w,{big:true}); stamp(g,c); } else put(g,R.x+(R.w-w)/2,y0,w,{big:true}); g.restore(); return; }
+  const q=miniRect(b,R,on); if(!q) return; const {x,y,w,h}=q; g.save(); g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=w*.05; g.fillStyle='#2f6b3a'; g.beginPath(); g.roundRect(x,y,w,h,w*.03); g.fill(); g.restore(); put(g,x,y,w,{round:w*.03});
   if(on){ if(b.show==='full'){ g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(x,y,w,24); g.fillStyle='#fff'; g.font='600 13px -apple-system,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('Groot bij de pauze',x+w/2,y+12); } [[x,y],[x+w,y+h]].forEach(p=>{ g.beginPath(); g.arc(p[0],p[1],8,0,TAU); g.fillStyle='#fff'; g.strokeStyle='#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function viewOf(M){ const I=inv3(M), out=[]; [[0,1],[1,1],[1,0],[0,0]].forEach(([u,v],i)=>{ for(let k=0;k<50;k++){ const y=v===0?k/50:v, q=proj(I,u,y); if(proj(M,q[0],q[1])[2]>0&&q[1]<PW+30){ out.push([clamp(q[0],-3,PL+3),clamp(q[1],-3,PW+3)]); break; } } }); return out; }
 // stap 1: het veld op de lijnen leggen
@@ -1765,9 +1783,14 @@ calBar.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{ usePreset(+b.da
 $('#calX',calBar).onclick=closeCal;
 $('#calSnap',calBar).onclick=()=>{ const c=DR.cal, li=findLines(DR.frame); if(!li||li.pts.length<60) return toast('Te weinig veldlijnen gevonden in dit beeld'); const mk=p=>quadM(c.src,[0,2,4,6].map(i=>[p[i],p[i+1]])), fn=cap=>p=>{ const M=mk(p); return M?fieldScore(li,M,cap):2; };
   let p=c.dst.flat(), z; for(const [cap,st] of [[26,.02],[12,.01],[5,.004],[3,.001]]) [p,z]=polish(p,p.map(()=>st),fn(cap)); c.dst=[0,2,4,6].map(i=>[p[i],p[i+1]]); c.M=mk(p); calSay(1-fieldScore(li,c.M,5)/2>.6?'Vastgeklikt op de lijnen. Klopt het? Tik dan op Zoek spelers.':'Dit past nog niet goed. Sleep de bolletjes dichter bij de lijnen en probeer het nog eens.'); DR.surf.dirty=true; };
-$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'box',box:old&&old.box||S.settings.boardBox,strokes:old&&old.strokes||[]}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
-$('#dBoard').onclick=()=>{ const d=DR.cur, f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(d.board) return openBoard(); if(!f.players) return toast('Geen gras herkend in dit beeld');
+$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'box',box:old&&old.box||S.settings.boardBox,strokes:old&&old.strokes||[],...(old?{up:old.up,guide:old.guide,part:old.part,cam:old.cam,secs:old.secs,flow:old.flow,lines:old.lines}:{})}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
+const seekBoard=d=>{ const f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(!f.players) return toast('Geen gras herkend in dit beeld');
   toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.58?r.M:null,true); },60); };
+$('#dBoard').onclick=()=>{ const d=DR.cur; if(d.board) return openBoard();
+  const make=(doc,show,say)=>{ if(DR.cur!==d) return; const f=doc.frames; d.board={...look(doc),secs:doc.secs,flow:doc.flow,lines:doc.lines,pl:f[0].pl,strokes:f[0].strokes,...(f.length>1?{frames:f}:{}),show,box:null}; if(!pauseOf(d)) d.hold=2; d.keep=true; openBoard(say); };
+  modal(`<h3>2D-bord bij dit moment</h3><div class="list"><button data-b="seek" style="text-align:left"><b>Zoek de spelers in dit beeld</b><br><span class="muted small">Het bord krijgt de spelers op hun plek</span></button><button data-b="anim" style="text-align:left"><b>Voeg een bestaande animatie in</b><br><span class="muted small">Uit 2D-animaties in het hoofdmenu</span></button><button data-b="new" style="text-align:left"><b>Begin met formaties</b><br><span class="muted small">Kies per team een formatie</span></button></div><div class="actions"><button class="ghost" id="bX">Annuleren</button></div>`,(m,close)=>{ $('#bX',m).onclick=close;
+    m.querySelectorAll('[data-b]').forEach(x=>x.onclick=async()=>{ close(); const k=x.dataset.b; if(k==='seek') return seekBoard(d); if(k==='anim'){ const a=await chooseAnim(); return a&&make(copyDoc(a),'full',a.name+' speelt bij deze pauze'); }
+      const q=await pickLineup('Formaties op het bord'); if(!q) return; const doc={col:['#E3202C','#F4F5F7','#FFD60A'],secs:1.5,frames:[{pl:[],strokes:[]}]}; setLineup(doc,0,q); doc.frames[0].pl.push([52.5,34,3]); make(doc,'box'); }); }); };
 function paintCal(g,R){ const {M,dst}=DR.cal; g.save(); g.beginPath(); g.rect(R.x,R.y,R.w,R.h); g.clip(); g.lineJoin='round';
   [['rgba(0,0,0,.45)',5],['#38d6ff',2.4]].forEach(([c,w])=>{ g.strokeStyle=c; g.lineWidth=w; FPOLY.forEach(l=>{ g.beginPath(); let on=false; l.forEach((p,i)=>{ const n=i?4:0, a=l[Math.max(0,i-1)]; for(let k=i?1:0;k<=n;k++){ const t=n?k/n:1, q=proj(M,a[0]+(p[0]-a[0])*t,a[1]+(p[1]-a[1])*t); if(q[2]<=0||Math.abs(q[0])>4||Math.abs(q[1])>4){ on=false; continue; } const u=R.x+q[0]*R.w, v=R.y+q[1]*R.h; on?g.lineTo(u,v):g.moveTo(u,v); on=true; } }); g.stroke(); }); });
   dst.forEach(p=>{ const q=toPx(p,R); g.beginPath(); g.arc(q[0],q[1],11,0,TAU); g.fillStyle='rgba(56,214,255,.3)'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.fill(); g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.5,0,TAU); g.fillStyle='#fff'; g.fill(); }); g.restore(); }
@@ -1775,24 +1798,27 @@ function paintCal(g,R){ const {M,dst}=DR.cal; g.save(); g.beginPath(); g.rect(R.
 // doc = {col, frames:[{pl,strokes}], secs}. Elke stap is een compleet veld; bij het afspelen lopen de spelers van stap naar stap.
 let fieldShut=null; const STEPHOLD=.5;
 function goFrame(F,i){ F.i=clamp(i,0,F.doc.frames.length-1); DR.cur=F.doc.frames[F.i]; DR.sel=null; DR.live=null; F.s.dirty=true; }
-const animLen=doc=>(doc.frames.length-1)*(doc.secs+STEPHOLD)+1.2;
-function animAt(doc,t){ const n=doc.frames.length-1, one=doc.secs+STEPHOLD, i=Math.min(n,Math.floor(t/one)); const k=i>=n?0:clamp((t-i*one-STEPHOLD)/doc.secs,0,1); return {i,k:k*k*(3-2*k)}; }
-function paintAnim(g,X,Y,w,doc,t,o){ const {i,k}=animAt(doc,t), a=doc.frames[i], b=doc.frames[i+1]; if(!b||!k) return paintBoard(g,X,Y,w,{pl:a.pl,strokes:a.strokes,...look(doc)},{big:true,...o});
-  const pl=a.pl.map((p,j)=>{ const q=b.pl[j]||p; return [...runPos(p,q,k),...p.slice(2)]; }), live=l=>l.map(s=>{ if(s.tool!=='chain') return s; const c={...s}; linkChain(c,pl,doc.up); return c; }), both=s=>s.tool==='chain'&&b.strokes.some(q=>q.tool==='chain'&&q.pts.map(p=>p[3]).join()===s.pts.map(p=>p[3]).join());
-  paintBoard(g,X,Y,w,{pl,...look(doc)},{big:true,...o,layers:[[live(a.strokes.filter(both)),1],[live(a.strokes.filter(s=>!both(s))),1-k],[b.strokes.filter(s=>s.tool!=='chain'),clamp((k-.75)*4,0,1)]]}); }
+// Verloop: bij stap 0 even stilstaan, dan lopen naar stap 1, enzovoort. doc.secs = looptijd per stap, frame.secs = eigen looptijd naar die stap.
+// doc.flow (standaard aan) = doorlopen zonder tussenstops; doc.lines (standaard aan) = pijlen en lijnen tekenen zichzelf.
+const stepSecs=(doc,i)=>doc.frames[i].secs||doc.secs||1.5, loose=f=>f.strokes.filter(s=>s.tool!=='chain'), drawSecs=(doc,i)=>doc.lines===false?0:Math.min(2.4,.7*loose(doc.frames[i]).length);
+const stopSecs=(doc,i)=>{ const d=drawSecs(doc,i); return i===doc.frames.length-1?d+1.2:i&&doc.flow!==false?0:d?d+.6:STEPHOLD; };
+const animLen=doc=>+doc.frames.reduce((n,_,i)=>n+stopSecs(doc,i)+(i?stepSecs(doc,i):0),0).toFixed(2);
+function animAt(doc,t){ const n=doc.frames.length-1; for(let i=0;;i++){ const h=stopSecs(doc,i); if(i===n||t<h) return {i,k:0,e:t}; t-=h; const m=stepSecs(doc,i+1); if(t<m) return {i,k:t/m,e:h}; t-=m; } } // i = stap, k = hoe ver onderweg naar de volgende, e = seconden in deze stap
+function posAt(doc,i,j,k){ // plek van speler j onderweg van stap i naar i+1
+  const F=doc.frames, p=F[i].pl[j], q=F[i+1].pl[j]||p, e=k*k*(3-2*k); if(doc.flow===false) return runPos(p,q,e);
+  const speed=n=>{ const a=F[n-1]&&F[n-1].pl[j], b=F[n].pl[j], c=F[n+1]&&F[n+1].pl[j]; if(!b||!moved(a,b)||!moved(b,c)) return [0,0]; const A=stepSecs(doc,n), B=stepSecs(doc,n+1), v=[0,1].map(x=>((b[x]-a[x])/A+(c[x]-b[x])/B)/2), top=2*Math.min(Math.hypot(b[0]-a[0],b[1]-a[1])/A,Math.hypot(c[0]-b[0],c[1]-b[1])/B), l=Math.hypot(...v)||1; return v.map(x=>x*Math.min(1,top/l)); }; // loopt hij door, dan houdt hij vaart
+  const T=stepSecs(doc,i+1), u=speed(i), v=speed(i+1), o=q[5]||[0,0], k2=k*k, k3=k2*k; return [0,1].map(x=>(2*k3-3*k2+1)*p[x]+(k3-2*k2+k)*T*u[x]+(3*k2-2*k3)*q[x]+(k3-k2)*T*v[x]+4*e*(1-e)*o[x]); }
+const reveal=(l,p)=>l.map((s,j)=>{ const q=clamp(p*l.length-j,0,1); return ['arrow','line','pen'].includes(s.tool)?[q?[{...s,cut:q}]:[],1]:[[s],q]; }); // de een na de ander: lijnen tekenen zich, vlakken en tekst komen op
+function paintAnim(g,X,Y,w,doc,t,o){ const {i,k,e}=animAt(doc,t), a=doc.frames[i], b=doc.frames[i+1], n=doc.frames.length-1, flow=doc.flow!==false, auto=doc.lines!==false, chains=f=>f.strokes.filter(s=>s.tool==='chain'), put=(pl,layers)=>paintBoard(g,X,Y,w,{pl,...look(doc)},{big:true,...o,layers});
+  if(!b||!k){ const d=drawSecs(doc,i), p=d&&!(flow&&i&&b)&&!(flow&&i&&i<n)?clamp(e/d,0,1):1; return put(a.pl,[[chains(a),1],...(p<1?reveal(loose(a),p):[[loose(a),1]])]); }
+  const pl=a.pl.map((p,j)=>[...posAt(doc,i,j,k),...p.slice(2)]), live=l=>l.map(s=>{ const c={...s}; linkChain(c,pl,doc.up); return c; }), key=s=>s.pts.map(p=>p[3]).join(), has=(l,s)=>l.some(q=>key(q)===key(s)), A=chains(a), B=chains(b), late=clamp((k-.75)*4,0,1);
+  put(pl,[[live(A.filter(s=>has(B,s))),1],[live(A.filter(s=>!has(B,s))),1-k],[live(B.filter(s=>!has(A,s))),late],[loose(a),clamp((1-k)*2.5,0,1)],...(!auto?[[loose(b),late]]:flow&&i+1<n?reveal(loose(b),clamp((k-.45)*1.9,0,1)):[])]); }
 function paintField(s){ const F=s.field, dpr=window.devicePixelRatio||1, w=s.box.clientWidth, h=s.box.clientHeight, g=s.g, R=videoRect(s); R.g=g; clock=.35; if(s.canvas.width!==Math.round(w*dpr)||s.canvas.height!==Math.round(h*dpr)){ s.canvas.width=Math.round(w*dpr); s.canvas.height=Math.round(h*dpr); }
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
-  if(F.play) return paintAnim(g,R.x,R.y,R.w,F.doc,F.play.t,{round:14});
-  const f=DR.cur, prev=F.i&&F.doc.frames[F.i-1]; paintBoard(g,R.x,R.y,R.w,{pl:f.pl,...look(F.doc)},{big:true,round:14,view:F.view,sel:F.sel,trail:prev&&prev.pl,bends:DR.tool==='select',layers:[[DR.live?[...f.strokes,DR.live]:f.strokes,1]]}); paintSel(g,R); }
+  const V=R.win; if(F.play) return paintAnim(g,V.x,V.y,V.w,F.doc,F.play.t,{round:14});
+  const f=DR.cur, prev=F.i&&F.doc.frames[F.i-1]; paintBoard(g,V.x,V.y,V.w,{pl:f.pl,...look(F.doc)},{big:true,round:14,view:F.board&&F.board.cam&&F.view,sel:F.sel,trail:prev&&prev.pl,bends:DR.tool==='select',layers:[[DR.live?[...f.strokes,DR.live]:f.strokes,1]]}); paintSel(g,R); }
 function stopPlay(F){ F.play=null; F.bg.classList.remove('playing'); F.s.dirty=true; fieldUI(F); }
-function saveFieldImage(F){ const c=document.createElement('canvas'), f=DR.cur; const W=F.doc.up?1420:2100; c.width=W; c.height=Math.round(W/asp(F.doc)); paintBoard(c.getContext('2d'),0,0,W,{pl:f.pl,strokes:f.strokes,...look(F.doc)},{big:true}); c.toBlob(async b=>{ if(b&&await shareBlob(b,F.name+(F.steps?' stap '+(F.i+1):'')+'.jpg')) toast('Foto klaar'); },'image/jpeg',.92); }
-async function saveFieldVideo(F){ // het afspelen opnemen als filmpje: 1920x1080, of 1080 breed bij een staand veld
-  const doc=F.doc, type=window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream?['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)):null; if(!type) return toast('Een filmpje maken kan niet op dit apparaat. Neem het scherm op terwijl je de animatie afspeelt.');
-  const c=document.createElement('canvas'); const H=doc.up?Math.round(1080/asp(doc)/2)*2:1080; c.width=doc.up?1080:1920; c.height=H; const g=c.getContext('2d'), w=H*asp(doc), len=animLen(doc), chunks=[], rec=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:10e6}), bg=document.createElement('div'); let stop=false;
-  bg.className='dbusy'; bg.innerHTML='<div><b>Filmpje maken…</b><i><u></u></i><button class="small">Stop</button></div>'; F.bg.appendChild(bg); $('button',bg).onclick=()=>{ stop=true; };
-  const paint=t=>{ g.fillStyle='#16351d'; g.fillRect(0,0,c.width,H); paintAnim(g,(c.width-w)/2,0,w,doc,t); }; paint(0); rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); }; const done=new Promise((ok,no)=>{ rec.onstop=ok; rec.onerror=no; });
-  try{ rec.start(500); const t0=performance.now(); await new Promise(ok=>{ const step=()=>{ const t=(performance.now()-t0)/1000; if(stop||t>len) return ok(); paint(t); $('u',bg).style.width=t/len*100+'%'; requestAnimationFrame(step); }; step(); }); rec.stop(); await done; }catch(e){ console.error(e); bg.remove(); return toast('Het filmpje maken is niet gelukt'); }
-  bg.remove(); if(stop) return; const ext=type.includes('mp4')?'mp4':'webm'; if(await shareBlob(new Blob(chunks,{type:type.split(';')[0]}),F.name+'.'+ext)) toast('Filmpje klaar'); }
+function saveFieldImage(F){ const c=document.createElement('canvas'), f=DR.cur; const W=Math.round(asp(F.doc)>1.3?2100:asp(F.doc)<.8?1420:1700); c.width=W; c.height=Math.round(W/asp(F.doc)); paintBoard(c.getContext('2d'),0,0,W,{pl:f.pl,strokes:f.strokes,...look(F.doc)},{big:true}); c.toBlob(async b=>{ if(b&&await shareBlob(b,F.name+(F.doc.frames.length>1?' stap '+(F.i+1):'')+'.jpg')) toast('Foto klaar'); },'image/jpeg',.92); }
 function fieldUI(F){ const {bg,doc}=F, f=DR.cur, men=$('.fmen',bg), p=f.pl[F.sel], n=t=>f.pl.filter(q=>q[2]===t).length;
   men.innerHTML=p?`<b>${p[2]===3?'Bal':'Speler'}</b>${p[2]===3?'':`<span class="dseg">${['Team A','Team B','Overig'].map((x,i)=>`<button data-team="${i}" class="${p[2]===i?'on':''}">${x}</button>`).join('')}</span><button class="small" data-do="name">${p[3]?'Naam: '+esc(p[3]):'Nummer of naam'}</button>`}<button class="small danger" data-do="rm">Weghalen</button>`
     :`<button class="small" id="fForm">Formatie</button><button class="small" id="fLook">Veld</button><label class="bdc">Team A <input type="color" data-c="0"></label><label class="bdc">Team B <input type="color" data-c="1"></label><button class="small" data-add="0">＋ Speler A</button><button class="small" data-add="1">＋ Speler B</button>${n(3)?'':'<button class="small" data-add="3">＋ Bal</button>'}${n(2)?`<button class="small danger" data-do="rest">Overige ${n(2)} weg</button>`:''}`;
@@ -1802,17 +1828,23 @@ function fieldUI(F){ const {bg,doc}=F, f=DR.cur, men=$('.fmen',bg), p=f.pl[F.sel
   men.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const t=+b.dataset.add, k=f.pl.length; let y=34; while(f.pl.some(q=>Math.hypot(q[0]-52.5,q[1]-y)<3)) y+=3.5; all(q=>q.pl.push([52.5,Math.min(66,y),t])); F.sel=k; drawUI(); });
   men.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>all(q=>{ const x=q.pl[F.sel]; if(x){ x[2]=+b.dataset.team; if(x[4]) x[4]=null; } }));
   men.querySelectorAll('[data-do]').forEach(b=>b.onclick=async()=>{ const k=F.sel; if(b.dataset.do==='rest'){ F.sel=-1; return drop(x=>x[2]!==2); } if(b.dataset.do==='rm'){ F.sel=-1; return drop((x,i)=>i!==k); } const t=await prompt2('Nummer of naam',p[3]||''); if(t!==null&&fieldShut) all(q=>{ if(q.pl[k]) q.pl[k][3]=t; }); });
-  if(F.steps){ $('.fsteps',bg).innerHTML=doc.frames.map((_,i)=>`<button data-f="${i}" class="small ${i===F.i?'on':''}">${i+1}</button>`).join(''); bg.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ if(F.play) stopPlay(F); F.sel=-1; goFrame(F,+b.dataset.f); drawUI(); }); $('#fPlay',bg).textContent=F.play?'❚❚ Stop':'▶︎ Speel af'; $('#fRm',bg).disabled=doc.frames.length<2; $('#fSecs',bg).value=doc.secs; $('#fSecV',bg).textContent=secs(doc.secs); }
-  else bg.querySelectorAll('[data-show]').forEach(x=>x.classList.toggle('on',x.dataset.show===(F.board.show==='l'||F.board.show==='r'?'box':F.board.show||''))); if(F.d) $('#bdWait',bg).classList.toggle('on',!!F.d.wait); }
+  { $('.fsteps',bg).innerHTML=doc.frames.map((_,i)=>`<button data-f="${i}" class="small ${i===F.i?'on':''}">${i+1}</button>`).join(''); bg.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ if(F.play) stopPlay(F); F.sel=-1; goFrame(F,+b.dataset.f); drawUI(); }); $('#fPlay',bg).textContent=F.play?'❚❚ Stop':'▶︎ Speel af'; $('#fRm',bg).disabled=doc.frames.length<2; const v=F.i?stepSecs(doc,F.i):doc.secs; $('#fSecs',bg).value=v; $('#fSecV',bg).textContent=secs(v); $('#fSecL',bg).textContent=F.i?'Naar stap '+(F.i+1):'Elke stap'; $('#fFlow',bg).classList.toggle('on',doc.flow!==false); $('#fLines',bg).classList.toggle('on',doc.lines!==false); }
+  if(F.board) bg.querySelectorAll('[data-show]').forEach(x=>x.classList.toggle('on',x.dataset.show===(F.board.show==='l'||F.board.show==='r'?'box':F.board.show||''))); if(F.d) $('#bdWait',bg).classList.toggle('on',!!F.d.wait); }
 function openField(host, doc, o){ // o: {name, steps, board, view, foot, onShut}
   const bg=document.createElement('div'), old={...DR}; bg.id='field'; host.appendChild(bg);
-  bg.innerHTML=`<div class="frow"><button class="primary" id="fOk">${o.steps?'‹ Klaar':'Klaar'}</button><span class="fname">${esc(o.name)}</span><span class="spacer"></span><span class="frow fmen"></span></div><div class="fmid"><div class="fbox"><canvas></canvas></div></div><div class="frow">${o.foot}</div>`;
+  bg.innerHTML=`<div class="frow"><button class="primary" id="fOk">${o.board?'Klaar':'‹ Klaar'}</button><span class="fname">${esc(o.name)}</span><span class="spacer"></span><span class="frow fmen"></span></div><div class="fmid"><div class="fbox"><canvas></canvas></div></div><div class="ffoot"><div class="frow"><button class="primary small" id="fPlay"></button><span class="fsteps"></span><button class="small" id="fAdd">＋ Stap</button><button class="small danger" id="fRm">Stap weg</button><span class="spacer"></span><label class="row small" style="gap:8px"><span id="fSecL"></span><b id="fSecV" style="min-width:44px"></b><input type="range" id="fSecs" min="0.5" max="8" step="0.25" style="width:110px"></label><button class="small flt-chip" id="fFlow">Vloeiend</button><button class="small flt-chip" id="fLines">Lijnen tekenen zich</button>${o.board?'':o.foot}</div>${o.board?`<div class="frow">${o.foot}</div>`:''}</div>`;
   const F={doc,i:0,sel:-1,play:null,bg,...o}, still={currentTime:0,duration:0,paused:true,seeking:false,style:{},play:async()=>{},pause(){}}, box=$('.fbox',bg), s=F.s=makeSurface(box,$('canvas',box),still,()=>doc,{field:F});
-  F.near=(p,R)=>{ let k=-1, z=Math.max(24,R.w/(PL+2*MG)*2.2); DR.cur.pl.forEach((q,i)=>{ const a=toPx(toBoard(q[0],q[1],F.doc.up),R), v=Math.hypot(a[0]-p[0],a[1]-p[1])-(q[2]===3?5:0); if(v<z){ z=v; k=i; } }); return k; };
+  F.near=(p,R)=>{ let k=-1, z=Math.max(24,R.u/(PW+2*MG)*2.2); DR.cur.pl.forEach((q,i)=>{ const a=toPx(toBoard(q[0],q[1],F.doc.up),R), v=Math.hypot(a[0]-p[0],a[1]-p[1])-(q[2]===3?5:0); if(v<z){ z=v; k=i; } }); return k; };
   F.bend=(p,R,busy)=>{ const a=F.i&&F.doc.frames[F.i-1].pl; let k=-1, z=busy?13:26; if(a) DR.cur.pl.forEach((q,i)=>{ if(!moved(a[i],q)) return; const m=toPx(toBoard(...runPos(a[i],q,.5),F.doc.up),R), v=Math.hypot(m[0]-p[0],m[1]-p[1])-(i===F.sel?4:0); if(v<z){ z=v; k=i; } }); return k; };
-  F.place=d=>{ drawBar.className='d-'+d; (d==='left'||d==='right'?$('.fmid',bg):bg).insertBefore(drawBar,d==='bottom'?bg.lastElementChild:d==='top'?$('.fmid',bg):null); s.dirty=true; };
+  F.place=d=>{ drawBar.className='d-'+d; (d==='left'||d==='right'?$('.fmid',bg):bg).insertBefore(drawBar,d==='bottom'?$('.ffoot',bg):d==='top'?$('.fmid',bg):null); s.dirty=true; };
   Object.assign(DR,{on:true,surf:s,tl:null,frame:null,cal:null,busy:null,drag:null,undo:[],redo:[],tool:'select',part:'line'}); goFrame(F,0);
   fieldShut=()=>{ fieldShut=null; F.play=null; surfaces.delete(s); Object.assign(DR,old); (old.on?old.surf.box.parentNode:coder).appendChild(drawBar); bg.remove(); if(old.on){ dock(); drawUI(); } else { drawBar.className='hidden'; } o.onShut&&o.onShut(); };
+  $('#fPlay',bg).onclick=()=>{ if(F.play) return stopPlay(F); if(doc.frames.length<2&&!drawSecs(doc,0)) return toast('Tik eerst op ＋ Stap en sleep de spelers naar hun nieuwe plek'); F.sel=-1; DR.sel=null; F.play={t:null,i:-1}; bg.classList.add('playing'); fieldUI(F); o.save&&o.save(); };
+  $('#fAdd',bg).onclick=()=>{ if(F.play) stopPlay(F); change(()=>{ const c=JSON.parse(JSON.stringify(doc.frames[F.i])); delete c.secs; c.strokes=c.strokes.filter(q=>q.tool==='chain'); c.pl.forEach(p=>{ if(p[5]) p[5]=null; }); doc.frames.splice(F.i+1,0,c); F.sel=-1; goFrame(F,F.i+1); }); o.save&&o.save(); if(doc.frames.length===2) toast('Sleep de spelers naar hun nieuwe plek en tik op Speel af'); };
+  $('#fRm',bg).onclick=()=>{ if(F.play) stopPlay(F); if(doc.frames.length>1) change(()=>{ doc.frames.splice(F.i,1); F.sel=-1; goFrame(F,Math.max(0,F.i-1)); }); };
+  $('#fSecs',bg).oninput=e=>{ const v=+e.target.value; if(F.i) doc.frames[F.i].secs=v; else { doc.secs=v; doc.frames.forEach(f=>{ delete f.secs; }); } $('#fSecV',bg).textContent=secs(v); }; // bij stap 1 geldt de tijd voor alle stappen
+  $('#fFlow',bg).onclick=()=>{ doc.flow=doc.flow===false; fieldUI(F); toast(doc.flow?'De spelers lopen in één keer door':'De spelers staan bij elke stap even stil'); };
+  $('#fLines',bg).onclick=()=>{ doc.lines=doc.lines===false; fieldUI(F); toast(doc.lines?'Pijlen en lijnen tekenen zich bij het afspelen':'Pijlen en lijnen staan er meteen'); };
   $('#fOk',bg).onclick=()=>fieldShut(); dock(); drawUI(); let t0=0, seen='';
   const tick=now=>{ if(!bg.isConnected) return; if(F.play){ if(F.play.t===null) t0=now; F.play.t=(now-t0)/1000; s.dirty=true; const i=animAt(doc,F.play.t).i; if(i!==F.play.i){ F.play.i=i; bg.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('now',+b.dataset.f===i)); } if(F.play.t>animLen(doc)) stopPlay(F); }
     const key=box.clientWidth+'x'+box.clientHeight+JSON.stringify(s.zoom()); if(s.dirty||key!==seen){ seen=key; s.dirty=false; paintField(s); } requestAnimationFrame(tick); }; requestAnimationFrame(tick); return F; }
@@ -1840,47 +1872,94 @@ function pickLineup(title,name){ return new Promise(res=>modal(`<h3>${esc(title)
 function turnField(doc,up){ if(!!doc.up===up) return; doc.up=up; doc.frames.forEach(f=>f.strokes.forEach(c=>{ c.pts=c.pts.map(([a,b,...x])=>[...(up?[b,1-a]:[1-b,a]).map(v=>+v.toFixed(4)),...x]); })); }
 function flipField(doc){ doc.frames.forEach(f=>{ f.pl.forEach(p=>{ p[0]=+(PL-p[0]).toFixed(1); p[1]=+(PW-p[1]).toFixed(1); if(p[5]) p[5]=p[5].map(v=>-v); }); f.strokes.forEach(c=>{ c.pts=c.pts.map(([a,b,...x])=>[+(1-a).toFixed(4),+(1-b).toFixed(4),...x]); }); }); }
 function fieldLook(F){ const d=F.doc; modal(`<h3>Veld</h3><p style="margin:0 0 6px"><b>Stand</b></p><div class="row"><span class="dseg"><button data-up="">Liggend</button><button data-up="1">Staand</button></span><button class="small" id="lkFlip">Speelrichting omdraaien</button></div>
-    <p style="margin:16px 0 6px"><b>Hulplijnen</b></p><div class="row">${GUIDES.map(([k,n])=>`<button class="small flt-chip" data-g="${k}">${n}</button>`).join('')}</div><div class="actions"><button class="primary" id="lkOk">Klaar</button></div>`,
-  (m,close)=>{ const show=()=>{ m.querySelectorAll('[data-up]').forEach(b=>b.classList.toggle('on',!!b.dataset.up===!!d.up)); m.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',(d.guide||'').includes(b.dataset.g))); S.settings.fieldLook={up:!!d.up,guide:d.guide||''}; F.s.dirty=true; Object.assign(F.s.zoom(),{s:1,x:0,y:0}); }; show();
+    <p style="margin:16px 0 6px"><b>Welk deel zie je?</b></p><div class="row"><span class="dseg">${[['','Hele veld'],['own','Eigen helft'],['mid','Middenstuk'],['opp','Helft tegenstander']].map(([k,n])=>`<button data-fp="${k}">${n}</button>`).join('')}</span></div>
+    <p style="margin:16px 0 6px"><b>Hulplijnen</b></p><div class="row">${GUIDES.map(([k,n])=>`<button class="small flt-chip" data-g="${k}">${n}</button>`).join('')}</div>${F.board&&F.view?'<label class="row" style="gap:10px;margin-top:16px"><input type="checkbox" id="lkCam" style="width:20px;height:20px"> Laat zien welk stuk de camera filmt</label>':''}<div class="actions"><button class="primary" id="lkOk">Klaar</button></div>`,
+  (m,close)=>{ const show=()=>{ m.querySelectorAll('[data-up]').forEach(b=>b.classList.toggle('on',!!b.dataset.up===!!d.up)); m.querySelectorAll('[data-fp]').forEach(b=>b.classList.toggle('on',b.dataset.fp===(d.part||''))); m.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',(d.guide||'').includes(b.dataset.g))); S.settings.fieldLook={up:!!d.up,guide:d.guide||''}; F.s.dirty=true; Object.assign(F.s.zoom(),{s:1,x:0,y:0}); }; show();
     m.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{ change(()=>turnField(d,!!b.dataset.up)); if(F.board) F.board.box=null; show(); }); m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ const g=d.guide||'', k=b.dataset.g; d.guide=g.includes(k)?g.replace(k,''):g+k; show(); });
+    m.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{ change(()=>{ d.part=b.dataset.fp; }); if(F.board) F.board.box=null; show(); }); if($('#lkCam',m)){ $('#lkCam',m).checked=!!F.board.cam; $('#lkCam',m).onchange=e=>{ F.board.cam=e.target.checked; F.s.dirty=true; }; }
     $('#lkFlip',m).onclick=()=>{ change(()=>flipField(d)); show(); }; $('#lkOk',m).onclick=()=>{ saveSettings(); close(); }; }); }
 // het bord bij een stopmoment
-function openBoard(say){ const d=DR.cur, b=d.board, doc={col:b.col,up:b.up,guide:b.guide,secs:1.5,frames:[{pl:b.pl,strokes:b.strokes||[]}]}, host=DR.surf.box.parentNode, has=!!DR.frame;
-  const F=openField(host,doc,{name:'2D-bord',board:b,d,view:b.m&&viewOf(b.m),foot:`<span class="muted small">In beeld bij de pauze</span><span class="dseg">${[['','Uit'],['box','Klein'],['full','Groot']].map(([k,n])=>`<button data-show="${k}">${n}</button>`).join('')}</span><button class="small flt-chip" id="bdWait">Verder na tik</button><span class="spacer"></span><button class="small" id="bdAnim">Maak animatie</button>${has?'<button class="small" id="bdCal">Veld bijstellen</button>':''}<button class="small danger" id="bdDel">Verwijder bord</button>`,
-    onShut:()=>{ b.pl=doc.frames[0].pl; b.strokes=doc.frames[0].strokes; b.up=doc.up; b.guide=doc.guide; } }), bg=F.bg; if(say) toast(say);
+const copyDoc=a=>JSON.parse(JSON.stringify({...look(a),secs:a.secs,flow:a.flow,lines:a.lines,frames:a.frames}));
+function openBoard(say){ const d=DR.cur, b=d.board, doc={...look(b),secs:b.secs||1.5,flow:b.flow,lines:b.lines,frames:b.frames||[{pl:b.pl,strokes:b.strokes||[]}]}, host=DR.surf.box.parentNode, has=!!DR.frame&&!!b.m;
+  const F=openField(host,doc,{name:'2D-bord',board:b,d,view:b.m&&viewOf(b.m),foot:`<span class="muted small">In beeld bij de pauze</span><span class="dseg">${[['','Uit'],['box','Klein'],['full','Groot']].map(([k,n])=>`<button data-show="${k}">${n}</button>`).join('')}</span><button class="small flt-chip" id="bdWait">Verder na tik</button><span class="spacer"></span><button class="small" id="bdPick">Animatie invoegen</button><button class="small" id="bdAnim">Bewaar als animatie</button>${has?'<button class="small" id="bdCal">Veld bijstellen</button>':''}<button class="small danger" id="bdDel">Verwijder bord</button>`,
+    onShut:()=>{ const f=doc.frames, turnedField=!!b.up!==!!doc.up||(b.part||'')!==(doc.part||''); Object.assign(b,look(doc),{secs:doc.secs,flow:doc.flow,lines:doc.lines,pl:f[0].pl,strokes:f[0].strokes}); if(f.length>1) b.frames=f; else delete b.frames; if(turnedField) b.box=null; if(b.frames&&b.show&&!pauseOf(d)) d.hold=2; if(DR.on) drawUI(); } }), bg=F.bg; if(say) toast(say);
   bg.querySelectorAll('[data-show]').forEach(x=>x.onclick=()=>{ b.show=x.dataset.show; fieldUI(F); if(b.show==='box') toast('Sleep het bord in het beeld naar de plek die je wilt'); if(b.show==='full') toast('Bij de pauze vult het bord het hele beeld'); });
-  $('#bdWait',bg).onclick=()=>{ d.wait=!d.wait; if(d.wait&&!holdOf(d)) d.hold=2; fieldUI(F); if(d.wait) toast('Het bord blijft staan tot je op het beeld tikt'); };
+  $('#bdWait',bg).onclick=()=>{ d.wait=!d.wait; if(d.wait&&!pauseOf(d)) d.hold=2; fieldUI(F); if(d.wait) toast('Het bord blijft staan tot je op het beeld tikt'); };
   $('#bdDel',bg).onclick=()=>{ fieldShut(); delete d.board; DR.surf.dirty=true; drawUI(); };
-  $('#bdAnim',bg).onclick=async()=>{ const n=await prompt2('Naam van de animatie','Animatie'); if(!n) return; await newAnim(n,JSON.parse(JSON.stringify(doc.frames)),look({...doc,col:[...doc.col]})); toast('Bewaard bij 2D-animaties in het hoofdmenu'); };
+  $('#bdPick',bg).onclick=async()=>{ if(F.play) stopPlay(F); const a=await chooseAnim(); if(!a||!bg.isConnected) return; const c=copyDoc(a); change(()=>{ Object.assign(doc,c); F.sel=-1; goFrame(F,0); }); if(!b.show) b.show='full'; fieldUI(F); toast(a.name+' staat nu op dit bord. Met Ongedaan krijg je het oude bord terug.'); };
+  $('#bdAnim',bg).onclick=async()=>{ const n=await prompt2('Naam van de animatie','Animatie'); if(!n) return; const {frames,...more}=copyDoc(doc); await newAnim(n,frames,more); toast('Bewaard bij 2D-animaties in het hoofdmenu'); };
   if(has) $('#bdCal',bg).onclick=async()=>{ if(b.pl.length&&!await ask('Veld bijstellen','De spelers worden daarna opnieuw gezocht. Wat je zelf hebt verschoven gaat verloren.','Bijstellen')) return; fieldShut(); openCal(b.m,false); }; }
+
+/* ---------- filmpjes: een clip, map, playlist of animatie als één video ---------- */
+// De maker krijgt de stukken op volgorde: start, dan video(v, van, tot, over) en still(canvas, seconden), en tot slot end.
+// In de iPad-app doet Apple's videomaker dit (window.nativeFilm, met geluid en sneller dan afspelen); hier nemen we een canvas op, zonder geluid.
+const mimeOf=()=>window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream?['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)):null;
+const webFilm={ ok:()=>!!mimeOf(),
+  async start({w,h,rate,name}){ const type=mimeOf(), c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,w,h); const rec=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:rate}), out=[]; rec.ondataavailable=e=>{ if(e.data.size) out.push(e.data); }; rec.start(500); rec.pause(); this.f={c,g,rec,out,type,name}; },
+  async run(fn){ const {rec}=this.f; rec.resume(); await fn(); rec.pause(); },
+  async video(v,a,b,over){ const {c,g,rec}=this.f; if(rec.state==='recording') rec.pause(); await frameAt(v,a); await this.run(async()=>{ await v.play(); await new Promise(ok=>{ const step=()=>{ const t=v.currentTime; if(!this.f||t>=b||v.ended) return ok(); g.drawImage(v,...fitIn(v.videoWidth,v.videoHeight,c.width,c.height)); const o=over&&over(t); if(o) g.drawImage(o,0,0); requestAnimationFrame(step); }; step(); }); v.pause(); }); },
+  async still(img,dur){ const f=this.f; f.g.drawImage(img,0,0); const now=performance.now(), from=f.next&&now-f.next<400?f.next:now; f.next=from+dur*1000; if(f.rec.state==='paused') f.rec.resume(); await new Promise(ok=>{ const step=()=>{ if(performance.now()>=f.next-8) return ok(); f.g.drawImage(img,0,0); requestAnimationFrame(step); }; step(); }); }, // steeds opnieuw tekenen, anders neemt de opname een stilstaand beeld niet op
+  async end(){ const f=this.f; this.f=null; if(f.rec.state==='paused') f.rec.resume(); await new Promise(ok=>{ f.rec.onstop=ok; f.rec.stop(); }); return shareBlob(new Blob(f.out,{type:f.type.split(';')[0]}),f.name+(f.type.includes('mp4')?'.mp4':'.webm')); },
+  async cancel(){ const f=this.f; this.f=null; if(f&&f.rec.state!=='inactive') f.rec.stop(); } };
+const fitIn=(w,h,W,H)=>{ const k=Math.min(W/w,H/h); return [(W-w*k)/2,(H-h*k)/2,w*k,h*k]; }, even=x=>Math.max(2,Math.round(x/2)*2);
+const FILMSTOP={}; let filming=false;
+async function makeFilm(name,o,total,work){ // work(film, klaar(seconden)) maakt de stukken; total = lengte van het filmpje
+  const film=window.nativeFilm||webFilm; if(filming) return; if(!film.ok()) return toast('Een filmpje maken kan niet op dit apparaat. Neem het scherm op terwijl je het afspeelt.'); filming=true;
+  const bg=document.createElement('div'); bg.className='dbusy film'; bg.innerHTML='<div><b>Filmpje maken…</b><i><u></u></i><span class="muted small">Laat de app open tot het klaar is</span><button class="small">Stop</button></div>'; document.body.appendChild(bg); let stop=false, at=0; $('button',bg).onclick=()=>{ stop=true; $('b',bg).textContent='Stoppen…'; };
+  try{ await film.start({...o,name:name.replace(/[\/\\:*?"<>|]/g,'-')}); await work(film,dt=>{ at+=dt; $('u',bg).style.width=Math.min(100,at/total*100)+'%'; if(stop) throw FILMSTOP; }); $('b',bg).textContent='Bewaren…'; $('button',bg).remove(); if(await film.end()) toast('Filmpje klaar'); }
+  catch(e){ await Promise.resolve(film.cancel()).catch(()=>{}); if(e!==FILMSTOP){ console.error(e); toast('Het filmpje maken is niet gelukt'+(e&&e.message?': '+e.message:'')); } }
+  filming=false; bg.remove(); }
+const filmSheet=(w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); return {c,g,R:{x:0,y:0,w,h,g}}; };
+async function filmDoc(film,sheet,doc,done){ const {c,g}=sheet, len=animLen(doc), a=asp(doc), [x,y,w]=fitIn(a,1,c.width,c.height); let last=-1;
+  for(let t=0;t<len;t+=FRAME){ const {i,k,e}=animAt(doc,t), dt=Math.min(FRAME,len-t); if(i===doc.frames.length-1&&e>drawSecs(doc,i)+.05){ g.fillStyle='#16351d'; g.fillRect(0,0,c.width,c.height); paintAnim(g,x,y,w,doc,len); await film.still(c,len-t); done(len-t); return; } clock=t; g.fillStyle='#16351d'; g.fillRect(0,0,c.width,c.height); paintAnim(g,x,y,w,doc,t); await film.still(c,dt); done(dt); } }
+async function filmAnim(a){ const q=asp(a), [w,h]=q>1.3?[1920,1080]:q<1?[1080,even(1080/q)]:[even(1080*q),1080]; await makeFilm(a.name,{w,h,rate:8e6},animLen(a),(film,done)=>filmDoc(film,filmSheet(w,h),a,done)); }
+async function drawingReady(d){ // plaatjes bij een tekening (masker, uitgeknipte spelers) eerst laden
+  const l=[!masks.get(d)&&d.mask,...d.strokes.flatMap(s=>[s.img,s.gap,s.sil])].filter(Boolean); for(let n=0;n<60&&!l.every(u=>imageOf(u));n++) await new Promise(r=>setTimeout(r,50)); }
+async function filmClip(film,sheet,v,c,t,done){ const {c:cv,g,R}=sheet, V=fitIn(v.videoWidth||16,v.videoHeight||9,cv.width,cv.height), A={x:V[0],y:V[1],w:V[2],h:V[3],g}, end=Math.min(c.end,(v.duration||1e9)-.05);
+  const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawingsOf(t).some(d=>d.strokes.some(s=>s.tr)&&d.t<y&&drawEndOf(d)>x), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
+      await film.video(v,x,n,busy?T=>{ const l=followersAt(t,T); if(!l.length) return null; clock=T; g.clearRect(0,0,cv.width,cv.height); paintStrokes(g,l,A,null); return cv; }:null); done(n-x); x=n; } };
+  let T=c.start; for(const d of holdsIn(t,c.start,end)){ await run(T,d.t); T=Math.max(T,d.t); await drawingReady(d); const base=filmSheet(cv.width,cv.height); base.g.fillStyle='#000'; base.g.fillRect(0,0,cv.width,cv.height); base.g.drawImage(await frameAt(v,d.t),...V);
+    const len=holdOf(d), live=heldLive(d), dt=live?FRAME:len, mask=maskOf(d); for(let e=0;e<len-.001;e+=dt){ const q=Math.min(dt,len-e), full=boardAlpha(d,false,e); clock=e+1; g.globalAlpha=1; g.drawImage(base.c,0,0); if(full<1) paintStrokes(g,d.strokes,A,mask); paintMini(g,d,A,false,full,e); await film.still(cv,q); done(q); } }
+  await run(T,end); }
+// clips = lijst uit een playlist (ook 2D-animaties); m = de wedstrijd, of src = het adres van de video
+async function shareFilm(name,clips,m,src){ const list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
+  const tl=c=>clipMoment(c).t||(c.t&&S.tls[c.t]), total=list.reduce((n,c)=>n+clipLen(c,tl(c)),0), mb=r=>Math.max(1,Math.round(total*(r+128e3)/8e6)), Q=[['Scherp','1080p, voor AirDrop of een scherm',1080,8e6],['Klein','720p, voor WhatsApp of mail',720,2.2e6]];
+  const q=await new Promise(res=>modal(`<h3>Deel als filmpje</h3><p>${list.length===1?'1 clip':list.length+' clips achter elkaar'}, samen ${fmt(total)}. Tekeningen, pauzes en animaties zitten erin.</p><div class="list">${Q.map((x,i)=>`<button data-q="${i}" style="text-align:left"><b>${x[0]}</b> <span class="muted small">${x[1]}, hooguit ${mb(x[3])} MB</span></button>`).join('')}</div><div class="actions"><button class="ghost" id="qX">Annuleren</button></div>`,(b,close)=>{ $('#qX',b).onclick=()=>{ close(); res(null); }; b.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{ close(); res(Q[+x.dataset.q]); }); })); if(!q) return;
+  const v=needs?document.createElement('video'):null; if(v){ v.muted=true; v.playsInline=true; v.preload='auto'; const ok=new Promise((yes,no)=>{ v.addEventListener('loadedmetadata',yes,{once:true}); v.addEventListener('error',()=>no(new Error('de video opent niet')),{once:true}); setTimeout(()=>no(new Error('de video opent niet')),15000); }); v.src=src; try{ await ok; }catch(e){ return toast('Het filmpje maken is niet gelukt: '+e.message); } }
+  const r=v?v.videoWidth/v.videoHeight:16/9, H=q[2], w=even(r>=1?Math.min(H*r,H*16/9):H), h=even(w/r), sheet=filmSheet(w,h);
+  try{ await makeFilm(name,{w,h,rate:q[3]},total,async(film,done)=>{ for(const c of list) c.anim?await filmDoc(film,sheet,S.anims[c.anim],done):await filmClip(film,sheet,v,c,tl(c),done); }); } finally{ if(v){ v.removeAttribute('src'); v.load(); } surfaces.forEach(s=>s.dirty=true); } }
 
 /* ---------- 2D-animaties (hoofdmenu) ---------- */
 const saveAnim=a=>{ a.changed=Date.now(); return DB.set('anim:'+a.id,a); };
 async function newAnim(name,frames,more){ const a={id:shortId(),name,created:Date.now(),secs:1.5,col:['#E3202C','#F4F5F7','#FFD60A'],...S.settings.fieldLook,...more,frames}; S.anims[a.id]=a; await saveAnim(a); return a; }
-function openAnim(a){ const F=openField(document.body,a,{name:a.name,steps:true,foot:`<button class="primary" id="fPlay"></button><span class="muted small">Stappen</span><span class="fsteps"></span><button class="small" id="fAdd">＋ Stap</button><button class="small danger" id="fRm">Stap weg</button><span class="spacer"></span><label class="row small" style="gap:8px">Per stap <b id="fSecV"></b><input type="range" id="fSecs" min="0.5" max="5" step="0.5" style="width:110px"></label><button class="small" id="fFilm">Deel filmpje</button>`,
-    onShut:()=>{ saveAnim(a); if(view.name==='anims') render(); } }), bg=F.bg;
-  $('#fPlay',bg).onclick=()=>{ if(F.play) return stopPlay(F); if(a.frames.length<2) return toast('Tik eerst op ＋ Stap en sleep de spelers naar hun nieuwe plek'); F.sel=-1; DR.sel=null; F.play={t:null,i:-1}; bg.classList.add('playing'); fieldUI(F); saveAnim(a); };
-  $('#fAdd',bg).onclick=()=>{ if(F.play) stopPlay(F); change(()=>{ const c=JSON.parse(JSON.stringify(a.frames[F.i])); c.strokes=c.strokes.filter(q=>q.tool==='chain'); c.pl.forEach(p=>{ if(p[5]) p[5]=null; }); a.frames.splice(F.i+1,0,c); F.sel=-1; goFrame(F,F.i+1); }); saveAnim(a); if(a.frames.length===2) toast('Sleep de spelers naar hun nieuwe plek en tik op Speel af'); };
-  $('#fRm',bg).onclick=()=>{ if(F.play) stopPlay(F); if(a.frames.length>1) change(()=>{ a.frames.splice(F.i,1); F.sel=-1; goFrame(F,Math.max(0,F.i-1)); }); };
-  $('#fSecs',bg).oninput=e=>{ a.secs=+e.target.value; $('#fSecV',bg).textContent=secs(a.secs); }; $('#fFilm',bg).onclick=()=>{ if(F.play) stopPlay(F); saveFieldVideo(F); }; return F; }
+function openAnim(a){ const F=openField(document.body,a,{name:a.name,save:()=>saveAnim(a),foot:'<button class="small" id="fFilm">Deel filmpje</button>',
+    onShut:()=>{ saveAnim(a); if(view.name==='anims') render(); } });
+  $('#fFilm',F.bg).onclick=()=>{ if(F.play) stopPlay(F); filmAnim(a); }; return F; }
 let animQ='', animMap=''; // zoeken en map in de database
-async function pickAnim(){ const l=Object.values(S.anims).sort((a,b)=>(b.changed||0)-(a.changed||0)); if(!l.length){ toast('Maak eerst een animatie: hoofdmenu, 2D-animaties'); return null; }
-  const a=await new Promise(res=>modal(`<h3>Welke animatie?</h3><input type="text" id="paQ" placeholder="Zoeken" style="width:100%"><div class="list" id="paL" style="margin-top:12px"></div><div class="actions"><button class="ghost" id="paX">Annuleren</button></div>`,(m,close)=>{ const show=()=>{ const q=$('#paQ',m).value.trim().toLowerCase(); $('#paL',m).innerHTML=l.filter(a=>(a.name+' '+(a.map||'')).toLowerCase().includes(q)).map(a=>`<button data-a="${a.id}" style="text-align:left">${esc(a.name)} <span class="muted small">${esc(a.map||'')}</span></button>`).join('')||'<div class="muted">Niets gevonden.</div>'; m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); res(S.anims[b.dataset.a]); }); }; show(); $('#paQ',m).oninput=show; $('#paX',m).onclick=()=>{ close(); res(null); }; }));
-  return a&&{id:shortId(),uuid:uuid(),anim:a.id,name:a.name,color:'30D158',start:0,end:+animLen(a).toFixed(2)}; }
+async function chooseAnim(){ const l=Object.values(S.anims).sort((a,b)=>(b.changed||0)-(a.changed||0)); if(!l.length){ toast('Maak eerst een animatie: hoofdmenu, 2D-animaties'); return null; }
+  return new Promise(res=>modal(`<h3>Welke animatie?</h3><input type="text" id="paQ" placeholder="Zoeken" style="width:100%"><div class="list" id="paL" style="margin-top:12px"></div><div class="actions"><button class="ghost" id="paX">Annuleren</button></div>`,(m,close)=>{ const show=()=>{ const q=$('#paQ',m).value.trim().toLowerCase(); $('#paL',m).innerHTML=l.filter(a=>(a.name+' '+(a.map||'')).toLowerCase().includes(q)).map(a=>`<button data-a="${a.id}" style="text-align:left">${esc(a.name)} <span class="muted small">${esc(a.map||'')}</span></button>`).join('')||'<div class="muted">Niets gevonden.</div>'; m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); res(S.anims[b.dataset.a]); }); }; show(); $('#paQ',m).oninput=show; $('#paX',m).onclick=()=>{ close(); res(null); }; })); }
+async function pickAnim(){ const a=await chooseAnim(); return a&&{id:shortId(),uuid:uuid(),anim:a.id,name:a.name,color:'30D158',start:0,end:+animLen(a).toFixed(2)}; }
 async function openAnimFile(){ const f=await pickFile($('#fileJson')); if(!f) return; let d; try{ d=JSON.parse(await f.text()); }catch(e){} if(!d||d.type!=='analyse-animaties'||!Array.isArray(d.anims)) return toast('Dit is geen bestand met 2D-animaties');
   let n=0; for(const a of d.anims){ if(!a||!a.id||!Array.isArray(a.frames)||!a.frames.length) continue; const old=S.anims[a.id]; if(old&&JSON.stringify(old)===JSON.stringify(a)) continue; if(old) a.id=shortId(); S.anims[a.id]=a; await DB.set('anim:'+a.id,a); n++; } toast(n?`${n} animatie${n===1?'':'s'} toegevoegd`:'Deze animaties stonden er al in'); render(); }
+const animMaps=()=>[...new Set([...(S.settings.animMaps||[]),...Object.values(S.anims).map(a=>a.map).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'nl')); // zelfgemaakte mappen blijven ook staan als ze leeg zijn
+function keepMap(n){ const l=S.settings.animMaps||(S.settings.animMaps=[]); if(!l.includes(n)) l.push(n); saveSettings(); }
+async function newMap(){ const n=((await prompt2('Naam van de nieuwe map, bijvoorbeeld Opbouw of Corners',''))||'').trim(); if(n) keepMap(n); return n||null; }
+const chooseMap=now=>new Promise(res=>modal(`<h3>In welke map?</h3><div class="list">${animMaps().map((n,i)=>`<button data-m="${i}" class="${n===now?'on':''}" style="text-align:left">${esc(n)}${n===now?' ✓':''}</button>`).join('')}<button data-m="new" style="text-align:left">＋ Nieuwe map</button>${now?'<button data-m="" style="text-align:left">Uit de map halen</button>':''}</div><div class="actions"><button class="ghost" id="mX">Annuleren</button></div>`,(m,close)=>{ const l=animMaps(); $('#mX',m).onclick=()=>{ close(); res(null); }; m.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{ close(); const k=b.dataset.m; res(k==='new'?await newMap():k===''?'':l[+k]); }); }));
 const shareAnims=(l,name)=>shareOrDownload(name+'.json',JSON.stringify({type:'analyse-animaties',v:1,app:APP_VERSION,made:new Date().toISOString(),anims:l}));
-function renderAnims(){ const all=Object.values(S.anims).sort((a,b)=>(b.changed||0)-(a.changed||0)), maps=[...new Set(all.map(a=>a.map||'').filter(Boolean))].sort(); if(animMap&&animMap!=='-'&&!maps.includes(animMap)) animMap='';
-  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ Wedstrijden</button></div><h1>2D-animaties</h1><div class="row"><button class="primary" id="anNew">＋ Nieuw met formaties</button><button id="anEmpty">＋ Leeg veld</button><span class="spacer"></span><button class="small" id="anOpen">Bestand openen</button>${all.length?'<button class="small" id="anSave">Back-up van alles</button>':''}</div>
-    ${all.length?`<div class="row" style="margin-top:14px;gap:6px"><input type="text" id="anQ" placeholder="Zoeken op naam of map" value="${esc(animQ)}" style="width:min(280px,100%)">${maps.length?[['','Alles'],...maps.map(m=>[m,m]),['-','Zonder map']].map(([k,n])=>`<button class="small flt-chip${animMap===k?' on':''}" data-map="${esc(k)}">${esc(n)}</button>`).join(''):''}</div>`:'<p class="muted small">Kies twee formaties, tik op ＋ Stap, sleep de spelers verder en speel af. Een 2D-bord uit een wedstrijd zet je hier ook in met Maak animatie.</p>'}<div class="list" id="anL" style="margin-top:14px"></div>`;
+function renderAnims(){ const all=Object.values(S.anims).sort((a,b)=>(b.changed||0)-(a.changed||0)), maps=animMaps(), own=animMap&&animMap!=='-'; if(animMap&&animMap!=='-'&&!maps.includes(animMap)) animMap='';
+  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ Wedstrijden</button></div><h1>2D-animaties</h1><div class="row"><button class="primary" id="anNew">＋ Nieuw met formaties</button><button id="anEmpty">＋ Leeg veld</button><button id="anMap">＋ Map</button><span class="spacer"></span><button class="small" id="anOpen">Bestand openen</button>${all.length?'<button class="small" id="anSave">Back-up van alles</button>':''}</div>
+    ${all.length||maps.length?`<div class="row" style="margin-top:14px;gap:6px"><input type="text" id="anQ" placeholder="Zoeken op naam of map" value="${esc(animQ)}" style="width:min(280px,100%)">${maps.length?[['','Alles'],...maps.map(m=>[m,m]),['-','Zonder map']].map(([k,n])=>`<button class="small flt-chip${animMap===k?' on':''}" data-map="${esc(k)}">${esc(n)}</button>`).join(''):''}${own&&maps.includes(animMap)?'<span class="spacer"></span><button class="small" id="mapName">Map hernoemen</button><button class="small danger" id="mapDel">Map verwijderen</button>':''}</div>`:'<p class="muted small">Kies twee formaties, tik op ＋ Stap, sleep de spelers verder en speel af. Een 2D-bord uit een wedstrijd zet je hier ook in met Maak animatie.</p>'}<div class="list" id="anL" style="margin-top:14px"></div>`;
+  $('#anMap').onclick=async()=>{ const n=await newMap(); if(n){ animMap=n; render(); } };
+  if($('#mapName')) $('#mapName').onclick=async()=>{ const n=((await prompt2('Naam van de map',animMap))||'').trim(); if(!n||n===animMap) return; for(const a of all) if(a.map===animMap){ a.map=n; await DB.set('anim:'+a.id,a); } S.settings.animMaps=(S.settings.animMaps||[]).filter(x=>x!==animMap); keepMap(n); animMap=n; render(); };
+  if($('#mapDel')) $('#mapDel').onclick=async()=>{ const l=all.filter(a=>a.map===animMap); if(!await ask('Map verwijderen?',`<b>${esc(animMap)}</b> verdwijnt. ${l.length?'De animaties erin blijven bewaard, zonder map.':'De map is leeg.'}`,'Verwijder',true)) return; for(const a of l){ a.map=''; await DB.set('anim:'+a.id,a); } S.settings.animMaps=(S.settings.animMaps||[]).filter(x=>x!==animMap); saveSettings(); animMap=''; render(); };
   $('#back').onclick=()=>go('home'); $('#anOpen').onclick=openAnimFile; if($('#anSave')) $('#anSave').onclick=()=>shareAnims(all,'2D-animaties '+new Date().toLocaleDateString('nl-NL'));
   const make=async(q)=>{ if(!q) return; const doc={frames:[{pl:[],strokes:[]}]}; setLineup(doc,0,q); doc.frames[0].pl.push([52.5,34,3]); const a=await newAnim(q.name,doc.frames,animMap&&animMap!=='-'?{map:animMap}:{}); render(); openAnim(a); }, next='Animatie '+(all.length+1);
   $('#anNew').onclick=async()=>make(await pickLineup('Nieuwe animatie',next)); $('#anEmpty').onclick=async()=>{ const n=await prompt2('Naam van de animatie',next); make(n&&{name:n}); };
   document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{ animMap=b.dataset.map; render(); }); if($('#anQ')) $('#anQ').oninput=e=>{ animQ=e.target.value; list(); };
   const list=()=>{ const q=animQ.trim().toLowerCase(), l=all.filter(a=>(!animMap||(animMap==='-'?!a.map:a.map===animMap))&&(a.name+' '+(a.map||'')).toLowerCase().includes(q));
-    $('#anL').innerHTML=l.map(a=>`<div class="card click animcard" data-open="${a.id}"><div class="row"><canvas width="264" height="178"></canvas><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.map?esc(a.map)+' · ':''}${a.frames.length} stap${a.frames.length===1?'':'pen'} · ${new Date(a.changed||a.created).toLocaleDateString('nl-NL')}</div></div><span class="spacer"></span><button class="small" data-act="map">Map</button><button class="small" data-act="name">Naam</button><button class="small" data-act="copy">Kopie</button><button class="small" data-act="file">Deel bestand</button><button class="small danger" data-act="del">Verwijder</button></div></div>`).join('')||`<div class="muted">${all.length?'Niets gevonden.':'Nog geen animaties.'}</div>`;
+    $('#anL').innerHTML=l.map(a=>`<div class="card click animcard" data-open="${a.id}"><div class="row"><canvas width="264" height="178"></canvas><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.map?esc(a.map)+' · ':''}${a.frames.length} stap${a.frames.length===1?'':'pen'} · ${new Date(a.changed||a.created).toLocaleDateString('nl-NL')}</div></div><span class="spacer"></span><button class="small" data-act="map">Map</button><button class="small" data-act="name">Naam</button><button class="small" data-act="copy">Kopie</button><button class="small" data-act="file">Deel bestand</button><button class="small danger" data-act="del">Verwijder</button></div></div>`).join('')||`<div class="muted">${all.length?own&&!animQ?'Deze map is nog leeg. Maak hier een nieuwe animatie, of tik bij een animatie op Map.':'Niets gevonden.':own?'Deze map is nog leeg.':'Nog geen animaties.'}</div>`;
     document.querySelectorAll('[data-open]').forEach(c=>{ const a=S.anims[c.dataset.open], f=a.frames[0], w=Math.min(264,178*asp(a)); paintBoard($('canvas',c).getContext('2d'),(264-w)/2,(178-w/asp(a))/2,w,{pl:f.pl,strokes:f.strokes,...look(a)}); c.onclick=()=>openAnim(a);
-      c.querySelectorAll('[data-act]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const k=b.dataset.act; if(k==='file') return shareAnims([a],a.name.replace(/[\/\\:*?"<>|]/g,'-')); if(k==='name'){ const n=await prompt2('Naam van de animatie',a.name); if(!n) return; a.name=n; await saveAnim(a); } else if(k==='map'){ const n=await prompt2('In welke map? Bijvoorbeeld Opbouw of Corners',a.map||(animMap==='-'?'':animMap)); if(n===null) return; a.map=n; await saveAnim(a); } else if(k==='copy') await newAnim(a.name+' kopie',JSON.parse(JSON.stringify(a.frames)),{...look({...a,col:[...a.col]}),secs:a.secs,map:a.map});
+      c.querySelectorAll('[data-act]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const k=b.dataset.act; if(k==='file') return shareAnims([a],a.name.replace(/[\/\\:*?"<>|]/g,'-')); if(k==='name'){ const n=await prompt2('Naam van de animatie',a.name); if(!n) return; a.name=n; await saveAnim(a); } else if(k==='map'){ const n=await chooseMap(a.map||''); if(n===null) return; a.map=n; await saveAnim(a); } else if(k==='copy') await newAnim(a.name+' kopie',JSON.parse(JSON.stringify(a.frames)),{...copyDoc(a),map:a.map});
         else { const used=Object.values(S.pls).filter(p=>allClips(p).some(x=>x.anim===a.id)); if(!await ask('Animatie verwijderen?',`<b>${esc(a.name)}</b> wordt verwijderd${used.length?`, ook uit ${used.length} playlist${used.length===1?'':'s'}`:''}.`,'Verwijder',true)) return; for(const p of used){ const ok=x=>x.anim!==a.id; p.items=p.items.filter(ok); p.items.forEach(x=>{ if(x.type===1) x.children=x.children.filter(ok); }); await savePl(p); } delete S.anims[a.id]; await DB.del('anim:'+a.id); } render(); }); }); }; list(); }
 
 function startDrawing(s){
@@ -1943,9 +2022,10 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
     else st.pts[1]=n; }
   else { const q=DR.sel; if(!q) return;
     if(d.i==='all'){ const dx=n[0]-d.last[0], dy=n[1]-d.last[1]; q.pts=q.pts.map(a=>[+(a[0]+dx).toFixed(4),+(a[1]+dy).toFixed(4),...a.slice(2)]); d.last=n; }
+    else if(d.i==='rot'){ const c=toPx(q.pts[0],videoRect(s)); let a=Math.round(Math.atan2(p[1]-c[1],p[0]-c[0])*180/Math.PI+90); const z=Math.round(a/45)*45; if(Math.abs(a-z)<4) a=z; q.rot=((a+180)%360+360)%360-180; } // klikt vast op recht en schuin
     else if(d.i==='size'){ const R=videoRect(s), c=toPx(q.pts[0],R); R.g=s.g;
       if(q.tool==='move') q.k=clamp((c[1]-p[1])/(q.box[1]*R.h),.4,2.2);
-      else { const b=textBox(s.g,q,R); q.w=clamp((b.fs*Math.max(.1,Math.abs(p[0]-c[0]))/(b.w/2)/(R.u||R.h)-.018)/.01,0,14); $('#dW').value=q.w; } }
+      else { const b=textBox(s.g,q,R); q.w=clamp((b.fs*Math.max(.1,Math.abs(turned(c,p,-(q.rot||0))[0]-c[0]))/(b.w/2)/(R.u||R.h)-.018)/.01,0,14); $('#dW').value=q.w; } }
     else q.pts[d.i]=[...n,...(q.pts[d.i]||[]).slice(2)]; }
   s.dirty=true; }
 function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; let ask=null;
@@ -1968,7 +2048,7 @@ async function saveDrawingImage(){
   const s=DR.surf; if(!s) return; if(s.field) return saveFieldImage(s.field); const v=s.video, t=DR.tl, strokes=DR.cur.strokes, mask=maskOf(DR.cur), T=v.currentTime, m=S.matches.find(x=>x.id===t.matchId);
   const W=v.videoWidth||1280, H=v.videoHeight||720; const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
   try{ g.drawImage(await grabFrame(v),0,0,W,H); }catch(e){ return toast('Het beeld kan niet worden opgeslagen'); }
-  clock=.35; { const R={x:0,y:0,w:W,h:H}, full=boardAlpha({},DR.cur,false); if(full<1) paintStrokes(g,strokes,R,mask); paintMini(g,DR.cur,R,false,full); }
+  clock=.35; { const R={x:0,y:0,w:W,h:H}, full=boardAlpha(DR.cur,false,null); if(full<1) paintStrokes(g,strokes,R,mask); paintMini(g,DR.cur,R,false,full); }
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); if(!blob) return toast('Opslaan mislukt');
   if(await shareBlob(blob,tlName(t,m)+' '+fmt(T).replace(/:/g,'.')+'.jpg')) toast('Foto klaar'); }
 async function shareBlob(blob,name){ const file=new File([blob],name,{type:blob.type});
@@ -2267,7 +2347,7 @@ function myvaDrawings(t, c){
         if(st.tool==='arrow'||st.tool==='line'){ const n=nodesOf(st).map(p=>toPx(p,R)), head=st.tool==='arrow'; if(n.length<3) tracks.push([line(st,n[0],n[1]||n[0],head)]); else if(n.length===3) tracks.push([line(st,n[0],n[2],head,[2*n[1][0]-(n[0][0]+n[2][0])/2,2*n[1][1]-(n[0][1]+n[2][1])/2])]);
           else { const l=thin(linePts(st,R),14); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],head&&i===l.length-1)]); } }
         else if(st.tool==='pen'){ const l=thin(pts,24); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],false)]); }
-        else if(st.tool==='text'){ const b=textBox(g,st,R); tracks.push([{...base(st,1,from,to),alignment:'center',angle:0,drawType:1,font:'Helvetica Neue',fontSize:r4(b.fs/R.w),text:st.text||'',rect:{x:r4(b.x/R.w),y:r4(1-(b.y+b.h)/R.h),width:r4(b.w/R.w),height:r4(b.h/R.h)}}]); }
+        else if(st.tool==='text'){ const b=textBox(g,st,R); tracks.push([{...base(st,1,from,to),alignment:'center',angle:-(st.rot||0),drawType:1,font:'Helvetica Neue',fontSize:r4(b.fs/R.w),text:st.text||'',rect:{x:r4(b.x/R.w),y:r4(1-(b.y+b.h)/R.h),width:r4(b.w/R.w),height:r4(b.h/R.h)}}]); }
         else if(st.tool==='zone'||st.tool==='circle'){ let l=pts; if((st.shape==='oval'||st.tool==='circle')&&pts[1]){ const [a,b]=pts; l=Array.from({length:28},(_,i)=>[(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(i*TAU/28),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(i*TAU/28)]); } tracks.push([{...base(st,5,from,to),drawType:3,focusConfig:{shapeType:-1},points:thin(l,60).map(pt)}]); } }
       if(st.tool==='ring'||st.tool==='spot'||st.tool==='chain'){ const chain=st.tool==='chain', end=trackEnd(st), stay=c.end-d.t, seg=.2, rows=[];
         st.pts.forEach((p0,i)=>{ const id=uuid(), row=[], put=(q,a,b)=>{ const p=toPx(q.pts[0],R), o=chain?(rx=>({x:p[0],y:p[1],rx,ry:rx*RING}))(nodeR(st,p0,R)):ringOf(q,R); row.push({...mark(st,o,a,b,chain?st.nc||st.color:st.color,chain?st.node:st.kind,st.kind==='name'?st.text:''),uniqueID:id}); };
@@ -2286,26 +2366,27 @@ async function exportPl(pl){
   const name=pl.name.replace(/[\/\\:*?"<>|]/g,'-')+'.MyVAplaylist';
   const some=allClips(pl).some(c=>{ const {t}=clipMoment(c); return t&&'stillFrames' in myvaDrawings(t,c); }); let drawn=false;
   if(some){ drawn=await new Promise(res=>modal(`<h3>Tekeningen meenemen naar MyVA?</h3><p>Dit is een proef: probeer het eerst in een leeg MyVA-project. Pijlen, tekst, ruimtes, markeringen, linies en pauzes gaan mee. Verplaatste spelers, het 2D-bord en "achter spelers" kent MyVA niet.</p><div class="actions"><button class="ghost" data-a="">Annuleren</button><button data-a="0">Zonder tekeningen</button><button class="primary" data-a="1">Met tekeningen</button></div>`,(m,close)=>m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); res(b.dataset.a===''?null:b.dataset.a==='1'); }))); if(drawn===null) return; }
-  if(await shareOrDownload(name, JSON.stringify(buildPlaylistExport(pl, drawn)))) toast(allClips(pl).some(c=>c.anim)?'Export klaar, zonder de 2D-animaties. Die kun je als filmpje delen.':'Export klaar: '+name);
+  if(await shareOrDownload(name, JSON.stringify(buildPlaylistExport(pl, drawn)))) toast(allClips(pl).some(c=>c.anim)?'Export klaar, zonder de 2D-animaties. Die gaan wel mee met Deel als filmpje.':'Export klaar: '+name);
 }
 function renderPlaylist(){
   const pl=S.pls[view.arg]; if(!pl) return go('home');
   const m=S.matches.find(x=>x.id===pl.matchId);
   const clipLi=(c,path)=>`<li><span class="dot" style="background:#${c.color}"></span><span style="flex:1;cursor:pointer" data-play="${path}">${esc(c.name)} <span class="muted small">${c.anim?"2D-animatie · "+clipLen(c).toFixed(0)+" s":fmt(c.start)+"–"+fmt(c.end)}</span></span>
-     <button class="small" data-up="${path}">↑</button><button class="small" data-down="${path}">↓</button><button class="small danger" data-rm="${path}">✕</button></li>`;
+     <button class="small" data-film="${path}">Deel</button><button class="small" data-up="${path}">↑</button><button class="small" data-down="${path}">↓</button><button class="small danger" data-rm="${path}">✕</button></li>`;
   $('#app').innerHTML=`<div class="topnav"><button id="back">‹ ${esc(m?m.name:'Terug')}</button></div>
     <h1>${esc(pl.name)}</h1>
-    <div class="row"><button class="primary" id="plAll">▶︎ Speel alles</button><button id="ren">Naam wijzigen</button><button id="addF">＋ Map</button><button data-anim="">＋ Animatie</button><button id="exp">Exporteer .MyVAplaylist</button><span class="spacer"></span><button class="danger" id="del">Verwijder playlist</button></div>
+    <div class="row"><button class="primary" id="plAll">▶︎ Speel alles</button><button id="ren">Naam wijzigen</button><button id="addF">＋ Map</button><button data-anim="">＋ Animatie</button><button id="plFilm">Deel als filmpje</button><button id="exp">Exporteer .MyVAplaylist</button><span class="spacer"></span><button class="danger" id="del">Verwijder playlist</button></div>
     <p class="muted small">Momenten voeg je toe vanuit de tijdlijn: open de lade, tik op een blokje en kies de playlist of map.</p>
     <ul class="tree">${pl.items.map((n,i)=> n.type===1 ? `<li style="border-bottom:0;padding-top:14px"><span class="dot" style="background:#${n.color}"></span><b style="flex:1;cursor:pointer" data-pf="${n.id}">▶︎ ${esc(n.name)} <span class="muted small">(${n.children.length})</span></b>
-        <button class="small" data-anim="${i}">＋ Animatie</button><button class="small" data-fren="${i}">Naam</button><button class="small" data-up="${i}">↑</button><button class="small" data-down="${i}">↓</button><button class="small danger" data-rm="${i}">✕</button></li>
+        <button class="small" data-film="${i}">Deel</button><button class="small" data-anim="${i}">＋ Animatie</button><button class="small" data-fren="${i}">Naam</button><button class="small" data-up="${i}">↑</button><button class="small" data-down="${i}">↓</button><button class="small danger" data-rm="${i}">✕</button></li>
         <li style="border:0;padding:0 0 0 22px;display:block"><ul class="tree">${n.children.map((c,j)=>clipLi(c,i+'.'+j)).join('')||'<li class="muted small">Leeg</li>'}</ul></li>` : clipLi(n,String(i))).join('') || '<li class="muted">Nog leeg.</li>'}</ul>`;
   const listOf=path=>{ const p=path.split('.').map(Number); return p.length===1? {arr:pl.items,i:p[0]} : {arr:pl.items[p[0]].children,i:p[1]}; };
   const save=()=>{ savePl(pl); render(); };
   $('#back').onclick=()=>go('match', pl.matchId);
   $('#ren').onclick=async()=>{ const n=await prompt2('Naam van de playlist', pl.name); if(n){ pl.name=n; save(); } };
   $('#addF').onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(n){ pl.items.push(newFolder(n)); save(); } };
-  $('#exp').onclick=()=>exportPl(pl);
+  $('#exp').onclick=()=>exportPl(pl); $('#plFilm').onclick=()=>shareFilm(pl.name,allClips(pl),m);
+  document.querySelectorAll('[data-film]').forEach(b=>b.onclick=()=>{ const {arr,i}=listOf(b.dataset.film), n=arr[i]; shareFilm(n.type===1?pl.name+' '+n.name:n.name,n.type===1?n.children:[n],m); });
   document.querySelectorAll('[data-anim]').forEach(b=>b.onclick=async()=>{ const c=await pickAnim(); if(!c) return; (b.dataset.anim===''?pl.items:pl.items[+b.dataset.anim].children).push(c); save(); });
   const play=async fn=>{ const src=m&&await videoUrlOf(m); if(!src) return toast('Open eerst de tijdlijn en kies de video');
     fn({src, onGo:c=>{ const {t}=clipMoment(c); if(!t) return toast('Dit moment staat niet meer in een tijdlijn'); t.jumpTo=c.m; go('code', t.id); }}); };
@@ -2385,7 +2466,7 @@ function openClipList(flat, idx, opts){
   opts=opts||{}; if(!flat.length) return;
   const wasPlaying=!vid.paused||!!mainSurf.hold; vid.pause(); mainSurf.hold=null; stopDrawing();
   let i=clamp(idx,0,flat.length-1), loop=false, cont=true, dragging=false, wasDrawing=false;
-  modal(`<div class="bar"><b id="cpTitle"></b><span class="muted small" id="cpPos"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small${opts.pl?'':' hidden'}" id="cpAdd">＋ Animatie</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>
+  modal(`<div class="bar"><b id="cpTitle"></b><span class="muted small" id="cpPos"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small${opts.pl?'':' hidden'}" id="cpAdd">＋ Animatie</button><button class="small" id="cpShare">Deel filmpje</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>
     <div class="stage" id="cpStage"><video id="cpVid" playsinline webkit-playsinline></video><canvas id="cpDraw" class="drawcv"></canvas><canvas id="cpFilm" class="hidden"></canvas></div>
     <div class="bar" id="cpMeta"><input type="text" id="cpC" placeholder="Comment bij deze clip"><div id="cpL"></div></div>
     <div class="bar"><button id="cpPrev" aria-label="Vorige clip">⏮</button><button id="cpBack" aria-label="1 beeld terug">‹|</button><button id="cpPlay">▶︎</button><button id="cpFwd" aria-label="1 beeld vooruit">|›</button><button id="cpNext" aria-label="Volgende clip">⏭</button>
@@ -2436,6 +2517,7 @@ function openClipList(flat, idx, opts){
     $('#cpPl',m).onclick=()=>{ const c=cur(); pause(); const {t,mo}=now;
       if(!mo) return toast('Dit moment staat niet meer in een tijdlijn');
       addToPlaylistPopup(mo, rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, t.matchId); };
+    $('#cpShare',m).onclick=()=>{ pause(); const c=cur(); shareFilm(c.name,[c],null,v.currentSrc||v.src); };
     $('#cpAdd',m).onclick=async()=>{ pause(); const c=await pickAnim(); if(!c||!m.isConnected) return; const at=cur(), arr=[opts.pl.items,...opts.pl.items.filter(n=>n.type===1).map(n=>n.children)].find(l=>l.includes(at)); if(!arr) return; arr.splice(arr.indexOf(at)+1,0,c); if(flat!==arr) flat.splice(i+1,0,c); savePl(opts.pl); title(); if(C) renderPlPanel(); if(view.name==='playlist') renderPlaylist(); toast('Animatie staat na deze clip in de playlist'); };
     $('#cpGo',m).onclick=()=>{ const c=cur(); done(); if(opts.onGo) return opts.onGo(c); plPanel.classList.remove('open'); vid.currentTime=c.start;
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
