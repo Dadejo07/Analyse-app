@@ -20,6 +20,7 @@ L=[seg((0,0),(105,0)),seg((0,68),(105,68)),seg((0,0),(0,68)),seg((105,0),(105,68
 for e,s in((0,1),(105,-1)):
     for dd,w in((16.5,20.16),(5.5,9.16)): L+=[seg((e,34-w),(e+s*dd,34-w)),seg((e,34+w),(e+s*dd,34+w)),seg((e+s*dd,34-w),(e+s*dd,34+w))]
 al=math.acos(5.5/9.15); L+=[arc(11,34,9.15,-al,al),arc(94,34,9.15,math.pi-al,math.pi+al)]
+_g=np.random.default_rng(3); GRASS=np.kron(_g.integers(-13,14,(H//4,W//6),dtype=np.int16),np.ones((4,6),dtype=np.int16))[:,:,None]; GRASS[:H//2]=0 # structuur in het gras dichtbij
 def frame(p,men,seed=1):
     pr=cam(p); f=math.exp(p[5]); i=Image.new('RGB',(W,H),(58,62,72)); d=ImageDraw.Draw(i); R=np.random.default_rng(7)
     for _ in range(900): x,y=R.integers(0,W),R.integers(0,H//2); d.rectangle([x,y,x+12,y+14],fill=tuple(int(v) for v in R.integers(40,170,3)))
@@ -36,7 +37,7 @@ def frame(p,men,seed=1):
         sh=pr((x+1.5,y+.5,0)); d.line([(X,Y),sh[:2]],fill=(60,84,42),width=max(1,int(.3*s)))
         d.line([(X-.05*s,Y-.8*s),(X-.2*s,Y)],fill=c,width=max(2,int(.15*s))); d.line([(X+.05*s,Y-.8*s),(X+.22*s,Y)],fill=c,width=max(2,int(.15*s)))
         d.rectangle([X-.24*s,Y-1.5*s,X+.24*s,Y-.85*s],fill=c); d.rectangle([X-.23*s,Y-.95*s,X+.23*s,Y-.65*s],fill=(24,26,40)); d.ellipse([X-.12*s,Y-1.82*s,X+.12*s,Y-1.52*s],fill=(200,150,120))
-    i=i.filter(ImageFilter.GaussianBlur(1.1)); a=np.asarray(i).astype(np.int16)+np.random.default_rng(seed).integers(-9,10,(H,W,1),dtype=np.int16); return np.clip(a,0,255).astype('uint8')
+    i=i.filter(ImageFilter.GaussianBlur(1.1)); a=np.asarray(i).astype(np.int16)+np.random.default_rng(seed).integers(-9,10,(H,W,1),dtype=np.int16)+GRASS; return np.clip(a,0,255).astype('uint8')
 random.seed(5)
 def team(x0,x1,k): 
     m=[]; 

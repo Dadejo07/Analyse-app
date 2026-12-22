@@ -315,7 +315,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.6.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1228,6 +1228,9 @@ function softCanvas(W,H,fn){ // canvas met fn(p) (0/1) als doorzichtigheid, met 
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let s=0; for(let b=-1;b<2;b++) for(let a=-1;a<2;a++){ const X=x+a<0?0:x+a>=W?W-1:x+a, Y=y+b<0?0:y+b>=H?H-1:y+b; s+=fn(Y*W+X); } d[(y*W+x)*4+3]=s*255/9; }
   return {c,g,im,d}; }
 function grassCanvas(f, players){ const o=softCanvas(f.W,f.H,p=>players[p]?0:1); o.g.putImageData(o.im,0,0); return o.c; }
+function usualHeight(f, players, y){ // gewone lengte van een speler op deze hoogte in beeld
+  if(f.sized!==players){ f.sized=players; f.sizes=[]; const {W,H}=f, m=new Uint8Array(players); for(let s=0;s<m.length;s++) if(m[s]){ const q=[s]; m[s]=0; let x0=W,x1=0,y0=H,y1=0; while(q.length){ const p=q.pop(), x=p%W, v=(p-x)/W; if(x<x0)x0=x; if(x>x1)x1=x; if(v<y0)y0=v; if(v>y1)y1=v; if(x&&m[p-1]){ m[p-1]=0; q.push(p-1); } if(x<W-1&&m[p+1]){ m[p+1]=0; q.push(p+1); } if(m[p-W]){ m[p-W]=0; q.push(p-W); } if(m[p+W]){ m[p+W]=0; q.push(p+W); } } const h=y1-y0+1, w=x1-x0+1; if(h>H*.02&&h<H*.25&&w<h*.95&&w>h*.2) f.sizes.push([y1,h]); } }
+  const near=f.sizes.filter(q=>Math.abs(q[0]-y)<f.H*.13).map(q=>q[1]).sort((a,b)=>a-b); return near.length>3?near[near.length>>1]:0; }
 function blobAt(f, players, n, reach){ // de speler op (of vlak bij) punt n: vlak, voeten en lengte in beeldpunten
   const {W,H}=f, px=Math.round(n[0]*W), py=Math.round(n[1]*H); let seed=-1, sd=1e9; const R=Math.round(reach||W/90);
   for(let y=Math.max(0,py-R);y<=Math.min(H-1,py+R);y++) for(let x=Math.max(0,px-R);x<=Math.min(W-1,px+R);x++) if(players[y*W+x]){ const q=(x-px)**2+(y-py)**2; if(q<sd){ sd=q; seed=y*W+x; } }
@@ -1236,7 +1239,10 @@ function blobAt(f, players, n, reach){ // de speler op (of vlak bij) punt n: vla
   const hit=new Uint8Array(W*H), todo=[seed]; hit[seed]=1; let cnt=0, x0=W,x1=0,y0=H,y1=0;
   while(todo.length){ const p=todo.pop(), x=p%W, y=(p-x)/W; cnt++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
     for(let b=-1;b<2;b++) for(let a=-1;a<2;a++){ const u=x+a, v=y+b; if(u<X0||u>X1||v<Y0||v>Y1) continue; const q=v*W+u; if(players[q]&&!hit[q]){ hit[q]=1; todo.push(q); } } }
-  if(cnt<40) return null; const h=y1-y0+1; let sx=0, k=0; // voeten: midden van het onderste stuk
+  if(cnt<40) return null; const usual=usualHeight(f,players,y1); if(usual&&(y1-y0+1>usual*1.45||x1-x0+1>usual*.95)){ // meer spelers aan elkaar
+    if(y1-y0+1>usual*1.45){ const up=y0+usual, low=y1-usual; if(Math.abs(py-(y0+up)/2)<Math.abs(py-(low+y1)/2)) y1=Math.round(up); else y0=Math.round(low); } if(x1-x0+1>usual*.95){ const c=clamp(px,x0+usual*.25,x1-usual*.25); x0=Math.round(Math.max(x0,c-usual*.32)); x1=Math.round(Math.min(x1,c+usual*.32)); }
+    for(let p=0;p<hit.length;p++) if(hit[p]){ const x=p%W, y=(p-x)/W; if(x<x0||x>x1||y<y0||y>y1) hit[p]=0; } }
+  const h=y1-y0+1; let sx=0, k=0; // voeten: midden van het onderste stuk
   for(let y=Math.round(y1-h*.22);y<=y1;y++) for(let x=x0;x<=x1;x++) if(hit[y*W+x]){ sx+=x; k++; }
   return {hit,x0,x1,y0,y1,h,w:x1-x0+1,fx:sx/k,fy:y1-h*.03}; }
 const isPlayer=(f,b)=>b&&b.h>f.H*.018&&b.h<f.H*.3&&b.w<b.h*1.5;
@@ -1420,20 +1426,22 @@ async function followPlayers(video, t0, pts, secsLong, tol, job){
   const grab=async t=>{ g.drawImage(await frameAt(video,t,W),0,0,W,H); sg.drawImage(g.canvas,0,0,sw,sh); const q=sg.getImageData(0,0,sw,sh).data, sm=new Float32Array(sw*sh); for(let i=0;i<sm.length;i++) sm[i]=(q[i*4]*3+q[i*4+1]*6+q[i*4+2])/10; return {data:g.getImageData(0,0,W,H).data,sm}; };
   let last=await grab(t0); const f={W,H,data:last.data}, players=findPlayers(f,tol), key=f.key; if(!players) return null;
   const bare=(d,x,y)=>{ const i=(y*W+x)*4, t=d[i]+d[i+1]+d[i+2]; return t>=40&&(d[i]/t-key[0])**2+(d[i+1]/t-key[1])**2<=tol*tol; };
+  const green=[0,0,0]; { let n=0; for(let y=Math.round(H*.4);y<H;y+=9) for(let x=0;x<W;x+=9) if(bare(f.data,x,y)){ const i=(y*W+x)*4; for(let q=0;q<3;q++) green[q]+=f.data[i+q]; n++; } for(let q=0;q<3;q++) green[q]/=n||1; }
   const list=pts.map(p=>{ const b=blobAt(f,players,p,W/45); if(!b||b.h<8) return null; const h=Math.min(b.h,H*.3), off=[], c0=[];
     for(let y=Math.round(b.fy-h);y<b.fy-h*.33;y++) for(let x=Math.round(b.fx-h*.27);x<=b.fx+h*.27;x++) if(x>=0&&y>=0&&x<W&&b.hit[y*W+x]){ const i=(y*W+x)*4; off.push(x-Math.round(b.fx),y-Math.round(b.fy)); c0.push(f.data[i],f.data[i+1],f.data[i+2]); }
-    return off.length<40?null:{x:b.fx,y:b.fy,vx:0,vy:0,h,off,c0,c1:c0.slice(),miss:0,on:true,ddx:p[0]*W-b.fx,ddy:p[1]*H-b.fy,out:[[0,b.fx,b.fy]]}; });
+    let gd=0; for(let j=0;j<c0.length;j+=3) gd+=(Math.abs(c0[j]-green[0])+Math.abs(c0[j+1]-green[1])+Math.abs(c0[j+2]-green[2]))/c0.length; return off.length<40?null:{k:1,lim:Math.max(40,gd*.55),x:b.fx,y:b.fy,vx:0,vy:0,h,off,c0,c1:c0.slice(),miss:0,on:true,ddx:p[0]*W-b.fx,ddy:p[1]*H-b.fy,out:[[0,b.fx,b.fy]]}; });
   const n=Math.round(Math.min(secsLong,(video.duration||1e9)-t0-.05)/STEP);
   for(let k=1;k<=n&&list.some(o=>o&&o.on);k++){ if(job.stop) break; const fr=await grab(t0+k*STEP), d=fr.data, cs=camShift(last.sm,fr.sm,sw,sh), cx=cs[0]*W/sw, cy=cs[1]*H/sh; last=fr;
-    for(const o of list){ if(!o||!o.on) continue; const px=o.x+cx+o.vx, py=o.y+cy+o.vy, r=Math.max(6,o.h*.42), m=o.off.length/2, jump=m>260?Math.floor(m/200):1;
-      const cost=(X,Y)=>{ let s=0,c=0; for(let j=0;j<m;j+=jump){ const x=X+o.off[j*2], y=Y+o.off[j*2+1]; c++; if(x<0||y<0||x>=W||y>=H){ s+=120; continue; } const i=(y*W+x)*4, q=j*3; s+=(Math.abs(d[i]-o.c0[q])+Math.abs(d[i+1]-o.c0[q+1])+Math.abs(d[i+2]-o.c0[q+2])+Math.abs(d[i]-o.c1[q])+Math.abs(d[i+1]-o.c1[q+1])+Math.abs(d[i+2]-o.c1[q+2]))/6; } return s/c+7*((X-px)**2+(Y-py)**2)/(r*r); };
+    for(const o of list){ if(!o||!o.on) continue; const px=o.x+cx+o.vx, py=o.y+cy+o.vy, h=o.h*o.k, r=Math.max(6,h*.42), m=o.off.length/2, jump=m>260?Math.floor(m/200):1;
+      const cost=(X,Y,z=o.k)=>{ let s=0,c=0; for(let j=0;j<m;j+=jump){ const x=X+Math.round(o.off[j*2]*z), y=Y+Math.round(o.off[j*2+1]*z); c++; if(x<0||y<0||x>=W||y>=H){ s+=120; continue; } const i=(y*W+x)*4, q=j*3; s+=(Math.abs(d[i]-o.c0[q])+Math.abs(d[i+1]-o.c0[q+1])+Math.abs(d[i+2]-o.c0[q+2])+Math.abs(d[i]-o.c1[q])+Math.abs(d[i+1]-o.c1[q+1])+Math.abs(d[i+2]-o.c1[q+2]))/6; } return s/c+7*((X-px)**2+(Y-py)**2)/(r*r); };
       let bx=Math.round(px), by=Math.round(py), bc=1e9; const X=bx, Y=by; for(let dy=-r;dy<=r;dy+=2) for(let dx=-r;dx<=r;dx+=2){ const c=cost(X+Math.round(dx),Y+Math.round(dy)); if(c<bc){ bc=c; bx=X+Math.round(dx); by=Y+Math.round(dy); } }
       for(let a=bx,b=by,dy=-1;dy<2;dy++) for(let dx=-1;dx<2;dx++){ const c=cost(a+dx,b+dy); if(c<bc){ bc=c; bx=a+dx; by=b+dy; } }
-      if(bc>40){ o.miss++; o.x=px; o.y=py; } else { o.miss=0; let ny=by; // voeten opnieuw op het gras zetten
-        for(let y=Math.min(H-1,Math.round(by+o.h*.14));y>by-o.h*.14;y--){ let c=0; for(let x=Math.round(bx-o.h*.17);x<=bx+o.h*.17;x++) if(x>=0&&x<W&&y>=0&&!bare(d,x,y)) c++; if(c>1){ ny=y; break; } }
-        o.vx=.5*o.vx+.5*(bx-o.x-cx); o.vy=.5*o.vy+.5*(by-o.y-cy); o.x=bx; o.y=by; o.foot=(o.foot||0)*.8+(ny-by)*.2;
-        if(bc<24) for(let j=0;j<m;j++){ const x=bx+o.off[j*2], y=by+o.off[j*2+1]; if(x<0||y<0||x>=W||y>=H) continue; const i=(y*W+x)*4; for(let q=0;q<3;q++) o.c1[j*3+q]=o.c1[j*3+q]*.85+d[i+q]*.15; } }
-      o.out.push([k*STEP,o.x,o.y+(o.foot||0)]); if(o.miss>=5||o.x<0||o.x>=W||o.y-o.h*.5>=H||o.y<0){ o.on=false; o.out.length=Math.max(1,o.out.length-o.miss); } }
+      for(const z of [o.k*.96,o.k*1.04]) if(z>.55&&z<1.8){ const c=cost(bx,by,z); if(c<bc*.985){ bc=c; o.k=z; } } // speler loopt weg of komt dichterbij
+      if(bc>o.lim){ o.miss++; o.x=px; o.y=py; } else { o.miss=0; let ny=by; // voeten opnieuw op het gras zetten
+        for(let y=Math.min(H-1,Math.round(by+h*.16));y>by-h*.16;y--){ let c=0; for(let x=Math.round(bx-h*.17);x<=bx+h*.17;x++) if(x>=0&&x<W&&y>=0&&!bare(d,x,y)) c++; if(c>1){ ny=y; break; } }
+        o.vx=.5*o.vx+.5*(bx-o.x-cx); o.vy=.5*o.vy+.5*(by-o.y-cy); o.x=bx; o.y=by; o.foot=(o.foot||0)*.75+(ny-by)*.25;
+        if(bc<o.lim*.75) for(let j=0;j<m;j++){ const x=bx+Math.round(o.off[j*2]*o.k), y=by+Math.round(o.off[j*2+1]*o.k); if(x<0||y<0||x>=W||y>=H) continue; const i=(y*W+x)*4; for(let q=0;q<3;q++) o.c1[j*3+q]=o.c1[j*3+q]*.85+d[i+q]*.15; } }
+      o.out.push([k*STEP,o.x,o.y+(o.foot||0)]); if(o.miss>=5||o.x<0||o.x>=W||o.y-h*.5>=H||o.y<0){ o.on=false; o.out.length=Math.max(1,o.out.length-o.miss); } }
     job.say&&job.say(k/n); }
   return list.map(o=>{ if(!o||o.out.length<4) return null; let a=o.out; for(let z=0;z<2;z++) a=a.map((p,i)=>{ let x=0,y=0,s=0; [1,4,6,4,1].forEach((w,j)=>{ const q=a[i+j-2]; if(q){ x+=q[1]*w; y+=q[2]*w; s+=w; } }); return i&&i<a.length-1?[p[0],x/s,y/s]:p; }); return a.map(p=>[+p[0].toFixed(2),+((p[1]+o.ddx)/W).toFixed(4),+((p[2]+o.ddy)/H).toFixed(4)]); }); }
 const trackEnd=st=>st.tr?Math.max(0,...st.tr.map(a=>a?a[a.length-1][0]:0)):0;
@@ -1468,8 +1476,11 @@ function quadM(src,dst){ // vier veldpunten op vier beeldpunten
 function findLines(f){ // witte, dunne strepen op het gras
   if(f.lines) return f.lines; const k=Math.max(1,Math.round(f.W/960)), W=Math.floor(f.W/k), H=Math.floor(f.H/k), L=new Float32Array(W*H), G=new Uint8Array(W*H), key=grassKey(f); if(!key) return null; const {data}=f;
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let r=0,g=0,b=0; for(let v=0;v<k;v++) for(let u=0;u<k;u++){ const i=((y*k+v)*f.W+x*k+u)*4; r+=data[i]; g+=data[i+1]; b+=data[i+2]; } const t=r+g+b, p=y*W+x; L[p]=t/(3*k*k); G[p]=(r/t-key[0])**2+(g/t-key[1])**2<.0036?1:0; }
-  const at=[], o=Math.max(4,Math.round(W/170)), pl=f.players; for(let y=o;y<H-o;y++) for(let x=o;x<W-o;x++){ const p=y*W+x, l=L[p]; if(pl&&pl[Math.min(f.H-1,y*k)*f.W+x*k]) continue;
+  let at=[]; const o=Math.max(4,Math.round(W/170)), pl=f.players; for(let y=o;y<H-o;y++) for(let x=o;x<W-o;x++){ const p=y*W+x, l=L[p]; if(pl&&pl[Math.min(f.H-1,y*k)*f.W+x*k]) continue;
     if((G[p-o]&&G[p+o]&&Math.min(l-L[p-o],l-L[p+o])>13)||(G[p-o*W]&&G[p+o*W]&&Math.min(l-L[p-o*W],l-L[p+o*W])>13)) at.push(x,y); }
+  { const B=new Uint8Array(W*H), keep=[]; for(let i=0;i<at.length;i+=2) B[at[i+1]*W+at[i]]=1; // losse vlekjes zijn grasstructuur, een lijn is lang en dun
+    for(let i=0;i<at.length;i+=2){ const s=at[i+1]*W+at[i]; if(B[s]!==1) continue; const q=[s]; B[s]=2; let x0=W,x1=0,y0=H,y1=0; for(let a=0;a<q.length;a++){ const x=q[a]%W, y=(q[a]-x)/W; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; for(let v=-2;v<3;v++) for(let u=-2;u<3;u++){ const X=x+u, Y=y+v; if(X<0||Y<0||X>=W||Y>=H) continue; const n=Y*W+X; if(B[n]===1){ B[n]=2; q.push(n); } } }
+      const g=Math.hypot(x1-x0+1,y1-y0+1); if(g>=22*W/960&&(q.length<9*g||q.length<(x1-x0)*(y1-y0)*.12)) for(const n of q) keep.push(n%W,Math.floor(n/W)); } at=keep; }
   const w=480, h=Math.round(480*H/W), D=new Float32Array(w*h).fill(99); for(let i=0;i<at.length;i+=2) D[Math.min(h-1,at[i+1]*h/H|0)*w+Math.min(w-1,at[i]*w/W|0)]=0;
   for(let y=1;y<h;y++) for(let x=1;x<w-1;x++){ const p=y*w+x; D[p]=Math.min(D[p],D[p-1]+1,D[p-w]+1,D[p-w-1]+1.4,D[p-w+1]+1.4); } for(let y=h-2;y>=0;y--) for(let x=w-2;x>0;x--){ const p=y*w+x; D[p]=Math.min(D[p],D[p+1]+1,D[p+w]+1,D[p+w+1]+1.4,D[p+w-1]+1.4); }
   const n=at.length/2, want=Math.min(n,900), pts=[]; for(let i=0;i<want;i++){ const j=Math.floor((i+.5)*n/want)*2; pts.push((at[j]+.5)/W,(at[j+1]+.5)/H); }
@@ -1498,15 +1509,21 @@ function gripsFor(M){ // vier herkenbare punten in beeld, zo ver mogelijk uit el
 function playersOnPitch(f,M){ // alle spelers in beeld, met plek op het veld en team
   if(!f.players) return null; const {W,H,data}=f, I=inv3(M), m=new Uint8Array(f.players), cut=new Uint8Array(W*H);
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const p=y*W+x; if(!m[p]) continue; const u=x/W, v=y/H, z=I[6]*u+I[7]*v+I[8], X=(I[0]*u+I[1]*v+I[2])/z, Y=(I[3]*u+I[4]*v+I[5])/z; if(M[6]*X+M[7]*Y+M[8]<=0||X<-.8||X>PL+.8||Y<-3||Y>PW+.6){ m[p]=0; if(y+1<H) cut[p+W]=1; } }
-  const out=[], todo=new Int32Array(W*H); for(let s=0;s<m.length;s++){ if(!m[s]) continue; let a=0,b=0,x0=W,x1=0,y0=H,y1=0,edge=false; todo[b++]=s; m[s]=0;
+  const out=[], wide=[], todo=new Int32Array(W*H); for(let s=0;s<m.length;s++){ if(!m[s]) continue; let a=0,b=0,x0=W,x1=0,y0=H,y1=0,edge=false; todo[b++]=s; m[s]=0;
     while(a<b){ const p=todo[a++], x=p%W, y=(p-x)/W; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(cut[p]) edge=true; for(let v=-1;v<2;v++) for(let u=-1;u<2;u++){ const X=x+u, Y=y+v; if(X<0||Y<0||X>=W||Y>=H) continue; const q=Y*W+X; if(m[q]){ m[q]=0; todo[b++]=q; } } }
     const w=x1-x0+1, h=y1-y0+1; if(b<30||y1>=H-2) continue; const pos=(x,y)=>{ const q=proj(I,x/W,y/H); return [q[0],q[1]]; }, P=pos((x0+x1)/2,y1), A=proj(M,P[0]-.5,P[1]), B=proj(M,P[0]+.5,P[1]), eh=1.75*Math.hypot((B[0]-A[0])*W,(B[1]-A[1])*H);
+    if(w>h*1.25&&h<eh*.8||edge&&w>eh*.75&&!(w>eh*3)) continue; { let on=0; const T=fieldTable(); for(let i=0;i<b;i+=3){ const x=todo[i]%W, q=proj(I,x/W,(todo[i]-x)/W/H), u=(q[0]+6)/FT|0, v=(q[1]+6)/FT|0; if(u>=0&&v>=0&&u<FX&&v<FY&&T[v*FX+u]<.4) on++; } if(on>b/3*.62&&(w<eh*.26||b<w*h*.3||h>eh*1.7)) continue; } // reclamerand, doel of een dikke veldlijn
+    if(eh>6&&edge&&w>eh*3){ // spelers die via de overkant (reclamerand of zijlijn) aan elkaar zitten: per kolom kijken wie eronder uitsteekt
+      const n=new Uint16Array(w), low=new Uint16Array(w); for(let i=0;i<b;i++){ const x=todo[i]%W-x0, y=(todo[i]-x-x0)/W; n[x]++; if(y>low[x]) low[x]=y; }
+      const flat=Array.from(n).filter(Boolean).sort((p,q)=>p-q), base=flat[flat.length>>2]; let a=-1; for(let x=0;x<=w;x++){ const on=x<w&&n[x]>base+eh*.3; if(on&&a<0) a=x; if(!on&&a>=0){ if(x-a>eh*.1&&x-a<eh*.9){ let y=0, u=(a+x)/2; for(let q=a;q<x;q++) y=Math.max(y,low[q]); wide.push([x0+u,y,eh]); } a=-1; } } continue; }
     if(!(eh>6)||h<eh*(edge?.22:.5)||h>eh*2.6||w<eh*.12||w>eh*3||b<eh*eh*(edge?.03:.07)) continue;
     const pix=todo.subarray(0,b), add=(fx,fy)=>{ const v=[[],[],[]], mid=a=>a.sort((x,y)=>x-y)[a.length>>1]; for(const p of pix){ const x=p%W, y=(p-x)/W; if(Math.abs(x-fx)<eh*.16&&y>fy-eh*.8&&y<fy-eh*.52) for(let k=0;k<3;k++) v[k].push(data[p*4+k]); } const q=pos(fx,fy); if(q[0]<-1||q[0]>PL+1||q[1]<-1.5||q[1]>PW+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) return; out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:v[0].length>4?v.map(mid):null}); };
     const n=w>eh*.8?Math.min(4,Math.max(2,Math.round(w/(eh*.5)))):1, foot=(a,z)=>{ let low=y0, sx=0, k=0; for(const p of pix){ const x=p%W; if(x>=a&&x<z){ const y=(p-x)/W; if(y>low) low=y; } } for(const p of pix){ const x=p%W, y=(p-x)/W; if(x>=a&&x<z&&y>low-eh*.18){ sx+=x; k++; } } return [k?sx/k:(a+z)/2,low]; };
     for(let i=0;i<n;i++){ const [fx,fy]=foot(x0+w*i/n,x0+w*(i+1)/n+.01); add(fx,fy); if(n===1&&h>eh*1.55) add((x0+x1)/2,y0+eh); } }
+  for(const [x,y,eh] of wide){ const q=proj(I,x/W,y/H), v=[[],[],[]]; if(q[1]<0||q[1]>PW+1||q[0]<-1||q[0]>PL+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) continue;
+    for(let Y=Math.round(y-eh*.8);Y<y-eh*.52;Y++) for(let X=Math.round(x-eh*.13);X<=x+eh*.13;X++) if(X>=0&&X<W&&Y>=0&&f.players[Y*W+X]) for(let k=0;k<3;k++) v[k].push(data[(Y*W+X)*4+k]); out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:v[0].length>4?v.map(a=>a.sort((p,q)=>p-q)[a.length>>1]):null}); }
   const c=out.filter(p=>p.c), D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); let col=['#FF3B30','#FFFFFF']; if(c.length>3){ let far=0,K=[c[0].c,c[1].c]; c.forEach((a,i)=>c.forEach((b,j)=>{ if(j<=i) return; const near=q=>c.filter(p=>D(p.c,q)<45).length, d=D(a.c,b.c)*Math.sqrt(Math.min(near(a.c),near(b.c))); if(d>far){ far=d; K=[a.c,b.c]; } }));
-    for(let r=0;r<12;r++){ const S=[[],[]]; c.forEach(p=>{ const a=D(p.c,K[0]), b=D(p.c,K[1]); p.t=a<b?0:1; p.d=Math.min(a,b); }); const med=c.map(p=>p.d).sort((a,b)=>a-b)[c.length>>1], lim=Math.max(58,med*2.6); c.forEach(p=>{ if(p.d>lim*(p.s<48?1.8:1)) p.t=2; else S[p.t].push(p.c); }); K=K.map((k,i)=>S[i].length?[0,1,2].map(q=>S[i].reduce((s,v)=>s+v[q],0)/S[i].length):k); }
+    for(let r=0;r<12;r++){ const S=[[],[]]; c.forEach(p=>{ const a=D(p.c,K[0]), b=D(p.c,K[1]); p.t=a<b?0:1; p.d=Math.min(a,b); }); const med=c.map(p=>p.d).sort((a,b)=>a-b)[c.length>>1], lim=Math.max(58,med*2.6); c.forEach(p=>{ const goal=Math.min(p.x,PL-p.x)<9&&Math.abs(p.y-34)<14; if(p.d>lim*(p.s<48?1.8:1)*(goal?.6:1)) p.t=2; else S[p.t].push(p.c); }); K=K.map((k,i)=>S[i].length?[0,1,2].map(q=>S[i].reduce((s,v)=>s+v[q],0)/S[i].length):k); }
     col=K.map(k=>{ const mx=Math.max(...k), mn=Math.min(...k), s=mx-mn>35?Math.min(2.2,235/mx):mx>120?245/mx:1; return '#'+k.map(v=>Math.round(Math.min(255,(mx-mn>35?(v-mn*.45)*1.15:v)*s)).toString(16).padStart(2,'0')).join('').toUpperCase(); }); }
   return {pl:out.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),p.t??2]),col:[...col,'#FFD60A']}; }
 
@@ -1667,7 +1684,7 @@ $('#calSnap',calBar).onclick=()=>{ const c=DR.cal, li=findLines(DR.frame); if(!l
   let p=c.dst.flat(), z; for(const [cap,st] of [[26,.02],[12,.01],[5,.004],[3,.001]]) [p,z]=polish(p,p.map(()=>st),fn(cap)); c.dst=[0,2,4,6].map(i=>[p[i],p[i+1]]); c.M=mk(p); calSay(1-fieldScore(li,c.M,5)/2>.6?'Vastgeklikt op de lijnen. Klopt het? Tik dan op Zoek spelers.':'Dit past nog niet goed. Sleep de bolletjes dichter bij de lijnen en probeer het nog eens.'); DR.surf.dirty=true; };
 $('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'r'}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
 $('#dBoard').onclick=()=>{ const d=DR.cur, f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(d.board) return openBoard(); if(!f.players) return toast('Geen gras herkend in dit beeld');
-  toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.7?r.M:null,true); },60); };
+  toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.58?r.M:null,true); },60); };
 function paintCal(g,R){ const {M,dst}=DR.cal; g.save(); g.beginPath(); g.rect(R.x,R.y,R.w,R.h); g.clip(); g.lineJoin='round';
   [['rgba(0,0,0,.45)',5],['#38d6ff',2.4]].forEach(([c,w])=>{ g.strokeStyle=c; g.lineWidth=w; FPOLY.forEach(l=>{ g.beginPath(); let on=false; l.forEach((p,i)=>{ const n=i?4:0, a=l[Math.max(0,i-1)]; for(let k=i?1:0;k<=n;k++){ const t=n?k/n:1, q=proj(M,a[0]+(p[0]-a[0])*t,a[1]+(p[1]-a[1])*t); if(q[2]<=0||Math.abs(q[0])>4||Math.abs(q[1])>4){ on=false; continue; } const u=R.x+q[0]*R.w, v=R.y+q[1]*R.h; on?g.lineTo(u,v):g.moveTo(u,v); on=true; } }); g.stroke(); }); });
   dst.forEach(p=>{ const q=toPx(p,R); g.beginPath(); g.arc(q[0],q[1],11,0,TAU); g.fillStyle='rgba(56,214,255,.3)'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.fill(); g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.5,0,TAU); g.fillStyle='#fff'; g.fill(); }); g.restore(); }
