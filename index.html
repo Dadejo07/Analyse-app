@@ -206,7 +206,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
   </div>
   <div id="pad"></div>
   <div id="padTab" class="hidden">Codeblad</div>
-  <div id="plPanel"><div class="row"><b style="font-size:18px">Playlists</b><span class="spacer"></span><button class="small ghost" id="plClose">Sluiten</button></div><select id="plSel" style="margin-top:10px;width:100%"></select><div id="plBody"></div></div>
+  <div id="plPanel"><div class="row"><b style="font-size:18px">Playlists</b><span class="spacer"></span><button class="small" id="plNew">＋ Nieuw</button><button class="small ghost" id="plClose">Sluiten</button></div><select id="plSel" style="margin-top:10px;width:100%"></select><div id="plBody"></div></div>
   <div id="drawerHandle"></div>
   <div id="drawer">
     <div id="drawerTop"></div>
@@ -224,7 +224,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -309,7 +309,7 @@ const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.c
 const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
-const rowsOf = t => [startRow(t), ...t.sheet.buttons];
+const rowsOf = t => [startRow(t), ...t.sheet.buttons, ...(t.extraRows||[])];
 const tlName = (t,m) => t.title ? t.title+' iPad V'+t.version : baseName(m.videoName)+' V'+t.version;
 // alle labels van een tijdlijn: die van het codeblad plus wat er op de clips staat (bijv. uit MyVA)
 // labels die je later bij het codeblad toevoegt, gelden ook voor tijdlijnen die al bestaan;
@@ -333,17 +333,24 @@ function parseMyVA(text){
   if(!d || !Array.isArray(d.rows)) throw new Error('Dit is geen MyVA-tijdlijn (geen rijen gevonden)');
   return d;
 }
-function timelineFromMyVA(d, m){
+function timelineFromMyVA(d, m, sheet){
   const v = tlsOf(m.id).reduce((a,t)=>Math.max(a,t.version),0)+1;
   const t = { id:shortId(), matchId:m.id, version:v, created:Date.now(), moments:[], open:{}, title:d.name||'MyVA',
     src:{ top:omit(d,['rows']), file:null } };
-  const buttons=[]; const labels=[];
+  // met codeblad: rijen met dezelfde naam als een knop worden die knop, de rest blijft een losse rij (niet op het codeblad)
+  const sh = sheet ? JSON.parse(JSON.stringify(sheet)) : null;
+  const buttons = sh ? sh.buttons : []; const extra=[]; const labels = sh ? [...(sh.labels||[])] : [];
+  const norm=x=>String(x||'').trim().toLowerCase();
   d.rows.forEach(r=>{
     const col='#'+String(r.color||'888888').replace('#','').toUpperCase().padStart(6,'0').slice(-6);
     const isStart = !t.startUuid && /^start$/i.test(String(r.name||'').trim()) && col==='#000000';
     let bid;
     if(isStart){ t.startUuid=r.uuid||uuid(); t.startX=omit(r,R_KNOWN); t.startKeep=true; bid='__start'; }
-    else { const b={id:shortId(), uuid:r.uuid||uuid(), name:String(r.name||'Rij'), color:col, mode:'tap', pre:5, post:5, key:'', x:omit(r,R_KNOWN)}; buttons.push(b); bid=b.id; }
+    else {
+      const hit = sh && buttons.find(b=>!b.fromMyVA && norm(b.name)===norm(r.name));
+      if(hit){ hit.uuid=r.uuid||hit.uuid; hit.color=col; hit.x=omit(r,R_KNOWN); hit.fromMyVA=true; bid=hit.id; }
+      else { const b={id:shortId(), uuid:r.uuid||uuid(), name:String(r.name||'Rij'), color:col, mode:'tap', pre:5, post:5, key:'', x:omit(r,R_KNOWN), fromMyVA:true};
+        (sh? extra : buttons).push(b); bid=b.id; } }
     (r.highlights||[]).forEach(h=>{
       const s=+h.start||0, e=Math.max(+h.end||0, s);
       const ev={}; const l=[];
@@ -351,28 +358,45 @@ function timelineFromMyVA(d, m){
       t.moments.push({ uuid:h.uuid||uuid(), b:bid, s, e, c:h.comment||'', l, ev, x:omit(h,H_KNOWN), made:0 });
     });
   });
-  t.sheet={ id:shortId(), name:'Uit MyVA: '+(d.name||'tijdlijn'), buttons, labels };
+  if(sh){ sh.labels=labels; t.sheet=sh; t.extraRows=extra; }
+  else t.sheet={ id:shortId(), name:'Uit MyVA: '+(d.name||'tijdlijn'), buttons, labels };
   return t;
+}
+const rowCount=t=>t.sheet.buttons.filter(b=>b.fromMyVA||b.x).length+(t.extraRows||[]).length+(t.startKeep?1:0);
+// welk codeblad bij een tijdlijn uit MyVA
+async function sheetForImport(){
+  return chooseSheet('Met welk codeblad wil je verder coderen?', 'Geen codeblad (alleen bewerken)');
+}
+// een back-up gekozen waar een MyVA-tijdlijn werd verwacht: aanbieden om hem terug te zetten
+async function maybeBackup(text){
+  let d; try{ d=JSON.parse(text); }catch(e){ return false; }
+  if(!d || d.type!=='analyse-app-backup') return false;
+  if(await ask('Dit is een back-up', 'Dit bestand is een back-up van de app, geen tijdlijn uit MyVA. Wil je de back-up terugzetten?', 'Terugzetten')) await restoreBackupData(d);
+  return true;
 }
 async function importMyVA(m){
   const f=await pickFile($('#fileJson')); if(!f) return;
-  let d; try{ d=parseMyVA(await f.text()); }catch(e){ return toast(e.message); }
-  const t=timelineFromMyVA(d, m); t.src.file=f.name;
+  const text=await f.text(); if(await maybeBackup(text)) return;
+  let d; try{ d=parseMyVA(text); }catch(e){ return toast(e.message); }
+  const sheet=await sheetForImport(); if(sheet===null) return;
+  const t=timelineFromMyVA(d, m, sheet||null); t.src.file=f.name;
   const last=t.moments.reduce((a,x)=>Math.max(a,x.e),0);
   if(m.duration && last>m.duration+1 && !await ask('Tijden lopen door na de video',
     `De laatste clip eindigt op ${fmt(last)}, de video duurt ${fmt(m.duration)}. Misschien is dit niet dezelfde video of camerahoek als in MyVA. Toch openen?`,'Toch openen',true)) return;
   S.tls[t.id]=t; await saveTl(t);
-  toast(`Geopend: ${t.sheet.buttons.length+(t.startKeep?1:0)} rijen, ${t.moments.length} clips`);
+  toast(`Geopend: ${rowCount(t)} rijen, ${t.moments.length} clips`);
   return t;
 }
 async function openMyVAProject(){
   const f=await pickFile($('#fileJson')); if(!f) return;
-  let d; try{ d=parseMyVA(await f.text()); }catch(e){ return toast(e.message); }
+  const text=await f.text(); if(await maybeBackup(text)) return;
+  let d; try{ d=parseMyVA(text); }catch(e){ return toast(e.message); }
+  const sheet=await sheetForImport(); if(sheet===null) return;
   if(!await ask('Kies nu de video', `Tijdlijn <b>${esc(d.name||f.name)}</b> gelezen. Kies de mp4 van dezelfde camerahoek als in MyVA (meestal Overview).`,'Video kiezen')) return;
   const file=await pickFile($('#fileVideo')); if(!file) return;
   let meta; try{ meta=await videoMeta(file); }catch(e){ return toast(e.message); }
   const m={ id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
-  const t=timelineFromMyVA(d, m); t.src.file=f.name;
+  const t=timelineFromMyVA(d, m, sheet||null); t.src.file=f.name;
   const last=t.moments.reduce((a,x)=>Math.max(a,x.e),0);
   if(last>meta.duration+1 && !await ask('Tijden lopen door na de video',
     `De laatste clip eindigt op ${fmt(last)}, de video duurt ${fmt(meta.duration)}. Misschien is dit niet dezelfde video of camerahoek als in MyVA. Toch openen?`,'Toch openen',true)){ URL.revokeObjectURL(meta.url); return; }
@@ -380,7 +404,7 @@ async function openMyVAProject(){
   S.matches.unshift(m); await saveMatch(m);
   S.tls[t.id]=t; await saveTl(t);
   if(S.settings.keepVideo) storeVideo(m, file);
-  toast(`Geopend: ${t.sheet.buttons.length+(t.startKeep?1:0)} rijen, ${t.moments.length} clips`);
+  toast(`Geopend: ${rowCount(t)} rijen, ${t.moments.length} clips`);
   go('match', m.id);
 }
 
@@ -443,10 +467,11 @@ function renderHome(){
   $('#app').innerHTML = `<div class="home"><div class="menu"><div class="brand">Analyse</div>
     <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
     <button id="openMyVA">Open MyVA-tijdlijn</button>
+    <button id="restoreHome">Back-up terugzetten</button>
     <button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
     <div class="spacer"></div><div class="muted small">Versie ${APP_VERSION}</div></div>
     <div><h1>Wedstrijden</h1><div class="list">${items}</div></div></div>`;
-  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
+  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#restoreHome').onclick=restoreBackup; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
   document.querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>go('match', c.dataset.m));
 }
 
@@ -455,11 +480,14 @@ function videoMeta(file){
     const url=URL.createObjectURL(file);
     v.onloadedmetadata=()=>res({url,duration:v.duration}); v.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Video kan niet worden gelezen'))}; v.src=url; });
 }
-function chooseSheet(title){
+// geeft het codeblad, null bij Annuleren, of false bij de keuze 'geen' (alleen als noneLabel is meegegeven)
+function chooseSheet(title, noneLabel){
   return new Promise(res=>{
-    modal(`<h3>${esc(title)}</h3><div class="list">${S.sheets.map(s=>`<button data-s="${s.id}" style="text-align:left">${esc(s.name)} <span class="muted small">· ${s.buttons.length} knoppen</span></button>`).join('')}</div>
+    modal(`<h3>${esc(title)}</h3><div class="list">${S.sheets.map(s=>`<button data-s="${s.id}" style="text-align:left">${esc(s.name)} <span class="muted small">· ${s.buttons.length} knoppen</span></button>`).join('')}
+      ${noneLabel?`<button data-none style="text-align:left">${esc(noneLabel)}</button>`:''}</div>
       <div class="actions"><button class="ghost" data-x>Annuleren</button></div>`,
-      (m,close)=>{ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{close();res(S.sheets.find(s=>s.id===b.dataset.s))}); $('[data-x]',m).onclick=()=>{close();res(null)}; });
+      (m,close)=>{ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{close();res(S.sheets.find(s=>s.id===b.dataset.s))}); $('[data-x]',m).onclick=()=>{close();res(null)};
+        const n=$('[data-none]',m); if(n) n.onclick=()=>{close();res(false)}; });
   });
 }
 async function newMatch(){
@@ -614,7 +642,8 @@ function renderSettings(){
 /* ================= Export en back-up ================= */
 function buildExport(t, m){
   const top=(t.src&&t.src.top)||{};
-  const rows = rowsOf(t).filter(b=>b.id!=='__start'||t.startKeep||t.moments.some(x=>x.b==='__start')).map(b=>Object.assign({},
+  const used=id=>t.moments.some(x=>x.b===id);
+  const rows = rowsOf(t).filter(b=> b.id==='__start' ? (t.startKeep||used(b.id)) : (!t.src || b.x || b.fromMyVA || used(b.id))).map(b=>Object.assign({},
     b.id==='__start' ? (t.startX||{}) : (b.x||{}), {
     highlights: t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s).map(x=>{
       const h=Object.assign({}, x.x||{}, {uuid:x.uuid, start:x.s, end:x.e});
@@ -647,12 +676,16 @@ async function backupMatch(m){
   const data={type:'analyse-app-backup', v:1, app:APP_VERSION, made:new Date().toISOString(), match:m, timelines:tlsOf(m.id), playlists:playlistsOf(m.id)};
   const d=new Date(); const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   if(await shareOrDownload(baseName(m.videoName)+' back-up '+stamp+'.json', JSON.stringify(data))){
-    m.backupAt=Date.now(); await saveMatch(m); toast('Back-up gemaakt'); if(view.name==='match') render(); }
+    m.backupAt=Date.now(); await saveMatch(m); toast('Back-up gemaakt. Terugzetten doe je op het beginscherm met Back-up terugzetten.'); if(view.name==='match') render(); }
 }
 async function restoreBackup(){
   const f=await pickFile($('#fileJson')); if(!f) return;
   let d; try{ d=JSON.parse(await f.text()); }catch(e){ return toast('Dit bestand is geen geldige back-up'); }
-  if(d.type!=='analyse-app-backup'||!d.match) return toast('Dit bestand is geen back-up van deze app');
+  if(d && Array.isArray(d.rows)) return toast('Dit is een tijdlijn uit MyVA: open hem met "Open MyVA-tijdlijn"');
+  return restoreBackupData(d);
+}
+async function restoreBackupData(d){
+  if(!d || d.type!=='analyse-app-backup'||!d.match) return toast('Dit bestand is geen back-up van deze app');
   const exists=S.matches.find(x=>x.id===d.match.id);
   if(exists && !await ask('Wedstrijd bestaat al', `${esc(exists.name)} staat al in de app. Vervangen door de back-up?`, 'Vervangen', true)) return;
   if(exists){ for(const t of tlsOf(exists.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } S.matches=S.matches.filter(x=>x!==exists); }
@@ -752,7 +785,7 @@ function startCoder(tlId){
       return; }
     return askVideo(m, t);
   }
-  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!!t.src, zoom:{s:1,x:0,y:0}};
+  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!!t.src && !t.sheet.buttons.length, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
   const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
@@ -929,8 +962,17 @@ function skip(d){ vid.currentTime=clamp(vid.currentTime+d,0,vid.duration||0); }
 $('#playBtn').onclick=togglePlay;
 document.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>skip(+b.dataset.skip));
 const FRAME=1/25; // wedstrijdbeelden zijn meestal 25 beelden per seconde
-function frameStep(n){ vid.pause(); vid.currentTime=clamp(+(vid.currentTime+n*FRAME).toFixed(3),0,vid.duration||0); }
-document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>frameStep(+b.dataset.frame));
+// Naar het midden van het volgende/vorige beeld springen: precies op de grens tussen twee beelden
+// laat Safari vaak het oude beeld staan. Tijdens een sprong tellen we door vanaf het doel.
+let frameIdx=null;
+function frameStep(n){
+  vid.pause();
+  const base = (frameIdx!==null && vid.seeking) ? frameIdx : Math.floor(vid.currentTime/FRAME+1e-3);
+  frameIdx = Math.max(0, base+n);
+  vid.currentTime = clamp((frameIdx+0.5)*FRAME, 0, Math.max(0,(vid.duration||0)-FRAME/2));
+}
+vid.addEventListener('seeked',()=>{ if(!vid.seeking) setTimeout(()=>{ if(!vid.seeking) frameIdx=null; },0); });
+document.querySelectorAll('[data-frame]').forEach(b=>b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); frameStep(+b.dataset.frame); }));
 $('#rateSel').onchange=e=>{ C.rate=parseFloat(e.target.value); setRate(); };
 vid.addEventListener('play',()=>{$('#playBtn').textContent='❚❚'; setRate();});
 vid.addEventListener('pause',()=>$('#playBtn').textContent='▶︎');
@@ -983,7 +1025,11 @@ function moveGesture(){ const g=gInfo(); if(!vg||!g||vptrs.size!==vg.n) return s
 
 /* ================= Tijdlijn-lade ================= */
 const drawer=$('#drawer'), cv=$('#tlCanvas'), ctx=cv.getContext('2d');
-const LBL=130, RULER=22, ROWH=30;
+let LBL=130; const RULER=22, ROWH=30;
+// breedte van de rijnamen past zich aan de langste naam aan (max. ongeveer een derde van de breedte)
+function fitLabels(w){ if(!C) return; ctx.font='13px -apple-system,sans-serif';
+  const need=rowsOf(C.t).reduce((a,b)=>Math.max(a,ctx.measureText(b.name).width),0)+60;
+  LBL=Math.round(clamp(need,130,Math.max(130,Math.min(320,w*0.36)))); }
 function openDrawer(){ drawer.classList.add('open'); coder.classList.add('drawer-open'); resizeCanvas(); layoutPad(); }
 function closeDrawer(){ closeMomentPanel(); drawer.classList.remove('open'); coder.classList.remove('drawer-open'); layoutPad(); }
 $('#drawerBtn').onclick=()=>drawer.classList.contains('open')?closeDrawer():openDrawer();
@@ -1000,6 +1046,7 @@ function tlGeom(){ const w=cv.width/(window.devicePixelRatio||1), h=cv.height/(w
 const timeToX=(t,g)=>g.px+(t-vid.currentTime)*C.pps;
 function drawTimeline(){
   if(!C||!drawer.classList.contains('open')) return;
+  fitLabels(cv.width/(window.devicePixelRatio||1));
   const dpr=window.devicePixelRatio||1, g=tlGeom(), T=vid.currentTime||0, btns=rowsOf(C.t);
   const maxScroll=Math.max(0, btns.length*ROWH - (g.h-RULER)); C.scrollY=clamp(C.scrollY,0,maxScroll);
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,g.w,g.h);
@@ -1025,8 +1072,9 @@ function drawTimeline(){
     ctx.restore();
     ctx.fillStyle='#24272c'; ctx.fillRect(0,y,LBL,ROWH); ctx.fillStyle=b.color==='#000000'?'#e8e8ea':b.color; ctx.fillRect(0,y+4,5,ROWH-8);
     ctx.fillStyle='#e8e8ea'; ctx.font='13px -apple-system,sans-serif';
-    let name=b.name; while(ctx.measureText(name).width>LBL-16 && name.length>3) name=name.slice(0,-2); if(name!==b.name) name+='…';
+    let name=b.name; while(ctx.measureText(name).width>LBL-44 && name.length>3) name=name.slice(0,-2); if(name!==b.name) name+='…';
     ctx.fillText(name,11,y+ROWH/2);
+    const n=C.t.moments.filter(mo=>mo.b===b.id).length; if(n){ ctx.fillStyle='#9a9ea6'; ctx.font='11px -apple-system,sans-serif'; ctx.textAlign='right'; ctx.fillText('▶ '+n,LBL-6,y+ROWH/2); ctx.textAlign='left'; }
   });
   ctx.restore();
   ctx.fillStyle='#24272c'; ctx.fillRect(0,0,LBL,RULER); ctx.fillStyle='#e8e8ea'; ctx.font='12px -apple-system,sans-serif'; ctx.fillText(fmt(T,true),8,RULER/2);
@@ -1036,10 +1084,16 @@ function drawTimeline(){
 (function(){
   const ptrs=new Map(); let st=null;
   const rel=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
-  cv.addEventListener('pointerdown',e=>{ if(!C) return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,rel(e)); begin(); });
+  let lpT=null, lpDone=false;
+  cv.addEventListener('pointerdown',e=>{ if(!C) return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,rel(e)); begin();
+    clearTimeout(lpT); lpDone=false;
+    if(ptrs.size===1){ const p0=rel(e); lpT=setTimeout(()=>{ if(!st||st.moved||ptrs.size!==1) return; const hit=hitAt(p0); if(!hit) return;
+      lpDone=true; if(navigator.vibrate) navigator.vibrate(15); C.selected=hit.mo; updateSel(); addToPlaylistPopup(hit.mo, hit.b); }, 550); } });
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
   cv.addEventListener('pointermove',e=>{ if(!C||!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,rel(e)); move(); });
   ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{ if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
-    if(st && !st.moved && st.n===1 && ev==='pointerup') tapAt(p);
+    clearTimeout(lpT);
+    if(st && !st.moved && st.n===1 && ev==='pointerup' && !lpDone) tapAt(p);
     if(ptrs.size===0 && st && st.wasPlaying && st.moved) vid.play().catch(()=>{});
     begin(true); }));
   function begin(keep){ const p=[...ptrs.values()]; if(!p.length){ st=null; return; }
@@ -1054,8 +1108,15 @@ function drawTimeline(){
     else if(st.n===2 && st.d>0){ const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); C.pps=clamp(st.pps*d/st.d,0.3,200); st.moved=true; } }
   // zoeken max. één keer per beeld
   (function tick(){ if(pending!==null){ vid.currentTime=pending; pending=null; } requestAnimationFrame(tick); })();
+  function hitAt(p){ const g=tlGeom(); if(p.y<RULER||p.x<LBL) return null;
+    const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=rowsOf(C.t)[i]; if(!b) return null;
+    const t=vid.currentTime+(p.x-g.px)/C.pps, tol=6/C.pps;
+    const hits=C.t.moments.filter(mo=>mo.b===b.id && t>=mo.s-tol && t<=mo.e+tol);
+    return hits.length ? {mo:hits.sort((a,c)=>(a.e-a.s)-(c.e-c.s))[0], b} : null; }
   function tapAt(p){ const g=tlGeom(); if(p.y<RULER) return;
     const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=rowsOf(C.t)[i]; if(!b) return;
+    if(p.x<LBL){ const list=clipsOfMoments(C.t, C.t.moments.filter(mo=>mo.b===b.id && matchesFilter(C.t,mo)));
+      if(!list.length) return toast('Geen clips in '+b.name); return openClipList(list, 0, {title:b.name}); }
     const t=vid.currentTime+(p.x-g.px)/C.pps; const tol=6/C.pps;
     const hits=C.t.moments.filter(mo=>mo.b===b.id && t>=mo.s-tol && t<=mo.e+tol);
     if(!hits.length){ C.selected=null; updateSel(); return; }
@@ -1171,7 +1232,7 @@ function renderClips(){
     <h2>Rijen</h2><div class="row" style="gap:6px">${rows.map(b=>`<button class="chip small flt-chip${f.rows.includes(b.id)?' on':''}" data-fr="${b.id}"><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)} <span class="muted">${cnt(b.id)}</span></button>`).join('')}</div>
     ${labels.length?`<h2>Labels</h2><div class="row" style="gap:6px">${labels.map(l=>`<button class="chip small flt-chip${f.labels.includes(l)?' on':''}" data-fl="${esc(l)}">${esc(l)} <span class="muted">${lcnt(l)}</span></button>`).join('')}</div>`:''}
     <div class="row" style="margin-top:14px"><input type="search" id="fq" placeholder="Zoek in comments" value="${esc(f.q)}" style="flex:1;min-width:200px">
-      <button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button></div>
+      <button class="primary" id="fplay">▶︎ Speel deze clips af</button><button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button></div>
     <div class="muted small" id="fcount" style="margin:10px 0"></div>
     <div class="card" style="padding:0" id="clist"></div>`;
   const list=()=>{
@@ -1192,6 +1253,9 @@ function renderClips(){
   document.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{ const l=b.dataset.fl; f.labels.includes(l)?f.labels.splice(f.labels.indexOf(l),1):f.labels.push(l); render(); });
   $('#fq').oninput=e=>{ f.q=e.target.value; list(); };
   $('#fclear').onclick=()=>{ delete FILTERS[t.id]; render(); };
+  $('#fplay').onclick=async()=>{ const all=list(); if(!all.length) return toast('Geen clips om af te spelen');
+    const src=await videoUrlOf(m); if(!src) return toast('Open eerst de tijdlijn en kies de video');
+    openClipList(clipsOfMoments(t, all), 0, {src, title:'Clips', onGo:c=>{ t.jumpTo=c.m; go('code', t.id); }}); };
   $('#f2pl').onclick=async()=>{ const all=list(); if(!all.length) return toast('Geen clips om toe te voegen');
     const name=[...f.labels, ...f.rows.map(id=>(rowsOf(t).find(x=>x.id===id)||{}).name).filter(Boolean)].join(' + ')||'Alle clips';
     const n=await prompt2('Naam van de playlist', m.name+' - '+name); if(!n) return;
@@ -1260,11 +1324,33 @@ function renderPlaylist(){
 }
 
 
+/* ---------- Pop-up 'Toevoegen aan playlist' (clip lang ingedrukt) ---------- */
+function addToPlaylistPopup(mo, b){
+  if(!C) return; const mid=C.m.id;
+  const draw=(m,close)=>{ const pls=playlistsOf(mid); const inPl=pl=>allClips(pl).some(c=>c.m===mo.uuid);
+    m.innerHTML=`<h3><span class="dot" style="background:${b.color};margin-right:8px"></span>Toevoegen aan playlist</h3>
+      <div class="muted small" style="margin-bottom:10px">${esc(clipName(mo,b))} · ${fmt(mo.s)}–${fmt(mo.e)}</div>
+      <div class="list">${pls.map(pl=>`<div class="card" style="padding:10px 12px"><div class="row" style="gap:6px"><b style="flex:1">${inPl(pl)?'✓ ':''}${esc(pl.name)}</b>
+        <button class="small" data-add="${pl.id}" data-f="">＋ Los</button>
+        ${pl.items.filter(n=>n.type===1).map(f=>`<button class="small" data-add="${pl.id}" data-f="${f.id}"><span class="dot" style="background:#${f.color};width:9px;height:9px"></span> ${esc(f.name)}</button>`).join('')}
+        <button class="small ghost" data-newf="${pl.id}">＋ Map</button></div></div>`).join('')||'<div class="muted">Nog geen playlist bij deze wedstrijd.</div>'}</div>
+      <div class="actions"><button id="apNew">＋ Nieuwe playlist</button><button class="primary" id="apClose">Klaar</button></div>`;
+    $('#apClose',m).onclick=close;
+    $('#apNew',m).onclick=async()=>{ const n=await prompt2('Naam van de playlist', C.m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(mid,n); await savePl(pl); draw(m,close); };
+    m.querySelectorAll('[data-newf]').forEach(x=>x.onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(!n) return; const pl=S.pls[x.dataset.newf]; pl.items.push(newFolder(n)); await savePl(pl); draw(m,close); });
+    m.querySelectorAll('[data-add]').forEach(x=>x.onclick=async()=>{ const pl=S.pls[x.dataset.add]; addToPlaylist(pl, x.dataset.f, mo, b); await savePl(pl);
+      toast('Toegevoegd aan '+pl.name); if(plPanel.classList.contains('open')){ plOpenId=pl.id; renderPlPanel(); } close(); });
+  };
+  modal('', draw);
+}
+
 /* ================= Playlist-zijpaneel en clipvenster ================= */
 const plPanel=$('#plPanel'); let plOpenId=null; const plCollapsed=new Set();
 new MutationObserver(()=>coder.classList.toggle('pl-open',plPanel.classList.contains('open'))).observe(plPanel,{attributes:true,attributeFilter:['class']});
 $('#plBtn').onclick=()=>{ plPanel.classList.contains('open') ? plPanel.classList.remove('open') : (renderPlPanel(), plPanel.classList.add('open')); };
 $('#plClose').onclick=()=>plPanel.classList.remove('open');
+$('#plNew').onclick=async()=>{ if(!C) return; const n=await prompt2('Naam van de playlist', C.m.name+' - Playlist'); if(!n) return;
+  const pl=newPlaylist(C.m.id,n); await savePl(pl); plOpenId=pl.id; renderPlPanel(); toast('Playlist gemaakt. Houd een clip in de tijdlijn ingedrukt om hem toe te voegen.'); };
 $('#plSel').onchange=e=>{ plOpenId=e.target.value; renderPlPanel(); };
 function renderPlPanel(){
   if(!C) return; const pls=playlistsOf(C.m.id);
@@ -1272,7 +1358,7 @@ function renderPlPanel(){
   $('#plSel').innerHTML=pls.map(p=>`<option value="${p.id}"${p.id===plOpenId?' selected':''}>${esc(p.name)}</option>`).join('');
   $('#plSel').classList.toggle('hidden',!pls.length);
   const pl=S.pls[plOpenId];
-  if(!pl){ $('#plBody').innerHTML='<p class="muted">Nog geen playlist. Open de tijdlijn, tik op een moment en kies <b>＋ Nieuwe playlist</b>.</p>'; return; }
+  if(!pl){ $('#plBody').innerHTML='<p class="muted">Nog geen playlist. Tik op <b>＋ Nieuw</b> hierboven. Clips voeg je toe door een clip in de tijdlijn ingedrukt te houden.</p>'; return; }
   const flat=allClips(pl);
   const clipRow=c=>`<div class="clip" data-ci="${flat.indexOf(c)}"><span class="dot" style="background:#${c.color}${c.color==='000000'?';outline:1px solid #ccc':''}"></span><span style="flex:1">${esc(c.name)}</span><span class="muted small">${(c.end-c.start).toFixed(0)} s</span></div>`;
   $('#plBody').innerHTML = pl.items.map(n=> n.type===1
@@ -1282,21 +1368,30 @@ function renderPlPanel(){
   $('#plBody').querySelectorAll('[data-fold]').forEach(f=>f.onclick=()=>{ const id=f.dataset.fold; plCollapsed.has(id)?plCollapsed.delete(id):plCollapsed.add(id); renderPlPanel(); });
   $('#plBody').querySelectorAll('[data-ci]').forEach(r=>r.onclick=()=>openClipPlayer(pl,+r.dataset.ci));
 }
-function openClipPlayer(pl, idx){
-  const flat=allClips(pl); if(!flat.length) return;
+function openClipPlayer(pl, idx){ return openClipList(allClips(pl), idx, {title:pl.name}); }
+function clipsOfMoments(t, mos){ return mos.slice().sort((a,c)=>a.s-c.s).map(mo=>{ const b=rowsOf(t).find(x=>x.id===mo.b); return {start:mo.s,end:mo.e,name:clipName(mo,b),m:mo.uuid,t:t.id}; }); }
+// video-adres voor een wedstrijd zonder de codeerweergave te openen
+async function videoUrlOf(m){
+  if(videoFiles[m.id]) return videoFiles[m.id].url;
+  if(m.stored){ const f=await VStore.get(m.id, m.storedSize); if(f){ videoFiles[m.id]={url:URL.createObjectURL(f),name:m.videoName,size:f.size,fromStore:true}; return videoFiles[m.id].url; } }
+  return null;
+}
+// speelt een lijst clips achter elkaar af in een venster. opts: {title, src, onGo(clip)}
+function openClipList(flat, idx, opts){
+  opts=opts||{}; if(!flat.length) return;
   const wasPlaying=!vid.paused; vid.pause();
-  let i=clamp(idx,0,flat.length-1), loop=false, cont=false;
+  let i=clamp(idx,0,flat.length-1), loop=false, cont=true;
   modal(`<div class="row"><h3 id="cpTitle" style="margin:0;flex:1"></h3><span class="muted small" id="cpPos"></span></div>
     <video id="cpVid" playsinline webkit-playsinline style="margin-top:10px"></video>
     <div class="bar"><button id="cpPrev">⏮</button><button id="cpPlay">▶︎</button><button id="cpNext">⏭</button>
       <progress id="cpProg" max="1" value="0"></progress><span class="small muted" id="cpTime" style="font-variant-numeric:tabular-nums"></span></div>
-    <div class="bar"><button class="small" id="cpLoop">🔁 Herhalen</button><button class="small" id="cpCont">⏩ Doorspelen</button>
+    <div class="bar"><button class="small" id="cpLoop">🔁 Herhalen</button><button class="small on" id="cpCont">⏩ Doorspelen</button>
       <select id="cpRate" class="small"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       <span class="spacer"></span><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>`,
   (m,close)=>{
-    m.classList.add('player'); const v=$('#cpVid',m); v.src=vid.currentSrc||vid.src; v.playbackRate=1;
+    m.classList.add('player'); const v=$('#cpVid',m); v.src=opts.src||vid.currentSrc||vid.src; v.playbackRate=1;
     const cur=()=>flat[i];
-    const load=(play)=>{ const c=cur(); $('#cpTitle',m).textContent=c.name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length;
+    const load=(play)=>{ const c=cur(); $('#cpTitle',m).textContent=(opts.title?opts.title+' · ':'')+c.name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length;
       const go=()=>{ v.currentTime=c.start; if(play) v.play().catch(()=>{}); };
       if(v.readyState>=1) go(); else v.addEventListener('loadedmetadata',go,{once:true}); };
     const tick=()=>{ if(!m.isConnected) return; const c=cur(); const t=v.currentTime;
@@ -1312,7 +1407,7 @@ function openClipPlayer(pl, idx){
     $('#cpRate',m).onchange=e=>{ v.playbackRate=parseFloat(e.target.value); };
     const done=()=>{ v.pause(); v.removeAttribute('src'); v.load(); close(); window.removeEventListener('keydown',kh,true); };
     $('#cpClose',m).onclick=()=>{ done(); if(wasPlaying) vid.play().catch(()=>{}); };
-    $('#cpGo',m).onclick=()=>{ const c=cur(); done(); plPanel.classList.remove('open'); vid.currentTime=c.start;
+    $('#cpGo',m).onclick=()=>{ const c=cur(); done(); if(opts.onGo) return opts.onGo(c); plPanel.classList.remove('open'); vid.currentTime=c.start;
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
     m.parentNode.onclick=e=>{ if(e.target===m.parentNode){ done(); } };
     const kh=e=>{ if(e.key==='Escape'){ e.preventDefault(); done(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
