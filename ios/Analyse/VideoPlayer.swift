@@ -1,0 +1,153 @@
+import AVFoundation
+import UIKit
+
+final class PlayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+/// Eén video-element uit de webapp, afgespeeld door AVPlayer.
+@MainActor
+final class VideoPlayer {
+    let id: Int
+    let view = PlayerView()
+    private let asset: AVURLAsset
+    private let player = AVPlayer()
+    private let emit: ([String: Any]) -> Void
+
+    private var observers: [NSKeyValueObservation] = []
+    private var ticker: Any?
+    private var seq = 0
+    private var rate: Float = 1
+    private var closed = false
+
+    // spoelen: altijd maar één sprong tegelijk, en daarna naar het nieuwste doel
+    private var target: CMTime?
+    private var seeking = false
+    private var lastSeekAt = 0.0
+
+    init(id: Int, url: URL, emit: @escaping ([String: Any]) -> Void) {
+        self.id = id
+        self.emit = emit
+        asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        view.playerLayer.videoGravity = .resizeAspect
+        Task { await load() }
+    }
+
+    private func load() async {
+        do {
+            let duration = try await asset.load(.duration)
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let (natural, transform) = try await track.load(.naturalSize, .preferredTransform)
+            guard !closed else { return }
+            let size = natural.applying(transform)
+            emit(["type": "loaded", "id": id, "duration": duration.seconds,
+                  "w": abs(size.width), "h": abs(size.height)])
+        } catch {
+            if !closed { emit(["type": "error", "id": id, "message": error.localizedDescription]) }
+        }
+    }
+
+    /// De speler zelf komt er pas bij als de video echt getoond of bediend wordt.
+    func attach() {
+        guard player.currentItem == nil, !closed else { return }
+        let item = AVPlayerItem(asset: asset)
+        item.audioTimePitchAlgorithm = .timeDomain
+        player.actionAtItemEnd = .pause
+        player.automaticallyWaitsToMinimizeStalling = false
+        player.replaceCurrentItem(with: item)
+        view.playerLayer.player = player
+        observers = [
+            player.observe(\.timeControlStatus) { [weak self] _, _ in Task { @MainActor in self?.report() } },
+            player.observe(\.rate) { [weak self] _, _ in Task { @MainActor in self?.report() } },
+            item.observe(\.status) { [weak self] item, _ in
+                guard item.status == .failed else { return }
+                let message = item.error?.localizedDescription ?? "onbekende fout"
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.emit(["type": "error", "id": self.id, "message": message])
+                }
+            }
+        ]
+        ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.report() }
+        }
+    }
+
+    func play(rate: Float, seq: Int) {
+        attach(); self.seq = seq; self.rate = rate
+        player.playImmediately(atRate: rate)
+        report()
+    }
+
+    func pause(seq: Int) {
+        self.seq = seq
+        player.pause()
+        report()
+    }
+
+    func setRate(_ rate: Float, seq: Int) {
+        self.seq = seq; self.rate = rate
+        if player.rate != 0 { player.rate = rate }
+        report()
+    }
+
+    func seek(to seconds: Double, seq: Int) {
+        attach(); self.seq = seq
+        target = CMTime(seconds: seconds, preferredTimescale: 90_000)
+        if !seeking { seekNext() }
+    }
+
+    private func seekNext() {
+        guard let goal = target else { return }
+        seeking = true
+        // Tijdens slepen mag het beeld er iets naast zitten, dat houdt het vloeiend. De laatste sprong is altijd exact.
+        let now = CACurrentMediaTime()
+        let loose = now - lastSeekAt < 0.12
+        lastSeekAt = now
+        let slack = loose ? CMTime(value: 1, timescale: 5) : .zero
+        player.seek(to: goal, toleranceBefore: slack, toleranceAfter: slack) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.closed else { return }
+                if let next = self.target, next != goal { self.seekNext(); return }
+                if loose { self.lastSeekAt = 0; self.seekNext(); return }
+                self.target = nil; self.seeking = false
+                self.report()
+            }
+        }
+    }
+
+    private func report() {
+        guard !closed, let item = player.currentItem else { return }
+        let running = player.timeControlStatus == .playing && !seeking
+        var time = item.currentTime().seconds
+        if !time.isFinite { time = 0 }
+        emit(["type": "state", "id": id, "seq": seq, "time": time,
+              "at": Date().timeIntervalSince1970 * 1000,
+              "rate": running ? Double(player.rate) : 0,
+              "paused": player.timeControlStatus == .paused, "seeking": seeking])
+    }
+
+    /// Het beeld op dit tijdstip, op volle grootte.
+    func frame(at seconds: Double) async throws -> Data? {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let image = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 90_000)).image
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.95)
+    }
+
+    func close() {
+        closed = true
+        player.pause()
+        if let ticker { player.removeTimeObserver(ticker) }
+        ticker = nil
+        observers = []
+        view.playerLayer.player = nil
+        player.replaceCurrentItem(with: nil)
+        view.removeFromSuperview()
+    }
+}
