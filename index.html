@@ -341,7 +341,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '3.1.1';
+const APP_VERSION = '3.2.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1677,8 +1677,8 @@ function drawUI(){
   cls('#dWait',DR.cur&&DR.cur.wait); if(DR.cur) $('#dHold').textContent=pauseOf(DR.cur)?secs(pauseOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
 const paintRange=e=>e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%');
 drawBar.addEventListener('input',e=>{ if(e.target.type==='range') paintRange(e.target); });
-const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames,up:F.doc.up,part:F.doc.part,col:F.doc.col,secs:F.doc.secs}:DR.cur.strokes); };
-function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.doc.up=v.up; F.doc.part=v.part; F.doc.col=v.col; F.doc.secs=v.secs; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
+const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames,up:F.doc.up,part:F.doc.part,col:F.doc.col,secs:F.doc.secs,goals:F.doc.goals}:DR.cur.strokes); };
+function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.doc.up=v.up; F.doc.part=v.part; F.doc.col=v.col; F.doc.secs=v.secs; F.doc.goals=v.goals; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
 function remember(before){ if(before!==snap()){ DR.undo.push(before); DR.redo=[]; } drawUI(); }
 function change(fn){ const b=snap(); fn(); remember(b); }
 function history(from,to){ if(!from.length) return; to.push(snap()); unsnap(from.pop()); DR.sel=null; drawUI(); }
@@ -1730,7 +1730,7 @@ const MG=3.2, FA=(PL+2*MG)/(PW+2*MG),
   winOf=d=>{ if(d&&d.win) return d.win; const p=d&&PARTS[d.part], a=p?(p[0]+MG)/(PL+2*MG):0, b=p?(p[1]+MG)/(PL+2*MG):1; return d&&d.up?[0,1-b,1,1-a]:[a,0,b,1]; }, // uitsnede van het hele veld
   asp=d=>{ const q=winOf(d); return (d&&d.up?1/FA:FA)*(q[2]-q[0])/(q[3]-q[1]); },
   wholeOf=(d,x,y,w)=>{ const q=winOf(d), W=w/(q[2]-q[0]), H=W/(d&&d.up?1/FA:FA); return {x:x-q[0]*W,y:y-q[1]*H,w:W,h:H}; }, // up = staand veld, team A speelt naar boven
-  toBoard=(x,y,up)=>{ const a=(x+MG)/(PL+2*MG), b=(PW+MG-y)/(PW+2*MG); return up?[b,1-a]:[a,b]; }, fromBoard=(n,up)=>{ const [a,b]=up?[1-n[1],n[0]]:n; return [a*(PL+2*MG)-MG,PW+MG-b*(PW+2*MG)]; }, look=d=>({col:d.col,up:d.up,guide:d.guide,part:d.part});
+  toBoard=(x,y,up)=>{ const a=(x+MG)/(PL+2*MG), b=(PW+MG-y)/(PW+2*MG); return up?[b,1-a]:[a,b]; }, fromBoard=(n,up)=>{ const [a,b]=up?[1-n[1],n[0]]:n; return [a*(PL+2*MG)-MG,PW+MG-b*(PW+2*MG)]; }, look=d=>({col:d.col,up:d.up,guide:d.guide,part:d.part,goals:d.goals});
 // Elke stap kan een eigen deel van het veld tonen (frame.part, anders doc.part); bij het afspelen schuift het beeld mee.
 // d.win = een berekende uitsnede [x0,y0,x1,y1] van het hele veld, mag er buiten vallen: daar is het gewoon gras.
 const partAt=(d,i)=>{ const f=d.frames&&d.frames[i]; return (f&&f.part!==undefined?f.part:d.part)||''; };
@@ -1751,17 +1751,21 @@ function paintBall(g,u,v,r,x,y){ const a=x*.55+.5, b=y*.55+.35, ca=Math.cos(a), 
   const s=g.createRadialGradient(u-r*.35,v-r*.45,r*.1,u,v,r*1.05); s.addColorStop(0,'rgba(255,255,255,.35)'); s.addColorStop(.45,'rgba(255,255,255,0)'); s.addColorStop(1,'rgba(0,0,0,.42)'); g.fillStyle=s; g.fillRect(u-r,v-r,2*r,2*r); g.restore(); }
 function linkChain(st,pl,up,again){ // een linie zit vast aan spelers en loopt met ze mee; again = opnieuw de dichtstbijzijnde spelers zoeken
   if(st.tool!=='chain') return; st.pts=st.pts.map(p=>{ let k=p[3]??-1; if(again){ const [x,y]=fromBoard(p,up); let z=3; k=-1; pl.forEach((q,i)=>{ const v=Math.hypot(q[0]-x,q[1]-y); if(q[2]!==3&&v<z){ z=v; k=i; } }); } return pl[k]?[...toBoard(pl[k][0],pl[k][1],up).map(v=>+v.toFixed(4)),.075,k]:[p[0],p[1],.05]; }); }
-function paintGoal(g,P,k,x,d){ // doel van bovenaf: 7,32 m breed, met net achter de lijn; d = kant waar het net staat
-  const D=2.3*d, y0=PW/2-3.66, y1=PW/2+3.66, line=(...l)=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); };
-  g.save(); g.lineCap='round'; g.lineJoin='round'; line([x,y0],[x+D,y0+.35],[x+D,y1-.35],[x,y1]); g.closePath(); g.fillStyle='rgba(255,255,255,.16)'; g.fill();
-  g.strokeStyle='rgba(255,255,255,.5)'; g.lineWidth=Math.max(.5,k*.06); for(let i=1;i<10;i++){ const y=y0+(y1-y0)*i/10; line([x,y],[x+D,PW/2+(y-PW/2)*.905]); g.stroke(); } for(let i=1;i<4;i++){ const q=i/4; line([x+D*q,y0+.35*q],[x+D*q,y1-.35*q]); g.stroke(); }
-  g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=Math.max(1,k*.14); line([x,y0],[x+D,y0+.35],[x+D,y1-.35],[x,y1]); g.stroke();
-  g.strokeStyle='#fff'; g.lineWidth=Math.max(2,k*.42); line([x,y0],[x,y1]); g.stroke(); g.restore(); }
+// Doelen van bovenaf. De twee vaste staan op de achterlijnen; losse doelen (d.goals) horen bij het veld en staan bij elke stap op dezelfde plek.
+// los doel = [x, y, hoek, klein]: x,y = midden van de doellijn in meters, hoek = kant waar je op schiet in graden (0 = open naar rechts)
+const goalSize=q=>q[3]?[3,1.3]:[7.32,2.3], goalAt=(q,across,deep)=>{ const a=q[2]*Math.PI/180, c=Math.cos(a), s=Math.sin(a); return [q[0]-c*deep-s*across,q[1]-s*deep+c*across]; };
+const goalKnob=(q,k)=>goalAt(q,0,-Math.max(3,30/k)); // hieraan draai je een los doel
+function goalHit(F,p,R){ const k=R.u/(PW+2*MG), m=fromBoard([(p[0]-R.x)/R.w,(p[1]-R.y)/R.h],F.doc.up), l=F.doc.goals||[]; for(let j=l.length-1;j>=0;j--){ const q=l[j], [w,d]=goalSize(q), a=q[2]*Math.PI/180, x=m[0]-q[0], y=m[1]-q[1], pad=Math.max(.6,14/k), deep=-(x*Math.cos(a)+y*Math.sin(a)), across=y*Math.cos(a)-x*Math.sin(a); if(Math.abs(across)<w/2+pad&&deep>-pad&&deep<d+pad) return j; } return -1; }
+function paintGoal(g,P,k,q,on){ const [w,D]=goalSize(q), h=w/2, b=h*.905, line=(...l)=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...goalAt(q,...p))):g.moveTo(...P(...goalAt(q,...p)))); }, net=[[-h,0],[-b,D],[b,D],[h,0]], nx=q[3]?5:10, ny=q[3]?3:4;
+  g.save(); g.lineCap='round'; g.lineJoin='round'; line(...net); g.closePath(); g.fillStyle='rgba(255,255,255,.16)'; g.fill();
+  g.strokeStyle='rgba(255,255,255,.5)'; g.lineWidth=Math.max(.5,k*.06); for(let i=1;i<nx;i++){ const z=i/nx*2-1; line([z*h,0],[z*b,D]); g.stroke(); } for(let i=1;i<ny;i++){ const z=h+(b-h)*i/ny; line([-z,D*i/ny],[z,D*i/ny]); g.stroke(); }
+  g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=Math.max(1,k*.14); line(...net); g.stroke(); g.strokeStyle='#fff'; g.lineWidth=Math.max(2,k*.42); line([-h,0],[h,0]); g.stroke();
+  if(on){ g.strokeStyle='#4f8cff'; g.lineWidth=2.5; line([-h-.5,-.5],[-h-.5,D+.5],[h+.5,D+.5],[h+.5,-.5]); g.closePath(); g.stroke(); const c=P(...goalKnob(q,k)); g.beginPath(); g.moveTo(...P(q[0],q[1])); g.lineTo(...c); g.stroke(); g.beginPath(); g.arc(c[0],c[1],8,0,TAU); g.fillStyle='#4f8cff'; g.strokeStyle='#fff'; g.fill(); g.stroke(); } g.restore(); }
 function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.strokes||[],1]],trail}=o||{}, up=!!b.up, A=wholeOf(b,X,Y,w), k=A.w/((up?PW:PL)+2*MG), h=w/asp(b), P=(x,y)=>{ const q=toBoard(x,y,up); return [A.x+q[0]*A.w,A.y+q[1]*A.h]; }, R={...A,u:Math.min(A.w,A.h),flat:true,g};
   g.save(); g.beginPath(); g.roundRect(X,Y,w,h,round); g.clip(); g.fillStyle='#2f6b3a'; g.fillRect(X,Y,w,h); for(let i=-40;i<60;i+=2){ g.fillStyle='rgba(255,255,255,.045)'; const a=P(i*5.25,-300), c=P(i*5.25+5.25,PW+300); g.fillRect(a[0],a[1],c[0]-a[0],c[1]-a[1]); }
   if(view&&view.length>2){ g.fillStyle='rgba(255,255,255,.1)'; g.beginPath(); view.forEach((p,i)=>{ const q=P(p[0],p[1]); i?g.lineTo(...q):g.moveTo(...q); }); g.closePath(); g.fill(); }
   g.strokeStyle='rgba(255,255,255,.88)'; g.lineWidth=Math.max(1,k*.16); g.lineJoin='round'; FPOLY.forEach(l=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); g.stroke(); });
-  [[0,-1],[PL,1]].forEach(([x,d])=>paintGoal(g,P,k,x,d));
+  [[0,PW/2,0],[PL,PW/2,180]].forEach(q=>paintGoal(g,P,k,q)); (b.goals||[]).forEach((q,i)=>paintGoal(g,P,k,q,o&&o.goal===i));
   g.fillStyle='rgba(255,255,255,.88)'; [[52.5,34],[11,34],[94,34]].forEach(p=>{ g.beginPath(); g.arc(...P(...p),k*.3,0,TAU); g.fill(); });
   if(b.guide){ g.save(); g.setLineDash([k*1.3,k*1.1]); g.lineWidth=Math.max(1,k*.2); g.strokeStyle='rgba(255,226,120,.6)'; const seg=(a,c,d,e)=>{ g.beginPath(); g.moveTo(...P(a,c)); g.lineTo(...P(d,e)); g.stroke(); }; GUIDES.forEach(([id,,xs,ys])=>{ if(b.guide.includes(id)){ xs.forEach(x=>seg(x,0,x,PW)); ys.forEach(y=>seg(0,y,PL,y)); } }); g.restore(); }
   const draw=over=>layers.forEach(([l,a])=>{ if(a<=.01) return; g.save(); g.globalAlpha=a; [...l.filter(s=>s.tool==='zone'),...l.filter(s=>s.tool!=='zone')].forEach(s=>{ if((s.tool==='text')===over) paintStroke(g,s,R); }); g.restore(); });
@@ -1798,7 +1802,7 @@ calBar.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{ usePreset(+b.da
 $('#calX',calBar).onclick=closeCal;
 $('#calSnap',calBar).onclick=()=>{ const c=DR.cal, li=findLines(DR.frame); if(!li||li.pts.length<60) return toast('Te weinig veldlijnen gevonden in dit beeld'); const mk=p=>quadM(c.src,[0,2,4,6].map(i=>[p[i],p[i+1]])), fn=cap=>p=>{ const M=mk(p); return M?fieldScore(li,M,cap):2; };
   let p=c.dst.flat(), z; for(const [cap,st] of [[26,.02],[12,.01],[5,.004],[3,.001]]) [p,z]=polish(p,p.map(()=>st),fn(cap)); c.dst=[0,2,4,6].map(i=>[p[i],p[i+1]]); c.M=mk(p); calSay(1-fieldScore(li,c.M,5)/2>.6?'Vastgeklikt op de lijnen. Klopt het? Tik dan op Zoek spelers.':'Dit past nog niet goed. Sleep de bolletjes dichter bij de lijnen en probeer het nog eens.'); DR.surf.dirty=true; };
-$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'box',box:old&&old.box||S.settings.boardBox,strokes:old&&old.strokes||[],...(old?{up:old.up,guide:old.guide,part:old.part,cam:old.cam,secs:old.secs,flow:old.flow,lines:old.lines}:{})}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
+$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'box',box:old&&old.box||S.settings.boardBox,strokes:old&&old.strokes||[],...(old?{up:old.up,guide:old.guide,part:old.part,goals:old.goals,cam:old.cam,secs:old.secs,flow:old.flow,lines:old.lines}:{})}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
 const seekBoard=d=>{ const f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(!f.players) return toast('Geen gras herkend in dit beeld');
   toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.58?r.M:null,true); },60); };
 $('#dBoard').onclick=()=>{ const d=DR.cur; if(d.board) return openBoard();
@@ -1812,7 +1816,7 @@ function paintCal(g,R){ const {M,dst}=DR.cal; g.save(); g.beginPath(); g.rect(R.
 /* ---------- het 2D-veld als tekenvlak: voor het bord bij een stopmoment en voor losse animaties ---------- */
 // doc = {col, frames:[{pl,strokes}], secs}. Elke stap is een compleet veld; bij het afspelen lopen de spelers van stap naar stap.
 let fieldShut=null; const STEPHOLD=.5;
-function goFrame(F,i){ F.i=clamp(i,0,F.doc.frames.length-1); DR.cur=F.doc.frames[F.i]; DR.sel=null; DR.live=null; F.s.dirty=true; }
+function goFrame(F,i){ F.i=clamp(i,0,F.doc.frames.length-1); DR.cur=F.doc.frames[F.i]; F.goal=-1; DR.sel=null; DR.live=null; F.s.dirty=true; }
 // Verloop: bij stap 0 even stilstaan, dan lopen naar stap 1, enzovoort. doc.secs = looptijd per stap, frame.secs = eigen looptijd naar die stap.
 // doc.flow (standaard aan) = doorlopen zonder tussenstops; doc.lines (standaard aan) = pijlen en lijnen tekenen zichzelf.
 const stepSecs=(doc,i)=>doc.frames[i].secs||doc.secs||1.5, loose=f=>f.strokes.filter(s=>s.tool!=='chain'), drawSecs=(doc,i)=>doc.lines===false?0:Math.min(2.4,.7*loose(doc.frames[i]).length);
@@ -1831,13 +1835,16 @@ function paintAnim(g,X,Y,w,doc,t,o){ const {i,k,e}=animAt(doc,t), a=doc.frames[i
 function paintField(s){ const F=s.field, dpr=window.devicePixelRatio||1, w=s.box.clientWidth, h=s.box.clientHeight, g=s.g, R=videoRect(s); R.g=g; clock=.35; if(s.canvas.width!==Math.round(w*dpr)||s.canvas.height!==Math.round(h*dpr)){ s.canvas.width=Math.round(w*dpr); s.canvas.height=Math.round(h*dpr); }
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
   const V=R.win; if(F.play) return paintAnim(g,V.x,V.y,V.w,F.doc,F.play.t,{round:14});
-  const f=DR.cur, prev=F.i&&F.doc.frames[F.i-1]; paintBoard(g,V.x,V.y,V.w,{pl:f.pl,...look(F.doc),win:winFor(F.doc,F.i)},{big:true,round:14,view:F.board&&F.board.cam&&F.view,sel:F.sel,trail:prev&&prev.pl,bends:DR.tool==='select',layers:[[DR.live?[...f.strokes,DR.live]:f.strokes,1]]}); paintSel(g,R); }
+  const f=DR.cur, prev=F.i&&F.doc.frames[F.i-1]; paintBoard(g,V.x,V.y,V.w,{pl:f.pl,...look(F.doc),win:winFor(F.doc,F.i)},{big:true,round:14,goal:F.goal,view:F.board&&F.board.cam&&F.view,sel:F.sel,trail:prev&&prev.pl,bends:DR.tool==='select',layers:[[DR.live?[...f.strokes,DR.live]:f.strokes,1]]}); paintSel(g,R); }
 function stopPlay(F){ F.play=null; F.bg.classList.remove('playing'); F.s.dirty=true; fieldUI(F); }
 function saveFieldImage(F){ const c=document.createElement('canvas'), f=DR.cur; const q=animAsp(F.doc), W=Math.round(q>1.3?2100:q<.8?1420:1700); c.width=W; c.height=Math.round(W/q); paintBoard(c.getContext('2d'),0,0,W,{pl:f.pl,strokes:f.strokes,...look(F.doc),win:winFor(F.doc,F.i)},{big:true}); c.toBlob(async b=>{ if(b&&await shareBlob(b,F.name+(F.doc.frames.length>1?' stap '+(F.i+1):'')+'.jpg')) toast('Foto klaar'); },'image/jpeg',.92); }
-function fieldUI(F){ const {bg,doc}=F, f=DR.cur, men=$('.fmen',bg), p=f.pl[F.sel], n=t=>f.pl.filter(q=>q[2]===t).length;
+function fieldUI(F){ const {bg,doc}=F, f=DR.cur, men=$('.fmen',bg), p=f.pl[F.sel], go=!p&&(doc.goals||[])[F.goal], n=t=>f.pl.filter(q=>q[2]===t).length;
   men.innerHTML=p?`<b>${p[2]===3?'Bal':'Speler'}</b>${p[2]===3?'':`<span class="dseg">${['Team A','Team B','Overig'].map((x,i)=>`<button data-team="${i}" class="${p[2]===i?'on':''}">${x}</button>`).join('')}</span><button class="small" data-do="name">${p[3]?'Naam: '+esc(p[3]):'Nummer of naam'}</button>`}<button class="small danger" data-do="rm">Weghalen</button>`
-    :`<button class="small" id="fForm">Formatie</button><button class="small" id="fLook">Veld</button><label class="bdc">Team A <input type="color" data-c="0"></label><label class="bdc">Team B <input type="color" data-c="1"></label><button class="small" data-add="0">＋ Speler A</button><button class="small" data-add="1">＋ Speler B</button>${n(3)?'':'<button class="small" data-add="3">＋ Bal</button>'}${n(2)?`<button class="small danger" data-do="rest">Overige ${n(2)} weg</button>`:''}`;
-  if(!p){ $('#fForm',men).onclick=async()=>{ const q=await pickLineup('Formatie neerzetten'); if(q&&fieldShut) change(()=>setLineup(doc,F.i,q)); }; $('#fLook',men).onclick=()=>fieldLook(F); }
+    :go?`<b>Doel</b><span class="dseg">${['Groot','Klein'].map((x,i)=>`<button data-gs="${i}" class="${(go[3]||0)===i?'on':''}">${x}</button>`).join('')}</span><button class="small" id="gTurn">Draai</button><button class="small danger" id="gRm">Weghalen</button>`
+    :`<button class="small" id="fForm">Formatie</button><button class="small" id="fLook">Veld</button><label class="bdc">Team A <input type="color" data-c="0"></label><label class="bdc">Team B <input type="color" data-c="1"></label><button class="small" data-add="0">＋ Speler A</button><button class="small" data-add="1">＋ Speler B</button>${n(3)?'':'<button class="small" data-add="3">＋ Bal</button>'}<button class="small" id="gAdd">＋ Doel</button>${n(2)?`<button class="small danger" data-do="rest">Overige ${n(2)} weg</button>`:''}`;
+  if(go){ men.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>change(()=>{ go[3]=+b.dataset.gs; })); $('#gTurn',men).onclick=()=>change(()=>{ go[2]=(Math.round(go[2]/45)*45+45)%360; }); $('#gRm',men).onclick=()=>change(()=>{ doc.goals.splice(F.goal,1); F.goal=-1; }); }
+  else if(!p){ $('#gAdd',men).onclick=()=>change(()=>{ const w=winFor(doc,F.i), l=doc.goals=doc.goals||[]; let [x,y]=fromBoard([(w[0]+w[2])/2,(w[1]+w[3])/2],doc.up).map(v=>+v.toFixed(1)); while(l.some(q=>Math.hypot(q[0]-x,q[1]-y)<3)) y-=5; l.push([x,Math.max(2,y),180,0]); F.goal=l.length-1; DR.tool='select'; DR.sel=null; toast('Sleep het doel naar zijn plek, draai met het blauwe bolletje'); });
+    $('#fForm',men).onclick=async()=>{ const q=await pickLineup('Formatie neerzetten'); if(q&&fieldShut) change(()=>setLineup(doc,F.i,q)); }; $('#fLook',men).onclick=()=>fieldLook(F); }
   men.querySelectorAll('[data-c]').forEach(i=>{ i.value=doc.col[i.dataset.c].toLowerCase(); i.oninput=()=>{ doc.col[i.dataset.c]=i.value.toUpperCase(); F.s.dirty=true; }; });
   const all=fn=>change(()=>doc.frames.forEach(fn)), drop=ok=>all(q=>{ const keep=q.pl.map((x,i)=>ok(x,i)?i:-1).filter(i=>i>=0); q.pl=keep.map(i=>q.pl[i]); q.strokes.forEach(c=>{ if(c.tool==='chain'){ c.pts=c.pts.filter(a=>a[3]===undefined||keep.includes(a[3])); c.pts.forEach(a=>{ if(a[3]!==undefined) a[3]=keep.indexOf(a[3]); }); } }); q.strokes=q.strokes.filter(c=>c.pts.length); });
   men.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const t=+b.dataset.add, k=f.pl.length; let y=34; while(f.pl.some(q=>Math.hypot(q[0]-52.5,q[1]-y)<3)) y+=3.5; all(q=>q.pl.push([52.5,Math.min(66,y),t])); F.sel=k; drawUI(); });
@@ -1854,7 +1861,7 @@ function openField(host, doc, o){ // o: {name, steps, board, view, foot, onShut}
   F.place=d=>{ drawBar.className='d-'+d; (d==='left'||d==='right'?$('.fmid',bg):bg).insertBefore(drawBar,d==='bottom'?$('.ffoot',bg):d==='top'?$('.fmid',bg):null); s.dirty=true; };
   Object.assign(DR,{on:true,surf:s,tl:null,frame:null,cal:null,busy:null,drag:null,undo:[],redo:[],tool:'select',part:'line'}); goFrame(F,0);
   fieldShut=()=>{ fieldShut=null; F.play=null; surfaces.delete(s); Object.assign(DR,old); (old.on?old.surf.box.parentNode:coder).appendChild(drawBar); bg.remove(); if(old.on){ dock(); drawUI(); } else { drawBar.className='hidden'; } o.onShut&&o.onShut(); };
-  $('#fPlay',bg).onclick=()=>{ if(F.play) return stopPlay(F); if(doc.frames.length<2&&!drawSecs(doc,0)) return toast('Tik eerst op ＋ Stap en sleep de spelers naar hun nieuwe plek'); F.sel=-1; DR.sel=null; F.play={t:null,i:-1}; bg.classList.add('playing'); fieldUI(F); o.save&&o.save(); };
+  $('#fPlay',bg).onclick=()=>{ if(F.play) return stopPlay(F); if(doc.frames.length<2&&!drawSecs(doc,0)) return toast('Tik eerst op ＋ Stap en sleep de spelers naar hun nieuwe plek'); F.sel=F.goal=-1; DR.sel=null; F.play={t:null,i:-1}; bg.classList.add('playing'); fieldUI(F); o.save&&o.save(); };
   $('#fAdd',bg).onclick=()=>{ if(F.play) stopPlay(F); change(()=>{ const c=JSON.parse(JSON.stringify(doc.frames[F.i])); delete c.secs; c.strokes=c.strokes.filter(q=>q.tool==='chain'); c.pl.forEach(p=>{ if(p[5]) p[5]=null; }); doc.frames.splice(F.i+1,0,c); F.sel=-1; goFrame(F,F.i+1); }); o.save&&o.save(); if(doc.frames.length===2) toast('Sleep de spelers naar hun nieuwe plek en tik op Speel af'); };
   $('#fRm',bg).onclick=()=>{ if(F.play) stopPlay(F); if(doc.frames.length>1) change(()=>{ doc.frames.splice(F.i,1); F.sel=-1; goFrame(F,Math.max(0,F.i-1)); }); };
   $('#fSecs',bg).oninput=e=>{ const v=+e.target.value; if(F.i) doc.frames[F.i].secs=v; else { doc.secs=v; doc.frames.forEach(f=>{ delete f.secs; }); } $('#fSecV',bg).textContent=secs(v); }; // bij stap 1 geldt de tijd voor alle stappen
@@ -1885,7 +1892,7 @@ function pickLineup(title,name){ return new Promise(res=>modal(`<h3>${esc(title)
   (m,close)=>{ const pick=S.settings.lineups?[...S.settings.lineups]:['4-3-3','4-3-3'], show=()=>m.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',pick[+b.dataset.t]===b.dataset.k)); show(); m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ pick[+b.dataset.t]=b.dataset.k; show(); });
     $('#plX',m).onclick=()=>{ close(); res(null); }; $('#plOk',m).onclick=()=>{ const n=$('#plN',m); if(n&&!n.value.trim()) return n.focus(); S.settings.lineups=pick; saveSettings(); const out={a:pick[0],b:pick[1],nums:$('#plNum',m).checked,name:n&&n.value.trim()}; close(); res(out); }; })); }
 function turnField(doc,up){ if(!!doc.up===up) return; doc.up=up; doc.frames.forEach(f=>f.strokes.forEach(c=>{ c.pts=c.pts.map(([a,b,...x])=>[...(up?[b,1-a]:[1-b,a]).map(v=>+v.toFixed(4)),...x]); })); }
-function flipField(doc){ doc.frames.forEach(f=>{ f.pl.forEach(p=>{ p[0]=+(PL-p[0]).toFixed(1); p[1]=+(PW-p[1]).toFixed(1); if(p[5]) p[5]=p[5].map(v=>-v); }); f.strokes.forEach(c=>{ c.pts=c.pts.map(([a,b,...x])=>[+(1-a).toFixed(4),+(1-b).toFixed(4),...x]); }); }); }
+function flipField(doc){ (doc.goals||[]).forEach(q=>{ q[0]=+(PL-q[0]).toFixed(1); q[1]=+(PW-q[1]).toFixed(1); q[2]=(q[2]+180)%360; }); doc.frames.forEach(f=>{ f.pl.forEach(p=>{ p[0]=+(PL-p[0]).toFixed(1); p[1]=+(PW-p[1]).toFixed(1); if(p[5]) p[5]=p[5].map(v=>-v); }); f.strokes.forEach(c=>{ c.pts=c.pts.map(([a,b,...x])=>[+(1-a).toFixed(4),+(1-b).toFixed(4),...x]); }); }); }
 function fieldLook(F){ const d=F.doc; modal(`<h3>Veld</h3><p style="margin:0 0 6px"><b>Stand</b></p><div class="row"><span class="dseg"><button data-up="">Liggend</button><button data-up="1">Staand</button></span><button class="small" id="lkFlip">Speelrichting omdraaien</button></div>
     <p style="margin:16px 0 6px"><b>${d.frames.length>1?`Welk deel zie je bij stap ${F.i+1}?`:'Welk deel zie je?'}</b></p><div class="row"><span class="dseg">${[['','Hele veld'],['own','Eigen helft'],['mid','Middenstuk'],['opp','Helft tegenstander']].map(([k,n])=>`<button data-fp="${k}">${n}</button>`).join('')}</span>${d.frames.length>1?'<button class="small" id="lkAll">Bij alle stappen</button>':''}</div>${d.frames.length>1?'<p class="muted small" style="margin:8px 0 0">Kies per stap een deel. Bij het afspelen schuift het beeld vloeiend mee.</p>':''}
     <p style="margin:16px 0 6px"><b>Hulplijnen</b></p><div class="row">${GUIDES.map(([k,n])=>`<button class="small flt-chip" data-g="${k}">${n}</button>`).join('')}</div>${F.board&&F.view?'<label class="row" style="gap:10px;margin-top:16px"><input type="checkbox" id="lkCam" style="width:20px;height:20px"> Laat zien welk stuk de camera filmt</label>':''}<div class="actions"><button class="primary" id="lkOk">Klaar</button></div>`,
@@ -2018,7 +2025,9 @@ async function drawStart(s,e){
     return grab(DR.sel, h.i===0&&['ring','spot'].includes(DR.sel.tool)?'all':h.i); }
   const hits=st=>{ const P=shapePath(g,st,R); g.save(); g.setTransform(1,0,0,1,0,0); g.setLineDash([]); g.lineWidth=30;
     const ok=g.isPointInStroke(P,p[0],p[1])||(['ring','spot','zone','text','move'].includes(st.tool)&&g.isPointInPath(P,p[0],p[1])); g.restore(); return ok; };
-  if(F&&DR.tool==='select'){ const k=F.near(p,R), c=F.bend(p,R,k>=0); if(c>=0){ DR.sel=null; F.sel=c; DR.drag={id:e.pointerId,pen,start:p,before,bend:c}; return drawUI(); } if(k>=0){ DR.sel=null; F.sel=k; DR.drag={id:e.pointerId,pen,start:p,before,man:k,last:n,o:DR.cur.pl[k].slice(0,2)}; return drawUI(); } F.sel=-1; }
+  if(F&&DR.tool==='select'){ const go=(F.doc.goals||[])[F.goal], px=R.u/(PW+2*MG); if(go&&near(p,toPx(toBoard(...goalKnob(go,px),F.doc.up),R),20)){ DR.drag={id:e.pointerId,pen,start:p,before,goal:F.goal,turn:true}; return; }
+    const was=F.goal; F.goal=-1; if(F.near(p,R)<0&&F.bend(p,R,false)<0){ const j=goalHit(F,p,R); if(j>=0){ DR.sel=null; F.sel=-1; F.goal=j; DR.drag={id:e.pointerId,pen,start:p,before,goal:j,last:n,o:F.doc.goals[j].slice(0,2)}; return drawUI(); } } if(was>=0) s.dirty=true;
+    const k=F.near(p,R), c=F.bend(p,R,k>=0); if(c>=0){ DR.sel=null; F.sel=c; DR.drag={id:e.pointerId,pen,start:p,before,bend:c}; return drawUI(); } if(k>=0){ DR.sel=null; F.sel=k; DR.drag={id:e.pointerId,pen,start:p,before,man:k,last:n,o:DR.cur.pl[k].slice(0,2)}; return drawUI(); } F.sel=-1; }
   if(DR.tool==='select'||(DR.sel&&['text','move'].includes(DR.sel.tool)&&hits(DR.sel))){
     const top=st=>st.tool==='zone'?0:1, hit=DR.tool!=='select'?DR.sel:DR.cur.strokes.filter(hits).reverse().sort((a,b)=>top(b)-top(a))[0];
     if(hit) return grab(hit,'all'); DR.sel=null; return drawUI(); }
@@ -2037,6 +2046,7 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
   if(!st&&!d.far){ if(near(p,d.start,d.man!==undefined||d.bend!==undefined?4:7)) return; d.far=true; } // een tik met een trillende vinger verschuift niets
   if(d.mini){ const R=videoRect(s), b=DR.cur.board, k=R.w/animAsp(b)/R.h, dx=(p[0]-d.start[0])/R.w, dy=(p[1]-d.start[1])/R.h; let [x,y,w]=d.o; if(d.mini==='move'){ x+=dx; y+=dy; } else { const z=d.mini==='size'?1:-1, was=w; w=clamp(w+z*(dx+dy/k)/2,.14,Math.min(1,1/k)); if(z<0){ x+=was-w; y+=(was-w)*k; } }
     b.box=[clamp(x,0,1-w),clamp(y,0,1-w*k),w].map(v=>+v.toFixed(4)); s.dirty=true; return; }
+  if(d.goal!==undefined){ const F=s.field, q=F.doc.goals[d.goal], b=fromBoard(n,F.doc.up); if(d.turn){ const v=(Math.atan2(b[1]-q[1],b[0]-q[0])*180/Math.PI+360)%360, c=Math.round(v/45)*45; q[2]=Math.round(Math.abs(v-c)<6?c:v)%360; } else { const a=fromBoard(d.last,F.doc.up); q[0]=+clamp(d.o[0]+b[0]-a[0],-3,PL+3).toFixed(1); q[1]=+clamp(d.o[1]+b[1]-a[1],-3,PW+3).toFixed(1); } s.dirty=true; return; }
   if(d.man!==undefined){ const q=DR.cur.pl[d.man], up=s.field.doc.up, a=fromBoard(d.last,up), b=fromBoard(n,up); q[0]=+clamp(d.o[0]+b[0]-a[0],-3,PL+3).toFixed(1); q[1]=+clamp(d.o[1]+b[1]-a[1],-3,PW+3).toFixed(1); DR.cur.strokes.forEach(c=>linkChain(c,DR.cur.pl,up)); s.dirty=true; return; }
   if(d.bend!==undefined){ const F=s.field, q=DR.cur.pl[d.bend], a=F.doc.frames[F.i-1].pl[d.bend], b=fromBoard(n,F.doc.up), o=[b[0]-(a[0]+q[0])/2,b[1]-(a[1]+q[1])/2]; q[3]=q[3]||''; q[4]=q[4]||null; q[5]=Math.abs(o[0]*(q[1]-a[1])-o[1]*(q[0]-a[0]))/Math.hypot(q[0]-a[0],q[1]-a[1])<.8?null:o.map(v=>+v.toFixed(1)); s.dirty=true; return; }
   if(st){
@@ -2052,7 +2062,7 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
     else q.pts[d.i]=[...n,...(q.pts[d.i]||[]).slice(2)]; }
   s.dirty=true; }
 function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; let ask=null;
-  if(d.mini){ if(!d.far) return openBoard(); S.settings.boardBox=DR.cur.board.box; return saveSettings(); } if(d.man!==undefined||d.bend!==undefined) return remember(d.before);
+  if(d.mini){ if(!d.far) return openBoard(); S.settings.boardBox=DR.cur.board.box; return saveSettings(); } if(d.man!==undefined||d.bend!==undefined||d.goal!==undefined) return remember(d.before);
   if(s.field&&DR.sel&&DR.sel.tool==='chain') linkChain(DR.sel,DR.cur.pl,s.field.doc.up,true);
   if(st){
     if((st.tool==='ring'||st.tool==='spot')&&tap){ const q=snapPlayer(st.pts[0]), p=q?q.p:st.pts[0], rx=q?clamp(q.h*R.h/R.w*(st.tool==='spot'?.6:.42),.007,.09):st.tool==='spot'?.04:.028; if(q) st.ph=q.h; st.pts=[p,[+(p[0]+rx).toFixed(4),p[1]]]; } // tik = vastklikken op de speler
