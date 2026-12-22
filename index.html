@@ -341,7 +341,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.1.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1751,10 +1751,17 @@ function paintBall(g,u,v,r,x,y){ const a=x*.55+.5, b=y*.55+.35, ca=Math.cos(a), 
   const s=g.createRadialGradient(u-r*.35,v-r*.45,r*.1,u,v,r*1.05); s.addColorStop(0,'rgba(255,255,255,.35)'); s.addColorStop(.45,'rgba(255,255,255,0)'); s.addColorStop(1,'rgba(0,0,0,.42)'); g.fillStyle=s; g.fillRect(u-r,v-r,2*r,2*r); g.restore(); }
 function linkChain(st,pl,up,again){ // een linie zit vast aan spelers en loopt met ze mee; again = opnieuw de dichtstbijzijnde spelers zoeken
   if(st.tool!=='chain') return; st.pts=st.pts.map(p=>{ let k=p[3]??-1; if(again){ const [x,y]=fromBoard(p,up); let z=3; k=-1; pl.forEach((q,i)=>{ const v=Math.hypot(q[0]-x,q[1]-y); if(q[2]!==3&&v<z){ z=v; k=i; } }); } return pl[k]?[...toBoard(pl[k][0],pl[k][1],up).map(v=>+v.toFixed(4)),.075,k]:[p[0],p[1],.05]; }); }
+function paintGoal(g,P,k,x,d){ // doel van bovenaf: 7,32 m breed, met net achter de lijn; d = kant waar het net staat
+  const D=2.3*d, y0=PW/2-3.66, y1=PW/2+3.66, line=(...l)=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); };
+  g.save(); g.lineCap='round'; g.lineJoin='round'; line([x,y0],[x+D,y0+.35],[x+D,y1-.35],[x,y1]); g.closePath(); g.fillStyle='rgba(255,255,255,.16)'; g.fill();
+  g.strokeStyle='rgba(255,255,255,.5)'; g.lineWidth=Math.max(.5,k*.06); for(let i=1;i<10;i++){ const y=y0+(y1-y0)*i/10; line([x,y],[x+D,PW/2+(y-PW/2)*.905]); g.stroke(); } for(let i=1;i<4;i++){ const q=i/4; line([x+D*q,y0+.35*q],[x+D*q,y1-.35*q]); g.stroke(); }
+  g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=Math.max(1,k*.14); line([x,y0],[x+D,y0+.35],[x+D,y1-.35],[x,y1]); g.stroke();
+  g.strokeStyle='#fff'; g.lineWidth=Math.max(2,k*.42); line([x,y0],[x,y1]); g.stroke(); g.restore(); }
 function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.strokes||[],1]],trail}=o||{}, up=!!b.up, A=wholeOf(b,X,Y,w), k=A.w/((up?PW:PL)+2*MG), h=w/asp(b), P=(x,y)=>{ const q=toBoard(x,y,up); return [A.x+q[0]*A.w,A.y+q[1]*A.h]; }, R={...A,u:Math.min(A.w,A.h),flat:true,g};
   g.save(); g.beginPath(); g.roundRect(X,Y,w,h,round); g.clip(); g.fillStyle='#2f6b3a'; g.fillRect(X,Y,w,h); for(let i=-40;i<60;i+=2){ g.fillStyle='rgba(255,255,255,.045)'; const a=P(i*5.25,-300), c=P(i*5.25+5.25,PW+300); g.fillRect(a[0],a[1],c[0]-a[0],c[1]-a[1]); }
   if(view&&view.length>2){ g.fillStyle='rgba(255,255,255,.1)'; g.beginPath(); view.forEach((p,i)=>{ const q=P(p[0],p[1]); i?g.lineTo(...q):g.moveTo(...q); }); g.closePath(); g.fill(); }
   g.strokeStyle='rgba(255,255,255,.88)'; g.lineWidth=Math.max(1,k*.16); g.lineJoin='round'; FPOLY.forEach(l=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); g.stroke(); });
+  [[0,-1],[PL,1]].forEach(([x,d])=>paintGoal(g,P,k,x,d));
   g.fillStyle='rgba(255,255,255,.88)'; [[52.5,34],[11,34],[94,34]].forEach(p=>{ g.beginPath(); g.arc(...P(...p),k*.3,0,TAU); g.fill(); });
   if(b.guide){ g.save(); g.setLineDash([k*1.3,k*1.1]); g.lineWidth=Math.max(1,k*.2); g.strokeStyle='rgba(255,226,120,.6)'; const seg=(a,c,d,e)=>{ g.beginPath(); g.moveTo(...P(a,c)); g.lineTo(...P(d,e)); g.stroke(); }; GUIDES.forEach(([id,,xs,ys])=>{ if(b.guide.includes(id)){ xs.forEach(x=>seg(x,0,x,PW)); ys.forEach(y=>seg(0,y,PL,y)); } }); g.restore(); }
   const draw=over=>layers.forEach(([l,a])=>{ if(a<=.01) return; g.save(); g.globalAlpha=a; [...l.filter(s=>s.tool==='zone'),...l.filter(s=>s.tool!=='zone')].forEach(s=>{ if((s.tool==='text')===over) paintStroke(g,s,R); }); g.restore(); });
