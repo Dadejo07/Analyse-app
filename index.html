@@ -70,6 +70,15 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 #coder{position:fixed;inset:0;background:#000;overflow:hidden;touch-action:none}
 #vwrap{position:absolute;overflow:hidden;background:#000}
 #vid{width:100%;height:100%;object-fit:contain;transform-origin:0 0;display:block}
+#drawCv{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;touch-action:none}
+#coder.drawing #drawCv{pointer-events:auto}
+#drawBar{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 60px);z-index:8;display:flex;gap:6px;align-items:center;background:rgba(27,29,33,.92);border:1px solid var(--line);border-radius:14px;padding:6px 8px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+#drawBar button{padding:9px 12px;font-size:16px}
+#drawBar .dtool.on{background:var(--accent);color:#fff}
+#drawBar .dcol{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid transparent}
+#drawBar .dcol.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+#drawBar .dsep{width:1px;height:26px;background:var(--line)}
+#coder.drawing #pad,#coder.drawing #padTab{display:none}
 #topbar{position:absolute;display:flex;gap:8px;align-items:center;z-index:5;padding:8px}
 #topbar button{background:rgba(36,39,44,.85);padding:9px 12px;font-size:15px}
 #title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-shadow:0 1px 3px #000}
@@ -177,7 +186,16 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 <div id="app"></div>
 
 <section id="coder" class="hidden">
-  <div id="vwrap"><video id="vid" playsinline webkit-playsinline preload="auto"></video></div>
+  <div id="vwrap"><video id="vid" playsinline webkit-playsinline preload="auto"></video><canvas id="drawCv"></canvas></div>
+  <div id="drawBar" class="hidden">
+    <button class="dtool on" data-tool="arrow" title="Pijl">➚</button><button class="dtool" data-tool="line" title="Lijn">╱</button>
+    <button class="dtool" data-tool="circle" title="Cirkel">◯</button><button class="dtool" data-tool="pen" title="Vrij tekenen">✎</button>
+    <span class="dsep"></span>
+    <button class="dcol on" data-col="#FF3B30" style="background:#FF3B30"></button><button class="dcol" data-col="#FFD60A" style="background:#FFD60A"></button>
+    <button class="dcol" data-col="#FFFFFF" style="background:#FFFFFF"></button><button class="dcol" data-col="#0A84FF" style="background:#0A84FF"></button><button class="dcol" data-col="#111111" style="background:#111111"></button>
+    <span class="dsep"></span>
+    <button id="dUndo" title="Laatste lijn weg">↶</button><button id="dClear">Wis</button><button id="dSave">Bewaar als foto</button><button class="primary" id="dDone">Klaar</button>
+  </div>
   <div id="topbar">
     <button id="backBtn">‹ Terug</button>
     <span id="title"></span><span id="storeBadge" class="small muted"></span>
@@ -186,6 +204,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
     <button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
     <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
+    <button id="drawBtn" title="Tekenen op het beeld">✎ Teken</button>
     <button id="clipsBtn">Clips</button>
     <button id="plBtn">Playlists</button>
     <button id="drawerBtn">Tijdlijn</button>
@@ -220,11 +239,12 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 
 <input type="file" id="fileVideo" accept="video/*,.mp4,.mov,.m4v" class="hidden">
 <input type="file" id="fileJson" accept=".json,application/json" class="hidden">
+<input type="file" id="fileAny" class="hidden">
 <div id="toast" style="opacity:0"></div>
 
 <script>
 'use strict';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -401,7 +421,7 @@ async function openMyVAProject(){
   if(last>meta.duration+1 && !await ask('Tijden lopen door na de video',
     `De laatste clip eindigt op ${fmt(last)}, de video duurt ${fmt(meta.duration)}. Misschien is dit niet dezelfde video of camerahoek als in MyVA. Toch openen?`,'Toch openen',true)){ URL.revokeObjectURL(meta.url); return; }
   videoFiles[m.id]={url:meta.url, name:file.name, size:file.size, file};
-  S.matches.unshift(m); await saveMatch(m);
+  S.matches.unshift(m); await saveMatch(m); await applyTemplates(m);
   S.tls[t.id]=t; await saveTl(t);
   if(S.settings.keepVideo) storeVideo(m, file);
   toast(`Geopend: ${rowCount(t)} rijen, ${t.moments.length} clips`);
@@ -453,7 +473,7 @@ function render(){
   $('#coder').classList.toggle('hidden', view.name!=='code');
   app.classList.toggle('hidden', view.name==='code');
   if (view.name!=='code') stopCoder();
-  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, code:()=>startCoder(view.arg)})[view.name]();
+  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, tpl:renderTplEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, code:()=>startCoder(view.arg)})[view.name]();
 }
 
 /* ---------- Hoofdmenu ---------- */
@@ -496,7 +516,7 @@ async function newMatch(){
   const sheet = S.sheets.length===1 ? S.sheets[0] : await chooseSheet('Welk codeblad?'); if(!sheet) return;
   const m = { id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
   videoFiles[m.id] = {url:meta.url, name:file.name, size:file.size, file};
-  S.matches.unshift(m); await saveMatch(m);
+  S.matches.unshift(m); await saveMatch(m); await applyTemplates(m);
   const t = newTimeline(m, sheet); await saveTl(t);
   if(S.settings.keepVideo) storeVideo(m, file);
   go('code', t.id);
@@ -519,11 +539,12 @@ function renderMatch(){
     <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
       <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">${t.src?'Uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
       <span class="spacer"></span><button class="primary" data-code="${t.id}">${t.src?'Bewerken':'Coderen'}</button><button data-clips="${t.id}">Clips</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
-    <h2>Playlists</h2><div class="row" style="margin-bottom:10px"><button id="newPl">＋ Nieuwe playlist</button></div>
+    <h2>Playlists</h2><div class="row" style="margin-bottom:10px"><button id="newPl">＋ Nieuwe playlist</button>${tplsOf().some(tp=>!playlistsOf(m.id).some(pl=>pl.name===tp.name))?'<button id="addTpl">＋ Vaste playlists</button>':''}</div>
     <div class="list">${playlistsOf(m.id).map(pl=>`<div class="card click" data-pl="${pl.id}"><div class="row"><div><div class="title">${esc(pl.name)}</div>
       <div class="muted small">${pl.items.filter(n=>n.type===1).length} mappen · ${allClips(pl).length} clips</div></div><span class="spacer"></span><button data-plexp="${pl.id}">Exporteer .MyVAplaylist</button></div></div>`).join('')||'<div class="muted">Nog geen playlists.</div>'}</div>`;
   $('#newPl').onclick=async()=>{ const n=await prompt2('Naam van de playlist', m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(m.id,n); await savePl(pl); go('playlist', pl.id); };
   document.querySelectorAll('[data-pl]').forEach(c=>c.onclick=()=>go('playlist', c.dataset.pl));
+  if($('#addTpl')) $('#addTpl').onclick=async()=>{ const n=await applyTemplates(m); toast(n+' vaste playlist'+(n===1?'':'s')+' toegevoegd'); render(); };
   document.querySelectorAll('[data-plexp]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); exportPl(S.pls[b.dataset.plexp]); });
   $('#back').onclick=()=>go('home');
   $('#rename').onclick=async()=>{ const n=await prompt2('Naam van de wedstrijd', m.name); if(n){ m.name=n; await saveMatch(m); render(); } };
@@ -544,6 +565,45 @@ function renderMatch(){
     delete S.tls[t.id]; await DB.del('tl:'+t.id); render(); });
 }
 
+/* ---------- Vaste playlists (sjablonen) ---------- */
+const tplsOf=()=>S.settings.plTemplates||(S.settings.plTemplates=[]);
+// maakt bij een wedstrijd de vaste playlists aan die er nog niet zijn (op naam)
+async function applyTemplates(m){
+  let n=0;
+  for(const tp of tplsOf()){
+    if(playlistsOf(m.id).some(pl=>pl.name===tp.name)) continue;
+    const pl=newPlaylist(m.id, tp.name); pl.items=tp.folders.map(f=>newFolder(f.name,f.color)); pl.fromTpl=tp.id; await savePl(pl); n++;
+  }
+  return n;
+}
+async function importTemplate(){
+  const f=await pickFile($('#fileAny')); if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(e){ return toast('Dit bestand is geen .MyVAplaylist'); }
+  if(!d || !Array.isArray(d.highlights)) return toast('Dit bestand is geen .MyVAplaylist');
+  const folders=d.highlights.filter(h=>h.type===1).map(h=>({name:String(h.name||'Map'), color:String(h.color||'FF2600').replace('#','').toUpperCase()}));
+  const tp={id:shortId(), name:String(d.name||baseName(f.name)), folders};
+  tplsOf().push(tp); await saveSettings(); toast(`Vaste playlist ${tp.name} met ${folders.length} mappen`); go('tpl', tp.id);
+}
+function renderTplEdit(){
+  const tp=tplsOf().find(x=>x.id===view.arg); if(!tp) return go('sheets');
+  const save=()=>{ saveSettings(); render(); };
+  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ Codebladen</button></div>
+    <h1><input type="text" id="tname" value="${esc(tp.name)}" style="font-size:22px;font-weight:700;width:min(500px,100%)"></h1>
+    <h2>Mappen</h2><div class="list">${tp.folders.map((f,i)=>`<div class="card"><div class="row">
+      <input type="text" value="${esc(f.name)}" data-fn="${i}" style="flex:1;min-width:160px">
+      <button class="small" data-fu="${i}">↑</button><button class="small" data-fd="${i}">↓</button><button class="small danger" data-fx="${i}">✕</button></div>
+      <div class="swatches" style="margin-top:8px">${SWATCHES.map(c=>`<button class="swatch" data-fc="${i}" data-c="${c}" style="background:${c}${c.replace('#','')===f.color?';border-color:#fff':''}"></button>`).join('')}</div></div>`).join('')||'<div class="muted">Nog geen mappen.</div>'}</div>
+    <div class="row" style="margin-top:10px"><button id="addF">＋ Map</button></div>`;
+  $('#back').onclick=()=>go('sheets');
+  $('#tname').onchange=e=>{ tp.name=e.target.value.trim()||'Playlist'; saveSettings(); };
+  $('#addF').onclick=()=>{ tp.folders.push({name:'Nieuwe map',color:SWATCHES[tp.folders.length%SWATCHES.length].replace('#','')}); save(); };
+  document.querySelectorAll('[data-fn]').forEach(x=>x.onchange=()=>{ tp.folders[+x.dataset.fn].name=x.value.trim()||'Map'; saveSettings(); });
+  document.querySelectorAll('[data-fc]').forEach(x=>x.onclick=()=>{ tp.folders[+x.dataset.fc].color=x.dataset.c.replace('#',''); save(); });
+  document.querySelectorAll('[data-fu]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.fu; if(i>0){ [tp.folders[i-1],tp.folders[i]]=[tp.folders[i],tp.folders[i-1]]; save(); } });
+  document.querySelectorAll('[data-fd]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.fd; if(i<tp.folders.length-1){ [tp.folders[i+1],tp.folders[i]]=[tp.folders[i],tp.folders[i+1]]; save(); } });
+  document.querySelectorAll('[data-fx]').forEach(x=>x.onclick=()=>{ tp.folders.splice(+x.dataset.fx,1); save(); });
+}
+
 /* ---------- Codebladen ---------- */
 function renderSheets(){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Codebladen</h1>
@@ -551,7 +611,18 @@ function renderSheets(){
     <div class="list">${S.sheets.map(s=>`<div class="card"><div class="row"><div><div class="title">${esc(s.name)}</div>
       <div class="row" style="gap:6px;margin-top:6px">${s.buttons.map(b=>`<span class="chip small" style="background:${b.color};color:${textColor(b.color)};border:0;padding:4px 10px">${esc(b.name)}</span>`).join('')}</div></div>
       <span class="spacer"></span><button data-e="${s.id}">Bewerken</button><button data-c="${s.id}">Kopie</button>${S.sheets.length>1?`<button class="small danger" data-d="${s.id}">Verwijder</button>`:''}</div></div>`).join('')}</div>
-    <p class="muted small">Een tijdlijn bewaart zijn eigen kopie van het codeblad. Wijzigingen hier gelden voor nieuwe tijdlijnen.</p>`;
+    <p class="muted small">Een tijdlijn bewaart zijn eigen kopie van het codeblad. Wijzigingen hier gelden voor nieuwe tijdlijnen.</p>
+    <h1 style="margin-top:28px">Vaste playlists</h1>
+    <p class="muted small" style="margin-top:-6px">Een vaste playlist (met mappen) staat klaar bij elke nieuwe wedstrijd. Je kunt een .MyVAplaylist uit MyVA als voorbeeld gebruiken: de mappen worden overgenomen, de clips niet.</p>
+    <div class="row" style="margin-bottom:14px"><button class="primary" id="newT">＋ Nieuwe vaste playlist</button><button id="impT">Mappen uit .MyVAplaylist</button></div>
+    <div class="list">${tplsOf().map(tp=>`<div class="card"><div class="row"><div><div class="title">${esc(tp.name)}</div>
+      <div class="row" style="gap:6px;margin-top:6px">${tp.folders.map(f=>`<span class="chip small"><span class="dot" style="background:#${f.color}"></span>${esc(f.name)}</span>`).join('')||'<span class="muted small">Nog geen mappen</span>'}</div></div>
+      <span class="spacer"></span><button data-te="${tp.id}">Bewerken</button><button class="small danger" data-td="${tp.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen vaste playlist.</div>'}</div>`;
+  $('#newT').onclick=async()=>{ const n=await prompt2('Naam van de vaste playlist','Analyse'); if(!n) return; const tp={id:shortId(),name:n,folders:[]}; tplsOf().push(tp); await saveSettings(); go('tpl', tp.id); };
+  $('#impT').onclick=importTemplate;
+  document.querySelectorAll('[data-te]').forEach(b=>b.onclick=()=>go('tpl', b.dataset.te));
+  document.querySelectorAll('[data-td]').forEach(b=>b.onclick=async()=>{ const tp=tplsOf().find(x=>x.id===b.dataset.td); if(!await ask('Vaste playlist verwijderen?', esc(tp.name)+'<br><span class="muted small">Playlists die al bij wedstrijden staan blijven bestaan.</span>','Verwijder',true)) return;
+    S.settings.plTemplates=tplsOf().filter(x=>x!==tp); await saveSettings(); render(); });
   $('#back').onclick=()=>go('home');
   $('#newS').onclick=async()=>{ const s={id:shortId(),name:'Nieuw codeblad',buttons:[],labels:[]}; S.sheets.push(s); await saveSheets(); go('sheet', s.id); };
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>go('sheet', b.dataset.e));
@@ -798,7 +869,7 @@ function startCoder(tlId){
   if(C.t.jumpTo){ const mo=C.t.moments.find(x=>x.uuid===C.t.jumpTo); delete C.t.jumpTo;
     if(mo){ const j=()=>{ vid.currentTime=mo.s; openDrawer(); openMomentPanel(mo); }; if(vid.readyState>=1) j(); else vid.addEventListener('loadedmetadata',j,{once:true}); } }
 }
-function stopCoder(){ if(!C) return; $('#plPanel').classList.remove('open'); vid.pause(); savePos(true); C=null; }
+function stopCoder(){ if(!C) return; stopDrawing(); $('#plPanel').classList.remove('open'); vid.pause(); savePos(true); C=null; }
 function askVideo(m, t){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Kies de video</h1>
     <p>Kies de video van <b>${esc(m.name)}</b> uit Bestanden:<br><span class="muted">${esc(m.videoName)} · ${fmt(m.duration)}</span></p>
@@ -1023,6 +1094,80 @@ function moveGesture(){ const g=gInfo(); if(!vg||!g||vptrs.size!==vg.n) return s
   else if(vg.z.s>1){ z.x=vg.z.x+(g.cx-vg.cx); z.y=vg.z.y+(g.cy-vg.cy); }
   clampZoom(); applyZoom(); }
 
+/* ================= Tekenen op het beeld ================= */
+// Een tekening hoort bij één beeld (tijdstip) van de tijdlijn: t.drawings=[{id,t,strokes:[{tool,color,pts}]}].
+// Punten zijn 0..1 van het videobeeld, zodat ze bij elke schermgrootte en bij inzoomen kloppen.
+// Je ziet een tekening als de video stilstaat op dat beeld. Hij gaat niet mee naar MyVA; wel als foto te bewaren.
+const dcv=$('#drawCv'), dctx=dcv.getContext('2d');
+const DR={on:false, tool:'arrow', color:'#FF3B30', cur:null, live:null, shown:null, dirty:true};
+const drawingsOf=t=>t.drawings||(t.drawings=[]);
+function videoRect(){ // waar het beeld binnen het videovak staat (object-fit: contain), zonder zoom
+  const w=vw.clientWidth, h=vw.clientHeight, vr=(vid.videoWidth||16)/(vid.videoHeight||9);
+  let cw=w, ch=w/vr; if(ch>h){ ch=h; cw=h*vr; } return {x:(w-cw)/2, y:(h-ch)/2, w:cw, h:ch}; }
+function drawingAt(T){ if(!C) return null; return drawingsOf(C.t).find(d=>Math.abs(d.t-T)<0.06)||null; }
+function paintStroke(g, st, R){
+  const P=([x,y])=>[R.x+x*R.w, R.y+y*R.h]; const lw=Math.max(2,R.h*0.007);
+  g.save(); g.strokeStyle=st.color; g.fillStyle=st.color; g.lineWidth=lw; g.lineCap='round'; g.lineJoin='round';
+  g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=lw*1.2;
+  const pts=st.pts.map(P); if(!pts.length){ g.restore(); return; }
+  const a=pts[0], b=pts[pts.length-1];
+  g.beginPath();
+  if(st.tool==='pen'){ g.moveTo(a[0],a[1]); pts.forEach(p=>g.lineTo(p[0],p[1])); g.stroke(); }
+  else if(st.tool==='circle'){ g.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2||1,Math.abs(b[1]-a[1])/2||1,0,0,Math.PI*2); g.stroke(); }
+  else { g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
+    if(st.tool==='arrow'){ const ang=Math.atan2(b[1]-a[1],b[0]-a[0]), L=lw*4.5; g.beginPath(); g.moveTo(b[0],b[1]);
+      g.lineTo(b[0]-L*Math.cos(ang-0.45),b[1]-L*Math.sin(ang-0.45)); g.lineTo(b[0]-L*Math.cos(ang+0.45),b[1]-L*Math.sin(ang+0.45)); g.closePath(); g.fill(); } }
+  g.restore(); }
+function paintDrawing(){
+  const dpr=window.devicePixelRatio||1, w=vw.clientWidth, h=vw.clientHeight;
+  if(dcv.width!==Math.round(w*dpr)||dcv.height!==Math.round(h*dpr)){ dcv.width=Math.round(w*dpr); dcv.height=Math.round(h*dpr); }
+  dctx.setTransform(dpr,0,0,dpr,0,0); dctx.clearRect(0,0,w,h);
+  dcv.style.transform=vid.style.transform;
+  const d = DR.on ? DR.cur : (vid.paused ? drawingAt(vid.currentTime) : null);
+  if(!d) return; const R=videoRect();
+  d.strokes.forEach(st=>paintStroke(dctx,st,R)); if(DR.on && DR.live) paintStroke(dctx,DR.live,R); }
+function drawTick(){ // vanuit de hoofdlus: alleen opnieuw tekenen als er iets veranderd is
+  const d = DR.on ? DR.cur : (vid.paused ? drawingAt(vid.currentTime) : null);
+  const key=(d?d.id+':'+d.strokes.length:'-')+'|'+vid.style.transform+'|'+vw.clientWidth+'x'+vw.clientHeight;
+  if(DR.dirty || key!==DR.shown){ DR.shown=key; DR.dirty=false; paintDrawing(); } }
+function startDrawing(){
+  if(!C) return; vid.pause(); closeMomentPanel();
+  DR.on=true; DR.cur=drawingAt(vid.currentTime) || {id:shortId(), t:+vid.currentTime.toFixed(3), strokes:[]};
+  coder.classList.add('drawing'); $('#drawBar').classList.remove('hidden'); DR.dirty=true; }
+function stopDrawing(){
+  if(!DR.on) return; const list=drawingsOf(C.t);
+  if(DR.cur.strokes.length){ if(!list.includes(DR.cur)) list.push(DR.cur); }
+  else C.t.drawings=list.filter(d=>d!==DR.cur);
+  saveTl(C.t); DR.on=false; DR.cur=null; DR.live=null; coder.classList.remove('drawing'); $('#drawBar').classList.add('hidden'); DR.dirty=true; }
+$('#drawBtn').onclick=()=>DR.on?stopDrawing():startDrawing();
+$('#dDone').onclick=stopDrawing;
+$('#dUndo').onclick=()=>{ if(DR.cur){ DR.cur.strokes.pop(); DR.dirty=true; } };
+$('#dClear').onclick=()=>{ if(DR.cur){ DR.cur.strokes=[]; DR.dirty=true; } };
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ DR.tool=b.dataset.tool; document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b)); });
+document.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ DR.color=b.dataset.col; document.querySelectorAll('[data-col]').forEach(x=>x.classList.toggle('on',x===b)); });
+(function(){ // tekenen met vinger of Pencil
+  const toNorm=e=>{ const r=vw.getBoundingClientRect(), z=C.zoom, R=videoRect();
+    const x=(e.clientX-r.left-z.x)/z.s, y=(e.clientY-r.top-z.y)/z.s; return [+((x-R.x)/R.w).toFixed(4), +((y-R.y)/R.h).toFixed(4)]; };
+  dcv.addEventListener('pointerdown',e=>{ if(!DR.on) return; e.preventDefault(); e.stopPropagation(); dcv.setPointerCapture(e.pointerId);
+    DR.live={tool:DR.tool, color:DR.color, pts:[toNorm(e)]}; DR.dirty=true; });
+  dcv.addEventListener('pointermove',e=>{ if(!DR.on||!DR.live) return; e.preventDefault(); e.stopPropagation(); const p=toNorm(e);
+    if(DR.live.tool==='pen') DR.live.pts.push(p); else DR.live.pts[1]=p; DR.dirty=true; });
+  ['pointerup','pointercancel'].forEach(ev=>dcv.addEventListener(ev,e=>{ if(!DR.on||!DR.live) return; e.stopPropagation();
+    if(DR.live.pts.length>1) DR.cur.strokes.push(DR.live); DR.live=null; DR.dirty=true; }));
+})();
+// beeld + tekening als foto bewaren (deelmenu: Bewaar afbeelding / Bestanden)
+async function saveDrawingImage(){
+  if(!C) return; const d=DR.on?DR.cur:drawingAt(vid.currentTime);
+  const W=vid.videoWidth||1280, H=vid.videoHeight||720; const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  try{ g.drawImage(vid,0,0,W,H); }catch(e){ return toast('Het beeld kan niet worden opgeslagen'); }
+  if(d) d.strokes.forEach(st=>paintStroke(g,st,{x:0,y:0,w:W,h:H}));
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); if(!blob) return toast('Opslaan mislukt');
+  const name=tlName(C.t,C.m)+' '+fmt(vid.currentTime).replace(/:/g,'.')+'.jpg'; const file=new File([blob],name,{type:'image/jpeg'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e.name==='AbortError') return; } }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Foto opgeslagen: '+name); }
+$('#dSave').onclick=saveDrawingImage;
+vid.addEventListener('play',()=>{ if(DR.on) stopDrawing(); });
+
 /* ================= Tijdlijn-lade ================= */
 const drawer=$('#drawer'), cv=$('#tlCanvas'), ctx=cv.getContext('2d');
 let LBL=130; const RULER=22, ROWH=30;
@@ -1057,6 +1202,8 @@ function drawTimeline(){
   ctx.font='11px -apple-system,sans-serif'; ctx.textBaseline='middle';
   for(let t=Math.max(0,Math.ceil(tL/step)*step); t<=tR; t+=step){ const x=timeToX(t,g); if(x<LBL) continue;
     ctx.fillStyle='#33373e'; ctx.fillRect(x,RULER,1,g.h-RULER); ctx.fillStyle='#9a9ea6'; ctx.fillText(fmt(t),x+3,RULER/2); }
+  // tekeningen: geel streepje in de liniaal
+  drawingsOf(C.t).forEach(d=>{ const x=timeToX(d.t,g); if(x<LBL||x>g.w) return; ctx.fillStyle='#FFD60A'; ctx.fillRect(x-2,2,4,RULER-4); });
   // rijen
   ctx.save(); ctx.beginPath(); ctx.rect(0,RULER,g.w,g.h-RULER); ctx.clip();
   btns.forEach((b,i)=>{
@@ -1142,7 +1289,7 @@ function loop(){
     pad.querySelectorAll('.code').forEach(el=>{ const o=C.t.open[el.dataset.b]; $('.run',el).textContent = o!==undefined ? fmt(Math.abs(T-o)) : ''; });
     if(coder.classList.contains('float') && Date.now()-C.idleT>3000) pad.classList.add('idle');
     if(C.clipEnd!=null && T>=C.clipEnd){ vid.pause(); C.clipEnd=null; }
-    drawTimeline(); savePos(false);
+    drawTimeline(); drawTick(); savePos(false);
     raf=requestAnimationFrame(step); };
   pedalLabel(); updateActive(); raf=requestAnimationFrame(step);
 }
@@ -1325,8 +1472,8 @@ function renderPlaylist(){
 
 
 /* ---------- Pop-up 'Toevoegen aan playlist' (clip lang ingedrukt) ---------- */
-function addToPlaylistPopup(mo, b){
-  if(!C) return; const mid=C.m.id;
+function addToPlaylistPopup(mo, b, mid){
+  mid = mid || (C && C.m.id); if(!mid) return;
   const draw=(m,close)=>{ const pls=playlistsOf(mid); const inPl=pl=>allClips(pl).some(c=>c.m===mo.uuid);
     m.innerHTML=`<h3><span class="dot" style="background:${b.color};margin-right:8px"></span>Toevoegen aan playlist</h3>
       <div class="muted small" style="margin-bottom:10px">${esc(clipName(mo,b))} · ${fmt(mo.s)}–${fmt(mo.e)}</div>
@@ -1336,7 +1483,7 @@ function addToPlaylistPopup(mo, b){
         <button class="small ghost" data-newf="${pl.id}">＋ Map</button></div></div>`).join('')||'<div class="muted">Nog geen playlist bij deze wedstrijd.</div>'}</div>
       <div class="actions"><button id="apNew">＋ Nieuwe playlist</button><button class="primary" id="apClose">Klaar</button></div>`;
     $('#apClose',m).onclick=close;
-    $('#apNew',m).onclick=async()=>{ const n=await prompt2('Naam van de playlist', C.m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(mid,n); await savePl(pl); draw(m,close); };
+    $('#apNew',m).onclick=async()=>{ const mm=S.matches.find(x=>x.id===mid); const n=await prompt2('Naam van de playlist', (mm?mm.name:'')+' - Playlist'); if(!n) return; const pl=newPlaylist(mid,n); await savePl(pl); draw(m,close); };
     m.querySelectorAll('[data-newf]').forEach(x=>x.onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(!n) return; const pl=S.pls[x.dataset.newf]; pl.items.push(newFolder(n)); await savePl(pl); draw(m,close); });
     m.querySelectorAll('[data-add]').forEach(x=>x.onclick=async()=>{ const pl=S.pls[x.dataset.add]; addToPlaylist(pl, x.dataset.f, mo, b); await savePl(pl);
       toast('Toegevoegd aan '+pl.name); if(plPanel.classList.contains('open')){ plOpenId=pl.id; renderPlPanel(); } close(); });
@@ -1387,7 +1534,7 @@ function openClipList(flat, idx, opts){
       <progress id="cpProg" max="1" value="0"></progress><span class="small muted" id="cpTime" style="font-variant-numeric:tabular-nums"></span></div>
     <div class="bar"><button class="small" id="cpLoop">🔁 Herhalen</button><button class="small on" id="cpCont">⏩ Doorspelen</button>
       <select id="cpRate" class="small"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-      <span class="spacer"></span><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>`,
+      <span class="spacer"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>`,
   (m,close)=>{
     m.classList.add('player'); const v=$('#cpVid',m); v.src=opts.src||vid.currentSrc||vid.src; v.playbackRate=1;
     const cur=()=>flat[i];
@@ -1407,10 +1554,15 @@ function openClipList(flat, idx, opts){
     $('#cpRate',m).onchange=e=>{ v.playbackRate=parseFloat(e.target.value); };
     const done=()=>{ v.pause(); v.removeAttribute('src'); v.load(); close(); window.removeEventListener('keydown',kh,true); };
     $('#cpClose',m).onclick=()=>{ done(); if(wasPlaying) vid.play().catch(()=>{}); };
+    $('#cpPl',m).onclick=()=>{ const c=cur(); v.pause();
+      const t=Object.values(S.tls).find(x=>x.moments.some(mo=>mo.uuid===c.m)); const mo=t&&t.moments.find(x=>x.uuid===c.m);
+      if(!mo) return toast('Dit moment staat niet meer in een tijdlijn');
+      addToPlaylistPopup(mo, rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, t.matchId); };
     $('#cpGo',m).onclick=()=>{ const c=cur(); done(); if(opts.onGo) return opts.onGo(c); plPanel.classList.remove('open'); vid.currentTime=c.start;
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
     m.parentNode.onclick=e=>{ if(e.target===m.parentNode){ done(); } };
-    const kh=e=>{ if(e.key==='Escape'){ e.preventDefault(); done(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
+    const kh=e=>{ if(document.querySelectorAll('.modalbg').length>1 || (e.target.matches&&e.target.matches('input,textarea,select'))) return;
+      if(e.key==='Escape'){ e.preventDefault(); done(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
       else if(e.key==='ArrowRight'){ e.preventDefault(); $('#cpNext',m).click(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#cpPrev',m).click(); } };
     window.addEventListener('keydown',kh,true);
     load(true); requestAnimationFrame(tick);
