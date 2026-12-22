@@ -129,16 +129,31 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 #drawBar .dhold button{width:34px;padding:0;font-size:18px}
 #drawBar #dHold{min-width:36px;text-align:center;color:#fff;font-variant-numeric:tabular-nums}
 #calBar{position:absolute;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 10px);width:min(640px,calc(100vw - 20px));display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:rgba(24,26,31,.96);border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 44px rgba(0,0,0,.5)}
-#board{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;gap:10px;background:#101215;padding:calc(var(--safe-t) + 12px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px)}
-#board #bdBox{flex:1;min-height:0;position:relative}
-#board canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#board .bdc{display:flex;align-items:center;gap:6px;font-size:14px}
-#board .bdc input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none}
+#field{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:8px;background:#101215;padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px)}
+#field .frow{display:flex;gap:8px;align-items:center;min-height:42px;flex-wrap:wrap}
+#field .fname{font-size:20px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#field .fmid{flex:1;min-height:0;display:flex;gap:10px}
+#field .fbox{flex:1;min-width:0;position:relative;overflow:hidden;touch-action:none}
+#field .fbox canvas{position:absolute;inset:0;width:100%;height:100%}
+#field #drawBar{position:static;transform:none;margin:0 auto;box-shadow:none;max-width:100%;flex:none;order:0}
+#field #drawBar.d-top,#field #drawBar.d-left{order:-1}
+#field #drawBar.d-left,#field #drawBar.d-right{height:100%;margin:0}
+#field #drawBar .dhold,#field #dBoard,#field #dDone,#field [data-tool=ring],#field [data-tool=spot],#field [data-tool=move]{display:none}
+#field.playing #drawBar,#field.playing .fmen{visibility:hidden}
+#field .bdc{display:flex;align-items:center;gap:6px;font-size:14px}
+#field .bdc input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none}
+#field .fsteps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#field .fsteps button{min-width:44px;font-variant-numeric:tabular-nums}
+#field .fsteps button.on{background:var(--accent);color:#fff}
+#field .fsteps button.now{box-shadow:inset 0 0 0 2px #fff}
+#field .dseg button{white-space:nowrap}
+body:has(#field) #toast{top:calc(var(--safe-t) + 66px)}
+.animcard canvas{width:132px;height:89px;border-radius:8px;flex:none}
 .dbusy{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 .dbusy>div{display:flex;flex-direction:column;gap:12px;align-items:center;width:250px;padding:18px;border-radius:20px;background:rgba(24,26,31,.97)}
 .dbusy i{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
 .dbusy u{display:block;height:100%;width:0;background:var(--accent)}
-#coder.drawing #pad,#coder.drawing #padTab,#coder.drawing #topbar,#coder.drawing #transport,#coder.drawing #drawer,#coder.drawing #drawerHandle,#coder.drawing #plPanel{display:none}
+#coder.drawing #pad,#coder.drawing #topbar,#coder.drawing #transport,#coder.drawing #drawer,#coder.drawing #drawerHandle,#coder.drawing #plPanel{display:none}
 #topbar{position:absolute;display:flex;gap:8px;align-items:center;z-index:5;padding:8px}
 #topbar button{background:rgba(36,39,44,.85);padding:9px 12px;font-size:15px}
 #title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;text-shadow:0 1px 3px #000}
@@ -157,7 +172,6 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 .code.active{border-color:#fff;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,255,255,.35)}}
 .code.flash{filter:brightness(1.6)}
-#padTab{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:6;background:rgba(36,39,44,.9);border-radius:12px 0 0 12px;padding:22px 8px;writing-mode:vertical-rl;font-size:14px}
 #drawerHandle{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 34px);width:180px;height:24px;z-index:7;display:flex;align-items:flex-start;justify-content:center;padding-top:9px}
 #drawerHandle::after{content:"";width:60px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
 #scrub{position:absolute;left:calc(var(--safe-l) + 14px);right:calc(var(--safe-r) + 14px);bottom:calc(var(--safe-b) + 2px);width:auto;height:34px;margin:0;z-index:5;accent-color:var(--accent)}
@@ -221,21 +235,28 @@ body.playing #app,body.playing #coder{visibility:hidden}
 #coder.portrait #vwrap{top:calc(var(--safe-t) + 56px);left:0;right:0;height:56.25vw}
 #coder.portrait #transport{top:calc(var(--safe-t) + 56px + 56.25vw);left:0;right:0;justify-content:center;flex-wrap:wrap}
 #coder.portrait #pad{top:calc(var(--safe-t) + 56px + 56.25vw + 112px);left:0;right:0;bottom:66px;padding:10px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:120px;gap:12px;overflow:auto;opacity:1}
-#coder.portrait #padTab{display:none}
 /* liggend, strook */
 #coder.strip #topbar{top:var(--safe-t);left:var(--safe-l);right:250px}
 #coder.strip #vwrap{top:0;left:0;right:250px;bottom:0}
 #coder.strip #transport{bottom:calc(var(--safe-b) + 40px);left:calc(var(--safe-l) + 4px)}
 #coder.strip #pad{top:0;right:0;bottom:0;width:250px;background:var(--panel);padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) 30px 10px;display:flex;flex-direction:column;gap:10px;overflow:auto;opacity:1}
 #coder.strip .code{min-height:72px;flex:none}
-#coder.strip #padTab{display:none}
+#coder.nopad #pad,#coder.nopad #opacityWrap{display:none}
+#coder.strip.nopad #topbar{right:var(--safe-r)}
+#coder.strip.nopad #vwrap,#coder.strip.nopad #drawer{right:0}
+#coder.strip.nopad #scrub{right:calc(var(--safe-r) + 14px)}
+#coder.lefty.strip.nopad #topbar,#coder.lefty.strip.nopad #vwrap,#coder.lefty.strip.nopad #drawer{left:0}
+#coder.lefty.strip.nopad #scrub{left:14px}
+#coder.lefty.strip.nopad #transport{left:4px!important}
+#coder.float.atstop #pad{opacity:0}
+#coder.float.atstop #pad .code{pointer-events:none}
+#padBtn.on{background:var(--accent)!important;color:#fff}
 /* liggend, zwevend */
 #coder.float #topbar{top:var(--safe-t);left:var(--safe-l);right:var(--safe-r)}
 #coder.float #vwrap{inset:0}
 #coder.float #transport{bottom:calc(var(--safe-b) + 40px);left:calc(var(--safe-l) + 4px);flex-wrap:wrap;max-width:46vw}
 #coder.float #pad{right:0;bottom:0;width:1px;height:1px;overflow:visible;pointer-events:none}
 #coder.float #pad .code{position:absolute;width:96px;height:96px;border-radius:50%;pointer-events:auto;font-size:13px}
-#coder.float #pad.hiddenpad{display:none}
 
 /* modals */
 .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -250,7 +271,6 @@ body.playing #app,body.playing #coder{visibility:hidden}
 /* linkshandig: codeblad links, bediening rechts */
 #coder.lefty.float #pad{right:auto;left:0}
 #coder.lefty.float #transport{left:auto!important;right:calc(var(--safe-r) + 4px);justify-content:flex-end}
-#coder.lefty #padTab{right:auto;left:0;border-radius:0 12px 12px 0}
 #coder.lefty.strip #topbar{left:250px;right:var(--safe-r)}
 #coder.lefty.strip #vwrap{left:250px;right:0}
 #coder.lefty.strip #transport{left:calc(250px + 4px)!important}
@@ -271,7 +291,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
     <span id="title"></span><span id="storeBadge" class="small muted"></span>
     <span class="spacer"></span>
     <button id="undoBtn" title="Laatste moment ongedaan maken">↶ Ongedaan</button>
-    <button id="layoutBtn"></button>
+    <button id="padBtn" title="Codeblad aan of uit">Codeblad</button><button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
     <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
     <button id="drawBtn" title="Tekenen op het beeld">✎ Teken</button>
@@ -294,7 +314,6 @@ body.playing #app,body.playing #coder{visibility:hidden}
     <span id="timecode">00:00</span>
   </div>
   <div id="pad"></div>
-  <div id="padTab" class="hidden">Codeblad</div>
   <div id="plPanel"><div class="row"><b style="font-size:18px">Playlists</b><span class="spacer"></span><button class="small" id="plNew">＋ Nieuw</button><button class="small ghost" id="plClose">Sluiten</button></div><select id="plSel" style="margin-top:10px;width:100%"></select><div id="plBody"></div></div>
   <input type="range" id="scrub" min="0" max="1" step="0.1" value="0" aria-label="Door de wedstrijd spoelen">
   <div id="drawerHandle"></div>
@@ -315,7 +334,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.7.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -379,7 +398,7 @@ const DEFAULT_SETTINGS = {
   keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'', frameBack:',', frameFwd:'.' },
   landscapeLayout:'float', padOpacity:0.9, hand:'right'
 };
-const S = { settings:null, sheets:[], matches:[], tls:{}, pls:{} };
+const S = { settings:null, sheets:[], matches:[], tls:{}, pls:{}, anims:{} };
 const videoFiles = {}; // matchId -> {url,name,size} (alleen deze sessie)
 
 function defaultSheet(){
@@ -429,8 +448,8 @@ function timelineFromMyVA(d, m, sheet){
   const t = { id:shortId(), matchId:m.id, version:v, created:Date.now(), moments:[], open:{}, title:d.name||'MyVA',
     src:{ top:omit(d,['rows']), file:null } };
   // met codeblad: rijen met dezelfde naam als een knop worden die knop, de rest blijft een losse rij (niet op het codeblad)
-  const sh = sheet ? JSON.parse(JSON.stringify(sheet)) : null;
-  const buttons = sh ? sh.buttons : []; const extra=[]; const labels = sh ? [...(sh.labels||[])] : [];
+  const sh = sheet ? JSON.parse(JSON.stringify(sheet)) : { id:shortId(), name:'Geen codeblad', buttons:[], labels:[] };
+  const buttons = sh.buttons, extra=[], labels=[...(sh.labels||[])];
   const norm=x=>String(x||'').trim().toLowerCase();
   d.rows.forEach(r=>{
     const col='#'+String(r.color||'888888').replace('#','').toUpperCase().padStart(6,'0').slice(-6);
@@ -438,10 +457,10 @@ function timelineFromMyVA(d, m, sheet){
     let bid;
     if(isStart){ t.startUuid=r.uuid||uuid(); t.startX=omit(r,R_KNOWN); t.startKeep=true; bid='__start'; }
     else {
-      const hit = sh && buttons.find(b=>!b.fromMyVA && norm(b.name)===norm(r.name));
+      const hit = buttons.find(b=>!b.fromMyVA && norm(b.name)===norm(r.name));
       if(hit){ hit.uuid=r.uuid||hit.uuid; hit.color=col; hit.x=omit(r,R_KNOWN); hit.fromMyVA=true; bid=hit.id; }
       else { const b={id:shortId(), uuid:r.uuid||uuid(), name:String(r.name||'Rij'), color:col, mode:'tap', pre:5, post:5, key:'', x:omit(r,R_KNOWN), fromMyVA:true};
-        (sh? extra : buttons).push(b); bid=b.id; } }
+        extra.push(b); bid=b.id; } }
     (r.highlights||[]).forEach(h=>{
       const s=+h.start||0, e=Math.max(+h.end||0, s);
       const ev={}; const l=[];
@@ -449,10 +468,17 @@ function timelineFromMyVA(d, m, sheet){
       t.moments.push({ uuid:h.uuid||uuid(), b:bid, s, e, c:h.comment||'', l, ev, x:omit(h,H_KNOWN), made:0 });
     });
   });
-  if(sh){ sh.labels=labels; t.sheet=sh; t.extraRows=extra; }
-  else t.sheet={ id:shortId(), name:'Uit MyVA: '+(d.name||'tijdlijn'), buttons, labels };
+  sh.labels=labels; t.sheet=sh; t.extraRows=extra;
   return t;
 }
+// een ander codeblad bij een bestaande tijdlijn: momenten en rijen blijven, alleen de knoppen veranderen. sheet null = geen knoppen, 'all' = alle rijen
+function setSheet(t, sheet){
+  const norm=x=>String(x||'').trim().toLowerCase(), used=[...t.sheet.buttons,...(t.extraRows||[])].filter(b=>b.fromMyVA||b.x||t.moments.some(m=>m.b===b.id)), labels=t.sheet.labels||[];
+  if(sheet==='all'){ t.sheet={id:shortId(),name:'Alle rijen',buttons:used,labels}; t.extraRows=[]; t.open={}; return; }
+  const sh=sheet?JSON.parse(JSON.stringify(sheet)):{id:shortId(),name:'Geen codeblad',buttons:[],labels:[]}; sh.buttons.forEach(b=>{ b.id=shortId(); });
+  const extra=used.filter(o=>{ const b=sh.buttons.find(q=>!q.was&&norm(q.name)===norm(o.name)); if(!b) return true; b.was=o.id; b.uuid=o.uuid||b.uuid; b.color=o.color; if(o.x) b.x=o.x; if(o.fromMyVA) b.fromMyVA=true; t.moments.forEach(m=>{ if(m.b===o.id) m.b=b.id; }); return false; });
+  sh.buttons.forEach(b=>{ delete b.was; }); sh.labels=[...new Set([...(sh.labels||[]),...labels])]; t.sheet=sh; t.extraRows=extra; t.open={}; }
+async function padFor(t){ const c=await chooseSheet('Welk codeblad bij deze tijdlijn?','Geen codeblad (alleen bewerken)','Alle rijen van deze tijdlijn als knop'); if(c===null) return false; setSheet(t, c||null); await saveTl(t); return true; }
 const rowCount=t=>t.sheet.buttons.filter(b=>b.fromMyVA||b.x).length+(t.extraRows||[]).length+(t.startKeep?1:0);
 // welk codeblad bij een tijdlijn uit MyVA
 async function sheetForImport(){
@@ -511,6 +537,9 @@ async function load(){
   S.matches = Object.keys(all).filter(k=>k.startsWith('match:')).map(k=>all[k]).sort((a,b)=>b.created-a.created);
   Object.keys(all).filter(k=>k.startsWith('tl:')).forEach(k=>S.tls[all[k].id]=all[k]);
   Object.keys(all).filter(k=>k.startsWith('pl:')).forEach(k=>S.pls[all[k].id]=all[k]);
+  // 2.7: 'geen codeblad' zette alle MyVA-rijen toch als knop op het codeblad; die gaan er eenmalig af (rijen en momenten blijven)
+  for(const t of Object.values(S.tls)) if(t.src&&/^Uit MyVA: /.test(t.sheet.name)&&t.sheet.buttons.length&&t.sheet.buttons.every(b=>b.fromMyVA)){ setSheet(t,null); await DB.set('tl:'+t.id,t); }
+  Object.keys(all).filter(k=>k.startsWith('anim:')).forEach(k=>S.anims[all[k].id]=all[k]);
   // app viel weg tijdens het bewaren van een video: halve kopie opruimen en niet automatisch opnieuw proberen
   for(const m of S.matches){ if(m.storing){ m.storing=false; m.storeFailed=true; await saveMatch(m); VStore.del(m.id); } }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
@@ -544,7 +573,7 @@ function render(){
   $('#coder').classList.toggle('hidden', view.name!=='code');
   app.classList.toggle('hidden', view.name==='code');
   if (view.name!=='code') stopCoder();
-  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, tpl:renderTplEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, code:()=>startCoder(view.arg)})[view.name]();
+  ({home:renderHome, sheets:renderSheets, sheet:renderSheetEdit, tpl:renderTplEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, anims:renderAnims, code:()=>startCoder(view.arg)})[view.name]();
 }
 
 /* ---------- Hoofdmenu ---------- */
@@ -559,10 +588,10 @@ function renderHome(){
     <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
     <button id="openMyVA">Open MyVA-tijdlijn</button>
     <button id="restoreHome">Back-up terugzetten</button>
-    <button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
+    <button id="toAnims">2D-animaties</button><button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
     <div class="spacer"></div><div class="muted small">Versie ${APP_VERSION}</div></div>
     <div><h1>Wedstrijden</h1><div class="list">${items}</div></div></div>`;
-  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#restoreHome').onclick=restoreBackup; $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
+  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#restoreHome').onclick=restoreBackup; $('#toAnims').onclick=()=>go('anims'); $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
   document.querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>go('match', c.dataset.m));
 }
 
@@ -572,13 +601,13 @@ function videoMeta(file){
     v.onloadedmetadata=()=>res({url,duration:v.duration}); v.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Video kan niet worden gelezen'))}; v.src=url; });
 }
 // geeft het codeblad, null bij Annuleren, of false bij de keuze 'geen' (alleen als noneLabel is meegegeven)
-function chooseSheet(title, noneLabel){
+function chooseSheet(title, noneLabel, allLabel){
   return new Promise(res=>{
     modal(`<h3>${esc(title)}</h3><div class="list">${S.sheets.map(s=>`<button data-s="${s.id}" style="text-align:left">${esc(s.name)} <span class="muted small">· ${s.buttons.length} knoppen</span></button>`).join('')}
-      ${noneLabel?`<button data-none style="text-align:left">${esc(noneLabel)}</button>`:''}</div>
+      ${allLabel?`<button data-all style="text-align:left">${esc(allLabel)}</button>`:''}${noneLabel?`<button data-none style="text-align:left">${esc(noneLabel)}</button>`:''}</div>
       <div class="actions"><button class="ghost" data-x>Annuleren</button></div>`,
       (m,close)=>{ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{close();res(S.sheets.find(s=>s.id===b.dataset.s))}); $('[data-x]',m).onclick=()=>{close();res(null)};
-        const n=$('[data-none]',m); if(n) n.onclick=()=>{close();res(false)}; });
+        const a=$('[data-all]',m); if(a) a.onclick=()=>{close();res('all')}; const n=$('[data-none]',m); if(n) n.onclick=()=>{close();res(false)}; });
   });
 }
 async function newMatch(){
@@ -609,7 +638,7 @@ function renderMatch(){
     <div class="card" id="storeInfo" style="margin-top:14px">${storeInfoHtml(m)}</div>
     <h2>Tijdlijnen</h2><div class="list">${tls.map(t=>`<div class="card"><div class="row">
       <div><div class="title">${esc(tlName(t,m))}</div><div class="muted small">${t.src?'Uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)} · ${t.moments.length} momenten</div></div>
-      <span class="spacer"></span><button class="primary" data-code="${t.id}">${t.src?'Bewerken':'Coderen'}</button><button data-clips="${t.id}">Clips</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
+      <span class="spacer"></span><button class="primary" data-code="${t.id}">${t.src?'Bewerken':'Coderen'}</button><button data-clips="${t.id}">Clips</button><button data-pad="${t.id}">Codeblad</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
     <h2>Playlists</h2><div class="row" style="margin-bottom:10px"><button id="newPl">＋ Nieuwe playlist</button>${tplsOf().some(tp=>!playlistsOf(m.id).some(pl=>pl.name===tp.name))?'<button id="addTpl">＋ Vaste playlists</button>':''}</div>
     <div class="list">${playlistsOf(m.id).map(pl=>`<div class="card click" data-pl="${pl.id}"><div class="row"><div><div class="title">${esc(pl.name)}</div>
       <div class="muted small">${pl.items.filter(n=>n.type===1).length} mappen · ${allClips(pl).length} clips</div></div><span class="spacer"></span><button data-plexp="${pl.id}">Exporteer .MyVAplaylist</button></div></div>`).join('')||'<div class="muted">Nog geen playlists.</div>'}</div>`;
@@ -622,6 +651,7 @@ function renderMatch(){
   $('#newTl').onclick=async()=>{ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return; const t=newTimeline(m,s); await saveTl(t); render(); };
   $('#impTl').onclick=async()=>{ if(await importMyVA(m)) render(); };
   document.querySelectorAll('[data-clips]').forEach(b=>b.onclick=()=>go('clips', b.dataset.clips));
+  document.querySelectorAll('[data-pad]').forEach(b=>b.onclick=async()=>{ if(await padFor(S.tls[b.dataset.pad])) render(); });
   $('#backup').onclick=()=>backupMatch(m); bindStoreInfo(m);
   if($('#bkNow')) $('#bkNow').onclick=()=>backupMatch(m);
   $('#delM').onclick=async()=>{ if(!await ask('Wedstrijd verwijderen?', `Alle tijdlijnen van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`, 'Verwijder', true)) return;
@@ -929,7 +959,7 @@ function startCoder(tlId){
       return; }
     return askVideo(m, t);
   }
-  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!!t.src && !t.sheet.buttons.length, zoom:{s:1,x:0,y:0}};
+  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
   const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
@@ -974,11 +1004,9 @@ function applyLayout(){
   const l = isPortrait() ? 'portrait' : S.settings.landscapeLayout;
   coder.classList.remove('portrait','float','strip'); coder.classList.add(l);
   coder.classList.toggle('lefty', S.settings.hand==='left');
-  $('#layoutBtn').classList.toggle('hidden', l==='portrait');
   $('#opacityWrap').classList.toggle('hidden', l!=='float');
   $('#layoutBtn').textContent = l==='float' ? 'Strook' : 'Zwevend';
-  pad.classList.toggle('hiddenpad', l==='float' && C.hidePad);
-  $('#padTab').classList.toggle('hidden', !(l==='float' && C.hidePad));
+  coder.classList.toggle('nopad', C.hidePad); $('#padBtn').classList.toggle('on', !C.hidePad); $('#layoutBtn').classList.toggle('hidden', l==='portrait'||C.hidePad);
   layoutPad(); resizeCanvas();
 }
 window.addEventListener('resize', ()=>{ if(C){ applyLayout(); } });
@@ -1015,9 +1043,11 @@ function layoutPad(){
 // codeblad wegvegen (zwevend)
 (function(){ let sx=null;
   pad.addEventListener('pointerdown',e=>{sx=e.clientX},true);
-  window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && (coder.classList.contains('lefty') ? sx-e.clientX : e.clientX-sx)>90){ C.hidePad=true; applyLayout(); } sx=null; });
+  window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && (coder.classList.contains('lefty') ? sx-e.clientX : e.clientX-sx)>90) showPad(false); sx=null; });
 })();
-$('#padTab').onclick=()=>{ C.hidePad=false; applyLayout(); wake(); };
+function showPad(on){ if(on&&!C.t.sheet.buttons.length) return padFor(C.t).then(ok=>{ if(ok&&C&&C.t.sheet.buttons.length){ buildPad(); showPad(true); } });
+  C.hidePad=!on; S.settings.padOff=!on; saveSettings(); applyLayout(); drawTimeline(); wake(); }
+$('#padBtn').onclick=()=>showPad(C.hidePad);
 // vervagen als je niets aanraakt
 function wake(){ if(!C) return; C.idleT=Date.now(); pad.classList.remove('idle'); }
 coder.addEventListener('pointerdown', wake, true);
@@ -1130,7 +1160,7 @@ pb.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!C) return; if(S.s
 window.addEventListener('keydown', e=>{
   if(!C || view.name!=='code') return;
   if(e.target.matches && e.target.matches('input,textarea,select')) return;
-  if(document.querySelector('.modalbg')) return;
+  if(document.querySelector('.modalbg')||fieldShut) return;
   const k=normKey(e), st=S.settings;
   if(st.pedalKey && k===st.pedalKey){ e.preventDefault(); if(e.repeat) return;
     if(st.pedalMode==='hold') C.pedal=true; else C.pedal=!C.pedal; setRate(); return; }
@@ -1195,9 +1225,9 @@ function makeSurface(box, canvas, video, tl, opts){ // opts: zoom(), range() waa
   const s={box, canvas, g:canvas.getContext('2d'), video, tl, zoom:()=>own, range:()=>[0,video.duration||0], span:30, ...opts, shown:'', dirty:true, hold:null, last:null, want:null};
   surfaceInput(s); surfaces.add(s); return s; }
 function videoRect(s){ // waar het videobeeld op het scherm staat (object-fit: contain), met zoom
-  const w=s.box.clientWidth, h=s.box.clientHeight, vr=(s.video.videoWidth||16)/(s.video.videoHeight||9), z=s.zoom();
+  const w=s.box.clientWidth, h=s.box.clientHeight, vr=s.field?FA:(s.video.videoWidth||16)/(s.video.videoHeight||9), z=s.zoom();
   let cw=w, ch=w/vr; if(ch>h){ ch=h; cw=h*vr; }
-  return {x:(w-cw)/2*z.s+z.x, y:(h-ch)/2*z.s+z.y, w:cw*z.s, h:ch*z.s}; }
+  return {x:(w-cw)/2*z.s+z.x, y:(h-ch)/2*z.s+z.y, w:cw*z.s, h:ch*z.s, flat:!!s.field}; }
 
 /* ---------- gras herkennen: om achter spelers te tekenen en spelers te verplaatsen ---------- */
 // Zoekt de kleur van het veld en geeft per beeldpunt: 1 = geen gras (speler, bal, reclame). Veldlijnen tellen als gras.
@@ -1247,6 +1277,7 @@ function blobAt(f, players, n, reach){ // de speler op (of vlak bij) punt n: vla
   return {hit,x0,x1,y0,y1,h,w:x1-x0+1,fx:sx/k,fy:y1-h*.03}; }
 const isPlayer=(f,b)=>b&&b.h>f.H*.018&&b.h<f.H*.3&&b.w<b.h*1.5;
 function snapPlayer(n){ // tik in de buurt van een speler: precies op de voeten, met zijn lengte
+  if(DR.surf.field) return null;
   const f=DR.frame; if(!f||!f.players) return null; const b=blobAt(f,f.players,n,f.W/45); return isPlayer(f,b)?{p:[+(b.fx/f.W).toFixed(4),+(b.fy/f.H).toFixed(4)],h:+(b.h/f.H).toFixed(4),b}:null; }
 function silhouette(st){ // vorm van de speler bewaren voor de markering 'Omlijnd'
   const f=DR.frame, p=st.pts[0]; if(!f||!f.players) return false; const b=blobAt(f,f.players,[p[0],p[1]-(st.ph||.05)*.4],f.W/45); if(!isPlayer(f,b)) return false;
@@ -1277,13 +1308,13 @@ function makeMask(d, f){ const pl=findPlayers(f,(d.tol||TOL)/100); f.players=pl;
 const rgba=(hex,a)=>{ const c=hex.replace('#',''); return `rgba(${parseInt(c.slice(0,2),16)},${parseInt(c.slice(2,4),16)},${parseInt(c.slice(4,6),16)},${a})`; };
 const toPx=(p,R)=>[R.x+p[0]*R.w, R.y+p[1]*R.h];
 const wOf=st=>st.w??2, strokeW=(st,R)=>{ const w=wOf(st); return Math.max(st.tool==='zone'?0:1.2, w<=0?0:R.h*(.0008*w*w+.0007*w+.003)); };
-const RING=.36; // hoogte van een ring op het veld ten opzichte van de breedte
+const RING=.36, ringK=R=>R.flat?1:RING; // hoogte van een ring op het veld ten opzichte van de breedte; op het 2D-veld gewoon rond
 const nodesOf=st=>st.mid?[st.pts[0],st.mid,st.pts[1]]:st.pts;
 function linePts(st,R){ // vloeiende lijn door alle punten
   const p=nodesOf(st).map(q=>toPx(q,R)), n=p.length; if(n<3) return n<2?[p[0],p[0]]:p; const out=[p[0]];
   for(let i=0;i<n-1;i++){ const a=p[i-1]||[2*p[0][0]-p[1][0],2*p[0][1]-p[1][1]], b=p[i], c=p[i+1], d=p[i+2]||[2*c[0]-b[0],2*c[1]-b[1]];
     for(let k=1;k<=16;k++){ const t=k/16, f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t); out.push([f(0),f(1)]); } } return out; }
-function ringOf(st,R){ const c=toPx(st.pts[0],R), e=toPx(st.pts[1]||st.pts[0],R); const rx=Math.max(6,Math.abs(e[0]-c[0])); return {x:c[0],y:c[1],rx,ry:rx*RING}; }
+function ringOf(st,R){ const c=toPx(st.pts[0],R), e=toPx(st.pts[1]||st.pts[0],R); const rx=Math.max(6,Math.abs(e[0]-c[0])); return {x:c[0],y:c[1],rx,ry:rx*ringK(R)}; }
 function textBox(g,st,R){ const fs=R.h*(.018+.01*wOf(st)), p=toPx(st.pts[0],R); g.font=`700 ${fs}px -apple-system,"Helvetica Neue",Arial,sans-serif`;
   const w=g.measureText(st.text||'').width+fs*1.1, h=fs*1.6; return {x:p[0]-w/2,y:p[1]-h/2,w,h,fs}; }
 function moveBox(st,R){ const f=toPx(st.pts[0],R), w=st.box[0]*R.w*st.k, h=st.box[1]*R.h*st.k; return {x:f[0]-w/2,y:f[1]-h,w,h}; }
@@ -1359,7 +1390,7 @@ function rimOf(st,R,lw){ const i=st.sil&&imageOf(st.sil); if(!i) return null; co
 let clock=.35; // stilstaand bij tekenen; loopt mee tijdens een stopmoment en bij het volgen
 function paintRing(g,st,R,lw){ paintMark(g,ringOf(st,R),st.color,lw,st.kind||'ring',{fill:st.fill,dash:st.dash,ph:st.ph?st.ph*R.h:undefined,t:clock,text:st.text,sil:st.kind==='glow'?rimOf(st,R,lw):null}); }
 const nodeR=(st,p,R)=>(p[2]?p[2]*R.h*.4:R.w*.018)*(.5+.25*(st.nw??2));
-function paintChain(g,st,R){ const kind=st.node||'ring', col=st.nc||st.color, no=st.pts.map(p=>{ const [x,y]=toPx(p,R), rx=nodeR(st,p,R); return {x,y,rx,ry:rx*RING}; }), lw=wOf(st)<=0?0:strokeW(st,R);
+function paintChain(g,st,R){ const kind=st.node||'ring', col=st.nc||st.color, no=st.pts.map(p=>{ const [x,y]=toPx(p,R), rx=nodeR(st,p,R); return {x,y,rx,ry:rx*ringK(R)}; }), lw=wOf(st)<=0?0:strokeW(st,R);
   if(lw){ g.strokeStyle=st.color; g.lineWidth=lw; if(st.dash) g.setLineDash([lw*1.6,lw*2.3]); g.lineCap=st.dash?'round':'butt';
     for(let i=1;i<no.length;i++){ const a=no[i-1], b=no[i], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy); if(L<1) continue; const cut=o=>kind==='none'?0:1/Math.hypot(dx/L/o.rx,dy/L/o.ry), p=cut(a), q=cut(b); if(p+q>=L) continue; // lijn stopt bij de rand van het rondje
       g.beginPath(); g.moveTo(a.x+dx/L*p,a.y+dy/L*p); g.lineTo(b.x-dx/L*q,b.y-dy/L*q); g.stroke(); }
@@ -1377,14 +1408,15 @@ function paintSpots(g,list,R){ // alles donkerder, behalve de lichtbundels
   list.forEach(st=>{ const o=ringOf(st,R); d.globalCompositeOperation='destination-out'; d.shadowColor='#000'; d.shadowBlur=o.rx*.25; d.fillStyle='#000'; beam(d,o); d.fill(); });
   stamp(g,d);
   list.forEach(st=>{ const o=ringOf(st,R), l=g.createLinearGradient(0,R.y,0,o.y+o.ry); l.addColorStop(0,'rgba(255,255,255,.02)'); l.addColorStop(1,'rgba(255,255,255,.2)'); g.fillStyle=l; beam(g,o); g.fill(); }); }
+const moveArrow=st=>({tool:'arrow',color:st.color||'#FFD60A',w:st.w??2,dash:st.dash,pts:[[st.at[0]+st.box[0]/2,st.at[1]+st.box[1]*.97],[st.pts[0][0],st.pts[0][1]-.004]]}); // van de oude naar de nieuwe plek
 function paintStroke(g, st, R){
-  if(!st.pts.length||st.tool==='move') return; const lw=strokeW(st,R);
+  if(st.tool==='move'){ if(!st.arr) return; st=moveArrow(st); } if(!st.pts.length) return; const lw=strokeW(st,R);
   g.save(); g.strokeStyle=st.color; g.fillStyle=st.color; g.lineWidth=lw; g.lineCap='round'; g.lineJoin='round';
   g.shadowColor='rgba(0,0,0,.5)'; g.shadowBlur=lw; g.shadowOffsetY=lw*.35;
   if(st.tool==='arrow') paintArrow(g,st,R,lw);
   else if(st.tool==='ring'||st.tool==='spot') paintRing(g,st,R,st.tool==='spot'?lw*.7:lw);
   else if(st.tool==='zone'||st.tool==='circle'){ const P=shapePath(g,st,R);
-    g.save(); g.shadowColor='transparent'; g.fillStyle=rgba(st.color,st.tool==='zone'?st.fill??.28:.12); if(st.pts.length>1) g.fill(P); g.restore();
+    g.save(); g.shadowColor='transparent'; g.fillStyle=rgba(st.fc||st.color,st.tool==='zone'?st.fill??.28:.12); if(st.pts.length>1) g.fill(P); g.restore();
     if(st.dash) g.setLineDash([lw*1.6,lw*2.3]); g.lineWidth=lw*.7; if(lw) g.stroke(P); }
   else if(st.tool==='chain') paintChain(g,st,R);
   else if(st.tool==='text'){ const b=textBox(g,st,R); const a=st.tfill??1; if(a>.01){ g.shadowColor=`rgba(0,0,0,${.5*a})`; g.fillStyle=rgba(st.color,a); g.fill(shapePath(g,st,R)); } if(a>=.4) g.shadowColor='transparent'; else { g.shadowColor='rgba(0,0,0,.8)'; g.shadowBlur=b.fs*.2; } g.fillStyle=a<.4?st.color:textColor(st.color); g.textAlign='center'; g.textBaseline='middle'; g.fillText(st.text,b.x+b.w/2,b.y+b.h*.53); }
@@ -1444,10 +1476,10 @@ async function followPlayers(video, t0, pts, secsLong, tol, job){
       o.out.push([k*STEP,o.x,o.y+(o.foot||0)]); if(o.miss>=5||o.x<0||o.x>=W||o.y-h*.5>=H||o.y<0){ o.on=false; o.out.length=Math.max(1,o.out.length-o.miss); } }
     job.say&&job.say(k/n); }
   return list.map(o=>{ if(!o||o.out.length<4) return null; let a=o.out; for(let z=0;z<2;z++) a=a.map((p,i)=>{ let x=0,y=0,s=0; [1,4,6,4,1].forEach((w,j)=>{ const q=a[i+j-2]; if(q){ x+=q[1]*w; y+=q[2]*w; s+=w; } }); return i&&i<a.length-1?[p[0],x/s,y/s]:p; }); return a.map(p=>[+p[0].toFixed(2),+((p[1]+o.ddx)/W).toFixed(4),+((p[2]+o.ddy)/H).toFixed(4)]); }); }
-const trackEnd=st=>st.tr?Math.max(0,...st.tr.map(a=>a?a[a.length-1][0]:0)):0;
+const trackFull=st=>st.tr?Math.max(0,...st.tr.map(a=>a?a[a.length-1][0]:0)):0, trackEnd=st=>Math.min(st.trLen??1e9,trackFull(st)); // trLen = korter laten zien dan er gevolgd is
 const drawEndOf=d=>d.t+Math.max(0,...d.strokes.map(trackEnd));
 function strokeAt(st,dt){ // de markering zoals hij dt seconden na het stopmoment staat
-  const at=a=>{ if(!a||dt>a[a.length-1][0]+.001) return null; let i=Math.min(a.length-2,Math.floor(dt/STEP)); while(i>0&&a[i][0]>dt) i--; while(i<a.length-2&&a[i+1][0]<dt) i++; const p=a[i], q=a[i+1], k=(dt-p[0])/((q[0]-p[0])||1); return [p[1]+(q[1]-p[1])*k,p[2]+(q[2]-p[2])*k]; };
+  const at=a=>{ if(!a||dt>Math.min(st.trLen??1e9,a[a.length-1][0])+.001) return null; let i=Math.min(a.length-2,Math.floor(dt/STEP)); while(i>0&&a[i][0]>dt) i--; while(i<a.length-2&&a[i+1][0]<dt) i++; const p=a[i], q=a[i+1], k=(dt-p[0])/((q[0]-p[0])||1); return [p[1]+(q[1]-p[1])*k,p[2]+(q[2]-p[2])*k]; };
   if(st.tool==='chain'){ const pts=st.pts.map((p,i)=>{ const q=at(st.tr[i]); return q&&[...q,...p.slice(2)]; }).filter(Boolean); return pts.length?{...st,pts}:null; }
   const p=at(st.tr[0]); return p&&{...st,kind:st.kind==='glow'?'ring':st.kind,pts:[p,...st.pts.slice(1).map(q=>[q[0]-st.pts[0][0]+p[0],q[1]-st.pts[0][1]+p[1]])]}; }
 function followersAt(t,T){ if(!t||!t.drawings) return []; const out=[]; for(const d of t.drawings) if(T>d.t&&T<=drawEndOf(d)) for(const st of d.strokes) if(st.tr){ const q=strokeAt(st,T-d.t); if(q) out.push(q); } return out; }
@@ -1506,42 +1538,52 @@ function gripsFor(M){ // vier herkenbare punten in beeld, zo ver mogelijk uit el
   if(k.length<4) k=k.concat(FPTS.filter((_,i)=>i%3===0).map(p=>[p,proj(M,p[0],p[1])]).filter(([,q])=>q[2]>0&&q[0]>.04&&q[0]<.96&&q[1]>.05&&q[1]<.95)); let best=0, out=null; k=k.slice(0,26);
   const tri=(a,b,c)=>Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])); for(let a=0;a<k.length;a++) for(let b=a+1;b<k.length;b++) for(let c=b+1;c<k.length;c++) for(let d=c+1;d<k.length;d++){ const q=[k[a][1],k[b][1],k[c][1],k[d][1]], m=Math.min(tri(q[0],q[1],q[2]),tri(q[0],q[1],q[3]),tri(q[0],q[2],q[3]),tri(q[1],q[2],q[3])); if(m>best){ best=m; out=[a,b,c,d]; } }
   return out&&best>.004?{src:out.map(i=>k[i][0]),dst:out.map(i=>k[i][1].slice(0,2))}:null; }
+const midOf=a=>a.sort((p,q)=>p-q)[a.length>>1];
+function shirtOf(f,x0,x1,y0,y1,ok){ // kleur van het shirt in een vak: mengpunten met gras eromheen tellen niet mee
+  const {W,H,data,key}=f, all=[]; for(let y=Math.max(0,Math.round(y0));y<Math.min(H,y1);y++) for(let x=Math.max(0,Math.round(x0));x<=x1&&x<W;x++){ const p=y*W+x; if(!ok(p)) continue; const i=p*4, r=data[i], g=data[i+1], b=data[i+2], t=r+g+b||1; all.push([r,g,b,key?Math.hypot(r/t-key[0],g/t-key[1]):1]); }
+  if(all.length<5) return null; const far=all.slice().sort((a,b)=>b[3]-a[3]).slice(0,Math.max(5,Math.ceil(all.length*.6))); return [0,1,2].map(k=>midOf(far.map(v=>v[k]))); }
+function trueColor(k){ // zoals je het shirt ziet: iets helderder, wit wordt wit en zwart blijft zwart
+  const mx=Math.max(...k), mn=Math.min(...k), d=mx-mn; if(mx>140&&d<mx*.26) return '#F4F5F7'; if(mx<125&&d<mx*.46) return '#1D1F24';
+  const s=Math.min(1.9,225/mx); return '#'+k.map(v=>Math.round(clamp((v-mn*.35)*1.12*s,0,255)).toString(16).padStart(2,'0')).join('').toUpperCase(); }
 function playersOnPitch(f,M){ // alle spelers in beeld, met plek op het veld en team
   if(!f.players) return null; const {W,H,data}=f, I=inv3(M), m=new Uint8Array(f.players), cut=new Uint8Array(W*H);
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const p=y*W+x; if(!m[p]) continue; const u=x/W, v=y/H, z=I[6]*u+I[7]*v+I[8], X=(I[0]*u+I[1]*v+I[2])/z, Y=(I[3]*u+I[4]*v+I[5])/z; if(M[6]*X+M[7]*Y+M[8]<=0||X<-.8||X>PL+.8||Y<-3||Y>PW+.6){ m[p]=0; if(y+1<H) cut[p+W]=1; } }
   const out=[], wide=[], todo=new Int32Array(W*H); for(let s=0;s<m.length;s++){ if(!m[s]) continue; let a=0,b=0,x0=W,x1=0,y0=H,y1=0,edge=false; todo[b++]=s; m[s]=0;
     while(a<b){ const p=todo[a++], x=p%W, y=(p-x)/W; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(cut[p]) edge=true; for(let v=-1;v<2;v++) for(let u=-1;u<2;u++){ const X=x+u, Y=y+v; if(X<0||Y<0||X>=W||Y>=H) continue; const q=Y*W+X; if(m[q]){ m[q]=0; todo[b++]=q; } } }
     const w=x1-x0+1, h=y1-y0+1; if(b<30||y1>=H-2) continue; const pos=(x,y)=>{ const q=proj(I,x/W,y/H); return [q[0],q[1]]; }, P=pos((x0+x1)/2,y1), A=proj(M,P[0]-.5,P[1]), B=proj(M,P[0]+.5,P[1]), eh=1.75*Math.hypot((B[0]-A[0])*W,(B[1]-A[1])*H);
-    if(w>h*1.25&&h<eh*.8||edge&&w>eh*.75&&!(w>eh*3)) continue; { let on=0; const T=fieldTable(); for(let i=0;i<b;i+=3){ const x=todo[i]%W, q=proj(I,x/W,(todo[i]-x)/W/H), u=(q[0]+6)/FT|0, v=(q[1]+6)/FT|0; if(u>=0&&v>=0&&u<FX&&v<FY&&T[v*FX+u]<.4) on++; } if(on>b/3*.62&&(w<eh*.26||b<w*h*.3||h>eh*1.7)) continue; } // reclamerand, doel of een dikke veldlijn
-    if(eh>6&&edge&&w>eh*3){ // spelers die via de overkant (reclamerand of zijlijn) aan elkaar zitten: per kolom kijken wie eronder uitsteekt
+    if(!edge&&w>h*1.25&&h<eh*.8) continue; { let on=0; const T=fieldTable(); for(let i=0;i<b;i+=3){ const x=todo[i]%W, q=proj(I,x/W,(todo[i]-x)/W/H), u=(q[0]+6)/FT|0, v=(q[1]+6)/FT|0; if(u>=0&&v>=0&&u<FX&&v<FY&&T[v*FX+u]<.4) on++; } if(on>b/3*.62&&(w<eh*.26||b<w*h*.3||h>eh*1.7)) continue; } // reclamerand, doel of een dikke veldlijn
+    if(eh>6&&edge&&w>eh*.75){ // spelers die via de overkant (reclamerand of zijlijn) aan elkaar zitten: per kolom kijken wie eronder uitsteekt
       const n=new Uint16Array(w), low=new Uint16Array(w); for(let i=0;i<b;i++){ const x=todo[i]%W-x0, y=(todo[i]-x-x0)/W; n[x]++; if(y>low[x]) low[x]=y; }
-      const flat=Array.from(n).filter(Boolean).sort((p,q)=>p-q), base=flat[flat.length>>2]; let a=-1; for(let x=0;x<=w;x++){ const on=x<w&&n[x]>base+eh*.3; if(on&&a<0) a=x; if(!on&&a>=0){ if(x-a>eh*.1&&x-a<eh*.9){ let y=0, u=(a+x)/2; for(let q=a;q<x;q++) y=Math.max(y,low[q]); wide.push([x0+u,y,eh]); } a=-1; } } continue; }
+      const flat=Array.from(n).filter(Boolean).sort((p,q)=>p-q), base=Math.min(eh*.3,flat[flat.length>>2]*(w>eh*3?1:.5)); let a=-1; for(let x=0;x<=w;x++){ const on=x<w&&n[x]>base+eh*(w>eh*3?.3:.15); if(on&&a<0) a=x; if(!on&&a>=0){ if(x-a>eh*.12&&x-a<eh*2.2){ const m=Math.max(1,Math.round((x-a)/(eh*.55))); for(let v=0;v<m;v++){ let y=0; const c=a+(x-a)*v/m, e=a+(x-a)*(v+1)/m; for(let q=Math.floor(c);q<e;q++) y=Math.max(y,low[q]); wide.push([x0+(c+e)/2,y,eh]); } } a=-1; } } continue; }
     if(!(eh>6)||h<eh*(edge?.22:.5)||h>eh*2.6||w<eh*.12||w>eh*3||b<eh*eh*(edge?.03:.07)) continue;
-    const pix=todo.subarray(0,b), add=(fx,fy)=>{ const v=[[],[],[]], mid=a=>a.sort((x,y)=>x-y)[a.length>>1]; for(const p of pix){ const x=p%W, y=(p-x)/W; if(Math.abs(x-fx)<eh*.16&&y>fy-eh*.8&&y<fy-eh*.52) for(let k=0;k<3;k++) v[k].push(data[p*4+k]); } const q=pos(fx,fy); if(q[0]<-1||q[0]>PL+1||q[1]<-1.5||q[1]>PW+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) return; out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:v[0].length>4?v.map(mid):null}); };
+    const pix=todo.subarray(0,b), add=(fx,fy)=>{ const q=pos(fx,fy); if(q[0]<-1||q[0]>PL+1||q[1]<-1.5||q[1]>PW+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) return; out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:shirtOf(f,fx-eh*.16,fx+eh*.16,fy-eh*.8,fy-eh*.52,p=>f.players[p])}); };
     const n=w>eh*.8?Math.min(4,Math.max(2,Math.round(w/(eh*.5)))):1, foot=(a,z)=>{ let low=y0, sx=0, k=0; for(const p of pix){ const x=p%W; if(x>=a&&x<z){ const y=(p-x)/W; if(y>low) low=y; } } for(const p of pix){ const x=p%W, y=(p-x)/W; if(x>=a&&x<z&&y>low-eh*.18){ sx+=x; k++; } } return [k?sx/k:(a+z)/2,low]; };
     for(let i=0;i<n;i++){ const [fx,fy]=foot(x0+w*i/n,x0+w*(i+1)/n+.01); add(fx,fy); if(n===1&&h>eh*1.55) add((x0+x1)/2,y0+eh); } }
-  for(const [x,y,eh] of wide){ const q=proj(I,x/W,y/H), v=[[],[],[]]; if(q[1]<0||q[1]>PW+1||q[0]<-1||q[0]>PL+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) continue;
-    for(let Y=Math.round(y-eh*.8);Y<y-eh*.52;Y++) for(let X=Math.round(x-eh*.13);X<=x+eh*.13;X++) if(X>=0&&X<W&&Y>=0&&f.players[Y*W+X]) for(let k=0;k<3;k++) v[k].push(data[(Y*W+X)*4+k]); out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:v[0].length>4?v.map(a=>a.sort((p,q)=>p-q)[a.length>>1]):null}); }
+  for(const [x,y,eh] of wide){ const q=proj(I,x/W,y/H); if(q[1]<0||q[1]>PW+1||q[0]<-1||q[0]>PL+1||out.some(o=>Math.hypot(o.x-q[0],o.y-q[1])<.9)) continue;
+    out.push({s:eh,x:clamp(q[0],0,PL),y:clamp(q[1],0,PW),c:shirtOf(f,x-eh*.13,x+eh*.13,y-eh*.8,y-eh*.52,p=>f.players[p])}); }
   const c=out.filter(p=>p.c), D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); let col=['#FF3B30','#FFFFFF']; if(c.length>3){ let far=0,K=[c[0].c,c[1].c]; c.forEach((a,i)=>c.forEach((b,j)=>{ if(j<=i) return; const near=q=>c.filter(p=>D(p.c,q)<45).length, d=D(a.c,b.c)*Math.sqrt(Math.min(near(a.c),near(b.c))); if(d>far){ far=d; K=[a.c,b.c]; } }));
     for(let r=0;r<12;r++){ const S=[[],[]]; c.forEach(p=>{ const a=D(p.c,K[0]), b=D(p.c,K[1]); p.t=a<b?0:1; p.d=Math.min(a,b); }); const med=c.map(p=>p.d).sort((a,b)=>a-b)[c.length>>1], lim=Math.max(58,med*2.6); c.forEach(p=>{ const goal=Math.min(p.x,PL-p.x)<9&&Math.abs(p.y-34)<14; if(p.d>lim*(p.s<48?1.8:1)*(goal?.6:1)) p.t=2; else S[p.t].push(p.c); }); K=K.map((k,i)=>S[i].length?[0,1,2].map(q=>S[i].reduce((s,v)=>s+v[q],0)/S[i].length):k); }
-    col=K.map(k=>{ const mx=Math.max(...k), mn=Math.min(...k), s=mx-mn>35?Math.min(2.2,235/mx):mx>120?245/mx:1; return '#'+k.map(v=>Math.round(Math.min(255,(mx-mn>35?(v-mn*.45)*1.15:v)*s)).toString(16).padStart(2,'0')).join('').toUpperCase(); }); }
-  return {pl:out.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),p.t??2]),col:[...col,'#FFD60A']}; }
+    f.raw=K; col=K.map(trueColor); if(col[0]===col[1]) col[1]=col[0]==='#F4F5F7'?'#C9CDD6':'#3A3D45'; }
+  return {pl:out.map(p=>{ const q=[+p.x.toFixed(1),+p.y.toFixed(1),p.t??2]; if(q[2]===2&&p.c) q.push('',trueColor(p.c)); return q; }),col:[...col,'#FFD60A']}; } // [x, y, team, naam, eigen kleur]
 
 /* ---------- tonen ---------- */
 const shownDrawing=s=> DR.on&&DR.surf===s ? DR.cur : s.hold ? s.hold.d : s.video.paused ? drawingAt(s.tl(),s.video.currentTime) : null;
 function paintSurface(s){
+  if(s.field) return paintField(s);
   const dpr=window.devicePixelRatio||1, w=s.box.clientWidth, h=s.box.clientHeight, W=Math.round(w*dpr), H=Math.round(h*dpr), g=s.g;
   if(s.canvas.width!==W||s.canvas.height!==H){ s.canvas.width=W; s.canvas.height=H; }
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
   const d=shownDrawing(s), R=videoRect(s), on=DR.on&&DR.surf===s; R.g=g; clock=!on&&(s.hold||!d)?performance.now()/1000:.35;
   if(!d){ const f=followersAt(s.tl(),s.video.currentTime); if(f.length) paintStrokes(g,f,R,null); return; }
   if(on&&DR.cal) return paintCal(g,R);
-  paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:d.strokes, R, maskOf(d));
-  paintMini(g,d,R);
-  if(on&&DR.sel){ if(['text','move','pen'].includes(DR.sel.tool)||DR.sel.smooth){ g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.stroke(shapePath(g,DR.sel,R)); g.setLineDash([]); }
+  const show=boardAlpha(s,d,on); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:d.strokes, R, maskOf(d));
+  paintMini(g,d,R,on,show);
+  if(on) paintSel(g,R); }
+function paintSel(g,R){
+  if(DR.sel){ if(['text','move','pen'].includes(DR.sel.tool)||DR.sel.smooth){ g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.stroke(shapePath(g,DR.sel,R)); g.setLineDash([]); }
     handlesOf(DR.sel,R).forEach(k=>{ g.beginPath(); g.arc(k.p[0],k.p[1],k.bend?6:8,0,Math.PI*2); g.fillStyle=k.bend?'#4f8cff':'#fff'; g.strokeStyle=k.bend?'#fff':'#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function drawTick(s){ // elke beeldverversing: alleen opnieuw tekenen als er iets veranderd is
-  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment')?performance.now()/33|0:0:t&&t.drawings&&t.drawings.some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth].join('|');
+  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&(d.board&&d.board.show==='full'&&d.strokes.length||d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment'))?performance.now()/33|0:0:t&&t.drawings&&t.drawings.some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth].join('|');
   if(s.dirty||key!==s.shown){ const fresh=d&&!DR.on&&!s.shown.startsWith(d.id+'|'); s.shown=key; s.dirty=false; paintSurface(s);
     if(fresh&&s.canvas.animate) s.canvas.animate([{opacity:0},{opacity:1}],{duration:220}); } }
 
@@ -1576,19 +1618,19 @@ const COLORS=['#FFD60A','#FFFFFF','#FF3B30','#0A84FF','#30D158','#111111'];
 const drawBar=$('#drawBar');
 drawBar.innerHTML=`<div class="dgrip" id="dSwap" role="button" aria-label="Balk verplaatsen"><i></i></div>
   <div class="dtools">${TOOLS.map(([id,n,i])=>`<button class="dtool" data-tool="${id}">${i}<span>${n}</span></button>`).join('')}</div>
-  <div class="dctx" id="dCtx"><span class="dseg" id="dParts"><button data-part="line">Lijnen</button><button data-part="node">Rondjes</button></span><span class="dseg" id="dShapes">${[['quad','Vierkant'],['oval','Rond'],['free','Eigen vorm']].map(([k,n])=>`<button data-shape="${k}">${n}</button>`).join('')}</span>
+  <div class="dctx" id="dCtx"><span class="dseg" id="dParts"><button data-part="line">Lijn</button><button data-part="node">Rondjes</button><button data-part="fill">Vulling</button></span><span class="dseg" id="dShapes">${[['quad','Vierkant'],['oval','Rond'],['free','Eigen vorm']].map(([k,n])=>`<button data-shape="${k}">${n}</button>`).join('')}</span>
     <span id="dKinds"></span>
     <span class="dcols">${COLORS.map(c=>`<button class="dcol" data-col="${c}" style="background:${c}" aria-label="Kleur"></button>`).join('')}<label class="dpick" aria-label="Eigen kleur"><input type="color" id="dPick" value="#FF9500"></label></span>
     <label class="dsl"><span id="dWn">Dikte</span><input type="range" id="dW" min="0" max="6" step="0.1"></label><label class="dsl" id="dFillL"><span>Vulling <b id="dFillV"></b></span><input type="range" id="dFill" min="0" max="1" step="0.02"></label>
     <label class="dsl" id="dTolL"><span>Gras</span><input type="range" id="dTol" min="1" max="12" step="0.5"></label>
-    <button class="dtog" id="dDash">Stippellijn</button><button class="dtog" id="dBack">Achter spelers</button><button class="dtog" id="dText">Wijzig tekst</button><button class="dtog" id="dTrack">Volg speler</button><label class="dsl" id="dTrL"><span>Volgtijd <b id="dTrV"></b></span><input type="range" id="dTrS" min="1" max="10" step="0.5"></label><span id="dTip"></span></div>
+    <button class="dtog" id="dArr">Pijl erbij</button><button class="dtog" id="dDash">Stippellijn</button><button class="dtog" id="dBack">Achter spelers</button><button class="dtog" id="dText">Wijzig tekst</button><button class="dtog" id="dTrack">Volg speler</button><label class="dsl" id="dTrL"><span>Volgtijd <b id="dTrV"></b></span><input type="range" id="dTrS" min="0.5" max="20" step="0.5"></label><span id="dTip"></span></div>
   <div class="dacts"><button class="dact" id="dUndo">${ico('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12"  transform="translate(0 -3)"/>',20)}<span>Ongedaan</span></button><button class="dact" id="dRedo">${ico('<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12"  transform="translate(0 -3)"/>',20)}<span>Opnieuw</span></button><button class="dact" id="dDel">${ico('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/>',20)}<span>Wis alles</span></button>
     <span class="dhold"><span>Pauze</span><button id="dMin" aria-label="Korter">−</button><b id="dHold"></b><button id="dPlus" aria-label="Langer">＋</button></span>
     <button class="dact" id="dBoard">${ico('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>',20)}<span>2D-bord</span></button><button class="dact" id="dSave">${ico('<path d="M12 15V4M8 7.5L12 4l4 3.5M7 11H5v9h14v-9h-2"/>',20)}<span>Deel foto</span></button><button class="primary" id="dDone">Klaar</button></div>`;
 const TIPS={arrow:'Sleep aan een blauw bolletje voor een bocht', line:'Sleep aan een blauw bolletje voor een bocht', chain:'Tik speler voor speler aan', move:'Pak een speler op en sleep hem naar de nieuwe plek', select:'Tik een vorm aan om hem aan te passen', ring:'Tik op een speler, de markering klikt vast op zijn voeten', spot:'Tik op een speler', text:'Tik waar de tekst moet komen'};
 // welke eigenschap een knop aanpast: bij een linie apart voor de lijnen en de rondjes
-const styleKey=k=>(DR.sel?DR.sel.tool:DR.tool)==='chain'&&DR.part==='node'?({color:'nc',w:'nw'}[k]||k):k;
-const styleOf=(st,k)=>{ const q=styleKey(k), v=st[q]; return v??(q==='nc'?st.color:q==='nw'||q==='w'?2:undefined); };
+const styleKey=k=>{ const t=DR.sel?DR.sel.tool:DR.tool; return t==='chain'&&DR.part==='node'?({color:'nc',w:'nw'}[k]||k):t==='zone'&&DR.part==='fill'&&k==='color'?'fc':k; };
+const styleOf=(st,k)=>{ const q=styleKey(k), v=st[q]; return v??(q==='nc'||q==='fc'?st.color:k==='color'?DR.color:q==='nw'||q==='w'?2:undefined); };
 let thumbs='';
 function kindRow(list, now, col, fill){ const key=list.map(k=>k[0]).join()+col+fill; const box=$('#dKinds');
   if(thumbs!==key){ thumbs=key; box.innerHTML=list.map(([k,n])=>`<button class="dkind" data-kind="${k}"><canvas width="132" height="104"></canvas><span>${n}</span></button>`).join('');
@@ -1606,23 +1648,25 @@ function drawUI(){
   drawBar.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===DR.tool)); drawBar.querySelectorAll('[data-col]').forEach(b=>b.classList.toggle('on',b.dataset.col===col));
   $('#dPick').parentNode.classList.toggle('on',!COLORS.includes(col)); if(!COLORS.includes(col)) $('#dPick').value=col;
   const line=!['select','text','move'].includes(kind), fill=kind==='text'?st.tfill??1:st.fill??.28;
-  has('#dParts',kind==='chain'); drawBar.querySelectorAll('[data-part]').forEach(b=>b.classList.toggle('on',b.dataset.part===DR.part));
+  const inner=kind==='zone'&&DR.part==='fill', arrow=kind==='move'&&(DR.sel?DR.sel.arr:S.settings.moveArrow), field=DR.surf&&DR.surf.field;
+  has('#dParts',kind==='chain'||kind==='zone'); drawBar.querySelectorAll('[data-part]').forEach(b=>{ const p=b.dataset.part; b.classList.toggle('hidden',p==='node'?kind!=='chain':p==='fill'&&kind!=='zone'); b.classList.toggle('on',p===(node?'node':inner?'fill':'line')); });
   has('#dShapes',kind==='zone'&&!DR.sel); drawBar.querySelectorAll('[data-shape]').forEach(b=>b.classList.toggle('on',b.dataset.shape===DR.shape));
-  has('#dKinds',kind==='ring'||node); if(node) kindRow(NODES,st.node||'ring',col,fill); else if(kind==='ring') kindRow(KINDS,st.kind||'ring',col,fill); drawBar.querySelector('.dcols').classList.toggle('hidden',kind==='move'||kind==='select');
-  $('#dWn').textContent=kind==='text'||kind==='move'||node?'Grootte':'Dikte'; $('#dW').parentNode.classList.toggle('hidden',kind==='select'||(kind==='move'&&!DR.sel)); $('#dW').max=kind==='text'?14:6; $('#dW').value=kind==='move'?((DR.sel||{k:1}).k-.4)/.3:styleOf(st,'w');
-  has('#dFillL',kind==='zone'||kind==='ring'||kind==='text'||node); $('#dFill').value=fill; $('#dFillV').textContent=fill<.01?'geen':Math.round(fill*100)+'%';
-  has('#dDash',line&&!node); cls('#dDash',st.dash); has('#dBack',line&&kind!=='spot'); cls('#dBack',st.back); has('#dTolL',line&&kind!=='spot'&&st.back); if(DR.cur) $('#dTol').value=DR.cur.tol||TOL; has('#dText',!!DR.sel&&(kind==='text'||DR.sel.kind==='name'));
-  const end=DR.sel?trackEnd(DR.sel):0; has('#dTrack',DR.sel&&man); cls('#dTrack',end); $('#dTrack').textContent=end?'Volgt '+secs(+end.toFixed(1)):'Volg speler'+(kind==='chain'?'s':''); has('#dTrL',DR.sel&&man&&!end); $('#dTrS').value=S.settings.trackSecs||4; $('#dTrV').textContent=secs(S.settings.trackSecs||4);
-  $('#dTip').textContent=kind==='zone'?(DR.sel?(DR.sel.shape==='free'&&!DR.sel.smooth?'Tik voor nog een hoek':''):DR.shape==='free'?'Teken de vorm in één keer, of tik de hoeken aan':'Sleep over het veld'):DR.sel&&kind!=='chain'&&!TIPS[kind]?.startsWith('Sleep')?'':TIPS[kind]||'';
+  has('#dKinds',kind==='ring'||node); if(node) kindRow(NODES,st.node||'ring',col,fill); else if(kind==='ring') kindRow(KINDS,st.kind||'ring',col,fill); drawBar.querySelector('.dcols').classList.toggle('hidden',(kind==='move'&&!arrow)||kind==='select');
+  $('#dWn').textContent=kind==='text'||kind==='move'||node?'Grootte':'Dikte'; $('#dW').parentNode.classList.toggle('hidden',kind==='select'||inner||(kind==='move'&&!DR.sel)); $('#dW').max=kind==='text'?14:6; $('#dW').value=kind==='move'?((DR.sel||{k:1}).k-.4)/.3:styleOf(st,'w');
+  has('#dFillL',inner||kind==='ring'||kind==='text'||node); $('#dFill').value=fill; $('#dFillV').textContent=fill<.01?'geen':Math.round(fill*100)+'%';
+  has('#dArr',kind==='move'); cls('#dArr',arrow); has('#dDash',(line&&!node&&!inner)||arrow); cls('#dDash',st.dash); has('#dBack',line&&kind!=='spot'&&!field); cls('#dBack',st.back); has('#dTolL',line&&kind!=='spot'&&st.back&&!field); if(DR.cur) $('#dTol').value=DR.cur.tol||TOL; has('#dText',!!DR.sel&&(kind==='text'||DR.sel.kind==='name'));
+  const end=DR.sel?trackEnd(DR.sel):0; has('#dTrack',DR.sel&&man&&!field); cls('#dTrack',end); $('#dTrack').textContent=end?'Volgt '+secs(+end.toFixed(1)):'Volg speler'+(kind==='chain'?'s':''); has('#dTrL',DR.sel&&man&&!field); { const v=end?Math.round(end*2)/2:S.settings.trackSecs||4; $('#dTrS').value=v; $('#dTrV').textContent=secs(v); }
+  $('#dTip').textContent=field&&kind==='select'?'Sleep een speler, de bal of een vorm':kind==='zone'?(DR.sel?(DR.sel.shape==='free'&&!DR.sel.smooth?'Tik voor nog een hoek':''):DR.shape==='free'?'Teken de vorm in één keer, of tik de hoeken aan':'Sleep over het veld'):DR.sel&&kind!=='chain'&&!TIPS[kind]?.startsWith('Sleep')?'':TIPS[kind]||'';
   $('#dDel span').textContent=DR.sel?'Wis deze':'Wis alles'; $('#dUndo').disabled=!DR.undo.length; $('#dRedo').disabled=!DR.redo.length; if(DR.cur) $('#dBoard').classList.toggle('on',!!DR.cur.board);
-  if(DR.cur) $('#dHold').textContent=holdOf(DR.cur)?secs(holdOf(DR.cur)):'uit'; if(DR.surf) DR.surf.dirty=true; drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
+  if(DR.cur) $('#dHold').textContent=holdOf(DR.cur)?secs(holdOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
 const paintRange=e=>e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%');
 drawBar.addEventListener('input',e=>{ if(e.target.type==='range') paintRange(e.target); });
-const snap=()=>JSON.stringify(DR.cur.strokes);
+const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames}:DR.cur.strokes); };
+function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
 function remember(before){ if(before!==snap()){ DR.undo.push(before); DR.redo=[]; } drawUI(); }
 function change(fn){ const b=snap(); fn(); remember(b); }
-function history(from,to){ if(!from.length) return; to.push(snap()); DR.cur.strokes=JSON.parse(from.pop()); DR.sel=null; drawUI(); }
-drawBar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ DR.tool=b.dataset.tool; DR.sel=null; drawUI(); });
+function history(from,to){ if(!from.length) return; to.push(snap()); unsnap(from.pop()); DR.sel=null; drawUI(); }
+drawBar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ DR.tool=b.dataset.tool; DR.sel=null; if(DR.surf.field) DR.surf.field.sel=-1; drawUI(); });
 drawBar.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{ DR.part=b.dataset.part; drawUI(); });
 const setStyle=(k,v)=>{ k=styleKey(k); DR[k]=v; if(DR.sel) change(()=>{ DR.sel[k]=v; }); else drawUI(); };
 drawBar.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setStyle('color',b.dataset.col));
@@ -1632,25 +1676,28 @@ const both=(k,v)=>{ k=styleKey(k); DR[k]=v; if(DR.sel) DR.sel[k]=v; };
 slide('#dW',v=>{ if(DR.sel&&DR.sel.tool==='move') DR.sel.k=.4+.3*v; else both('w',+v); }); slide('#dPick',v=>both('color',v.toUpperCase()));
 slide('#dFill',v=>{ both((DR.sel?DR.sel.tool:DR.tool)==='text'?'tfill':'fill',+v); $('#dFillV').textContent=v<.01?'geen':Math.round(v*100)+'%'; });
 let tolT=0; $('#dTol').oninput=e=>{ DR.cur.tol=+e.target.value; clearTimeout(tolT); tolT=setTimeout(()=>{ if(DR.on&&DR.frame) makeMask(DR.cur,DR.frame); },80); };
-$('#dTrS').oninput=e=>{ S.settings.trackSecs=+e.target.value; $('#dTrV').textContent=secs(S.settings.trackSecs); }; $('#dTrS').onchange=()=>saveSettings();
+slide('#dTrS',v=>{ S.settings.trackSecs=+v; $('#dTrV').textContent=secs(+v); if(DR.sel&&DR.sel.tr) DR.sel.trLen=+v; }); // korter: meteen; langer dan gevolgd: verder zoeken
+$('#dTrS').addEventListener('change',()=>{ saveSettings(); const st=DR.sel; if(st&&st.tr&&S.settings.trackSecs>trackFull(st)+.3) trackSel(); });
 $('#dBack').onclick=()=>{ const v=!(DR.sel||DR).back; setStyle('back',v); if(v&&DR.frame&&!DR.frame.players) toast('Geen gras herkend in dit beeld, de tekening komt vóór de spelers'); };
 $('#dText').onclick=async()=>{ const st=DR.sel, n=await prompt2(st.tool==='text'?'Tekst in beeld':'Naam of rugnummer',st.text||''); if(n&&DR.on) change(()=>{ st.text=n; }); };
 $('#dDash').onclick=()=>setStyle('dash',!(DR.sel||DR).dash);
+$('#dArr').onclick=()=>{ const v=!(DR.sel?DR.sel.arr:S.settings.moveArrow); S.settings.moveArrow=v; saveSettings(); if(DR.sel) change(()=>{ DR.sel.arr=v; }); else drawUI(); };
 $('#dUndo').onclick=()=>history(DR.undo,DR.redo);
 $('#dRedo').onclick=()=>history(DR.redo,DR.undo);
 $('#dDel').onclick=()=>change(()=>{ DR.cur.strokes=DR.sel?DR.cur.strokes.filter(s=>s!==DR.sel):[]; DR.sel=null; if(!DR.cur.strokes.length) DR.cur.keep=false; });
 const setHold=d=>{ const h=clamp(Math.round((holdOf(DR.cur)+d)*2)/2,0,30); DR.cur.hold=h; DR.cur.keep=h>0; if(h){ S.settings.drawHold=h; saveSettings(); } drawUI(); };
 $('#dMin').onclick=()=>setHold(-.5); $('#dPlus').onclick=()=>setHold(.5);
 $('#dDone').onclick=()=>stopDrawing(true);
-$('#dTrack').onclick=async()=>{ const st=DR.sel, s=DR.surf, d=DR.cur; if(!st) return; if(st.tr) return change(()=>{ delete st.tr; });
+$('#dTrack').onclick=()=>{ const st=DR.sel; if(!st) return; if(st.tr) return change(()=>{ delete st.tr; delete st.trLen; }); trackSel(); };
+async function trackSel(){ const st=DR.sel, s=DR.surf, d=DR.cur; if(DR.busy) return;
   const job={}; DR.busy=job; const bg=document.createElement('div'); bg.className='dbusy'; bg.innerHTML='<div><b>Speler volgen…</b><i><u></u></i><button class="small">Stop</button></div>'; s.box.parentNode.appendChild(bg); $('button',bg).onclick=()=>{ job.stop=true; }; job.say=k=>{ $('u',bg).style.width=k*100+'%'; };
   let tr=null; try{ tr=await followPlayers(s.video,d.t,st.tool==='chain'?st.pts:[st.pts[0]],S.settings.trackSecs||4,(d.tol||TOL)/100,job); }catch(e){ console.error(e); } bg.remove(); DR.busy=null; if(Math.abs(s.video.currentTime-d.t)>.002) s.video.currentTime=d.t;
   if(DR.cur!==d) return; if(!tr||!tr.some(Boolean)) return toast('De speler is niet te volgen. Zet de markering op zijn voeten en probeer het opnieuw.');
-  change(()=>{ st.tr=tr; }); const e=trackEnd(st), want=S.settings.trackSecs||4, lost=tr.filter(a=>!a).length; toast(e<want-.3?`Gevolgd tot ${secs(+e.toFixed(1))}, daarna was de speler niet meer te vinden`:lost?`${tr.length-lost} van de ${tr.length} spelers gevolgd`:`Speler ${secs(+e.toFixed(1))} gevolgd`); };
+  change(()=>{ st.tr=tr; delete st.trLen; }); const e=trackEnd(st), want=S.settings.trackSecs||4, lost=tr.filter(a=>!a).length; toast(e<want-.3?`Gevolgd tot ${secs(+e.toFixed(1))}, daarna was de speler niet meer te vinden`:lost?`${tr.length-lost} van de ${tr.length} spelers gevolgd`:`Speler ${secs(+e.toFixed(1))} gevolgd`); }
 
 /* ---------- plek van de balk: sleep aan het greepje naar een rand, of tik voor de volgende rand ---------- */
 const DOCKS=['bottom','right','top','left'];
-function dock(){ const d=DOCKS.includes(S.settings.drawDock)?S.settings.drawDock:'bottom', box=DR.surf&&DR.surf.box; drawBar.className=(drawBar.classList.contains('hidden')?'hidden ':'')+'d-'+d; drawBar.style.cssText='';
+function dock(){ const d=DOCKS.includes(S.settings.drawDock)?S.settings.drawDock:'bottom', box=DR.surf&&DR.surf.box; drawBar.className=(drawBar.classList.contains('hidden')?'hidden ':'')+'d-'+d; drawBar.style.cssText=''; if(DR.surf&&DR.surf.field) return DR.surf.field.place(d);
   if(box){ box.style.marginRight=DR.on&&d==='right'?'236px':''; box.style.marginLeft=DR.on&&d==='left'?'236px':''; DR.surf.dirty=true; } } // aan de zijkant schuift het beeld op, zodat alles zichtbaar blijft
 { const h=$('#dSwap'); let g=null; h.addEventListener('pointerdown',e=>{ e.preventDefault(); h.setPointerCapture(e.pointerId); g={x:e.clientX,y:e.clientY,far:false}; });
   h.addEventListener('pointermove',e=>{ if(!g) return; const dx=e.clientX-g.x, dy=e.clientY-g.y; if(Math.hypot(dx,dy)>8) g.far=true; if(g.far) drawBar.style.translate=`${dx}px ${dy}px`; });
@@ -1658,17 +1705,32 @@ function dock(){ const d=DOCKS.includes(S.settings.drawDock)?S.settings.drawDock
   h.addEventListener('pointercancel',()=>{ g=null; dock(); }); }
 
 /* ---------- 2D-bord ---------- */
-// d.board = {m: veld naar beeld, pl: [[x,y,team]] in meters, col: kleuren per team, show: ''|'r'|'l'}
-function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0}=o||{}, mg=3.2, k=w/(PL+2*mg), h=k*(PW+2*mg), P=(x,y)=>[X+(x+mg)*k,Y+(PW+mg-y)*k];
+// d.board = {m: veld naar beeld, pl: [[x,y,team,naam,eigen kleur]] in meters, col: kleuren per team, strokes: tekeningen op het bord, show: ''|'box'|'full', box: [x,y,breedte] in het beeld}
+// team 0 en 1 = de elftallen, 2 = overig (keeper, scheidsrechter), 3 = de bal
+const MG=3.2, FA=(PL+2*MG)/(PW+2*MG), toBoard=(x,y)=>[(x+MG)/(PL+2*MG),(PW+MG-y)/(PW+2*MG)], fromBoard=n=>[n[0]*(PL+2*MG)-MG,PW+MG-n[1]*(PW+2*MG)];
+function linkChain(st,pl,again){ // een linie zit vast aan spelers en loopt met ze mee; again = opnieuw de dichtstbijzijnde spelers zoeken
+  if(st.tool!=='chain') return; st.pts=st.pts.map(p=>{ let k=p[3]??-1; if(again){ const [x,y]=fromBoard(p); let z=3; k=-1; pl.forEach((q,i)=>{ const v=Math.hypot(q[0]-x,q[1]-y); if(q[2]!==3&&v<z){ z=v; k=i; } }); } return pl[k]?[...toBoard(pl[k][0],pl[k][1]).map(v=>+v.toFixed(4)),.075,k]:[p[0],p[1],.05]; }); }
+function paintBoard(g, X, Y, w, b, o){ const {view,sel=-1,round=0,layers=[[b.strokes||[],1]],trail}=o||{}, k=w/(PL+2*MG), h=k*(PW+2*MG), P=(x,y)=>[X+(x+MG)*k,Y+(PW+MG-y)*k], R={x:X,y:Y,w,h,flat:true,g};
   g.save(); g.beginPath(); g.roundRect(X,Y,w,h,round); g.clip(); g.fillStyle='#2f6b3a'; g.fillRect(X,Y,w,h); for(let i=0;i<20;i+=2){ g.fillStyle='rgba(255,255,255,.045)'; g.fillRect(P(i*5.25,0)[0],Y,5.25*k,h); }
   if(view&&view.length>2){ g.fillStyle='rgba(255,255,255,.1)'; g.beginPath(); view.forEach((p,i)=>{ const q=P(p[0],p[1]); i?g.lineTo(...q):g.moveTo(...q); }); g.closePath(); g.fill(); }
   g.strokeStyle='rgba(255,255,255,.88)'; g.lineWidth=Math.max(1,k*.16); g.lineJoin='round'; FPOLY.forEach(l=>{ g.beginPath(); l.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p))); g.stroke(); });
   g.fillStyle='rgba(255,255,255,.88)'; [[52.5,34],[11,34],[94,34]].forEach(p=>{ g.beginPath(); g.arc(...P(...p),k*.3,0,TAU); g.fill(); });
-  const r=k*(o&&o.big?1.55:1.9); b.pl.forEach(([x,y,t],i)=>{ const [u,v]=P(x,y), c=b.col[t]||'#FFD60A'; g.save(); g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=r*.5; g.shadowOffsetY=r*.18; const l=g.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r); l.addColorStop(0,mix(c,'#FFFFFF',.4)); l.addColorStop(1,c); g.fillStyle=l; g.beginPath(); g.arc(u,v,r,0,TAU); g.fill(); g.shadowColor='transparent';
-    g.lineWidth=Math.max(1,r*.16); g.strokeStyle=textColor(c)==='#fff'?'rgba(255,255,255,.95)':'rgba(20,22,26,.8)'; g.stroke(); if(i===sel){ g.strokeStyle='#4f8cff'; g.lineWidth=r*.3; g.beginPath(); g.arc(u,v,r*1.5,0,TAU); g.stroke(); } g.restore(); });
-  g.restore(); return {k,mg,h}; }
+  const draw=over=>layers.forEach(([l,a])=>{ if(a<=.01) return; g.save(); g.globalAlpha=a; [...l.filter(s=>s.tool==='zone'),...l.filter(s=>s.tool!=='zone')].forEach(s=>{ if((s.tool==='text')===over) paintStroke(g,s,R); }); g.restore(); });
+  draw(false); // vlakken, linies en pijlen onder de spelers, tekst erboven
+  if(trail){ g.setLineDash([k*.9,k*.9]); g.lineWidth=k*.35; g.strokeStyle='rgba(255,255,255,.5)'; b.pl.forEach((p,i)=>{ const q=trail[i]; if(q&&Math.hypot(q[0]-p[0],q[1]-p[1])>1){ g.beginPath(); g.moveTo(...P(q[0],q[1])); g.lineTo(...P(p[0],p[1])); g.stroke(); } }); g.setLineDash([]); }
+  const rr=k*(o&&o.big?1.55:1.9); b.pl.map((p,i)=>[p,i]).sort((a,b)=>(a[0][2]===3)-(b[0][2]===3)).forEach(([[x,y,t,name,own],i])=>{ const [u,v]=P(x,y), ball=t===3, r=ball?rr*.58:rr, c=ball?'#FFFFFF':t===2&&own||b.col[t]||'#FFD60A', ink=textColor(c); g.save(); g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=r*.5; g.shadowOffsetY=r*.18; const l=g.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r); l.addColorStop(0,mix(c,'#FFFFFF',ink==='#fff'?.22:.4)); l.addColorStop(1,c); g.fillStyle=l; g.beginPath(); g.arc(u,v,r,0,TAU); g.fill(); g.shadowColor='transparent';
+    g.lineWidth=Math.max(1,r*.16); g.strokeStyle=ink==='#fff'?'rgba(255,255,255,.95)':'rgba(20,22,26,.8)'; g.stroke(); if(ball){ g.fillStyle='#16181c'; g.beginPath(); for(let q=0;q<5;q++) g.lineTo(u+Math.sin(q*TAU/5)*r*.45,v-Math.cos(q*TAU/5)*r*.45); g.closePath(); g.fill(); }
+    if(name){ const long=name.length>2, fs=r*(long?.95:1.12); g.font=`700 ${fs}px -apple-system,"Helvetica Neue",Arial,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; if(long){ g.shadowColor='rgba(0,0,0,.8)'; g.shadowBlur=fs*.3; g.fillStyle='#fff'; g.fillText(name,u,v+r+fs*.75); g.shadowColor='transparent'; } else { g.fillStyle=ink; g.fillText(name,u,v+fs*.05); } }
+    if(i===sel){ g.strokeStyle='#4f8cff'; g.lineWidth=r*.3; g.beginPath(); g.arc(u,v,r*1.5,0,TAU); g.stroke(); } g.restore(); });
+  draw(true); g.restore(); return {k,h}; }
+function miniRect(b,R,editing){ const show=b.show==='l'||b.show==='r'?'box':b.show; if(!show||(show==='full'&&!editing)) return null; const k=R.w/FA/R.h, q=b.box||[b.show==='l'?.014:1-.27-.014,1-.27*k-.02,.27]; b.box=q; return {x:R.x+q[0]*R.w,y:R.y+q[1]*R.h,w:q[2]*R.w,h:q[2]*R.w/FA}; }
+// 'groot' vult de pauze. Staan er ook tekeningen op het beeld, dan zie je eerst het beeld en de tweede helft het bord.
+function boardAlpha(s,d,on){ if(on||!d.board||d.board.show!=='full') return 0; if(!d.strokes.length) return 1; if(!s.hold) return 0; const len=holdOf(d)*1000, t=len-(s.hold.until-performance.now()); return clamp((t-len/2)/350+.5,0,1); }
+function paintMini(g,d,R,on,full){ const b=d.board; if(!b) return;
+  if(full>0){ g.save(); g.globalAlpha=full; g.fillStyle='#16351d'; g.fillRect(R.x,R.y,R.w,R.h); const w=Math.min(R.w,R.h*FA); if(full<1){ const c=layer('board',g); paintBoard(c,R.x+(R.w-w)/2,R.y+(R.h-w/FA)/2,w,b,{big:true}); stamp(g,c); } else paintBoard(g,R.x+(R.w-w)/2,R.y+(R.h-w/FA)/2,w,b,{big:true}); g.restore(); return; }
+  const q=miniRect(b,R,on); if(!q) return; const {x,y,w,h}=q; g.save(); g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=w*.05; g.fillStyle='#2f6b3a'; g.beginPath(); g.roundRect(x,y,w,h,w*.03); g.fill(); g.restore(); paintBoard(g,x,y,w,b,{round:w*.03});
+  if(on){ if(b.show==='full'){ g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(x,y,w,24); g.fillStyle='#fff'; g.font='600 13px -apple-system,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('Groot bij de pauze',x+w/2,y+12); } [[x,y],[x+w,y+h]].forEach(p=>{ g.beginPath(); g.arc(p[0],p[1],8,0,TAU); g.fillStyle='#fff'; g.strokeStyle='#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function viewOf(M){ const I=inv3(M), out=[]; [[0,1],[1,1],[1,0],[0,0]].forEach(([u,v],i)=>{ for(let k=0;k<50;k++){ const y=v===0?k/50:v, q=proj(I,u,y); if(proj(M,q[0],q[1])[2]>0&&q[1]<PW+30){ out.push([clamp(q[0],-3,PL+3),clamp(q[1],-3,PW+3)]); break; } } }); return out; }
-function paintMini(g,d,R){ const b=d.board; if(!b||!b.show) return; const w=R.w*.27, m=R.w*.014, h=w*(PW+6.4)/(PL+6.4), x=b.show==='l'?R.x+m:R.x+R.w-w-m, y=R.y+R.h-h-m; g.save(); g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=w*.05; g.fillStyle='#2f6b3a'; g.beginPath(); g.roundRect(x,y,w,h,w*.03); g.fill(); g.restore(); paintBoard(g,x,y,w,b,{round:w*.03}); }
 // stap 1: het veld op de lijnen leggen
 const PRESETS=[['Zestien links',[[16.5,13.84],[16.5,54.16],[0,54.16],[0,13.84]],[52.5,30,15,12,34,.35,0]],['Middencirkel',[[52.5,24.85],[61.65,34],[52.5,43.15],[43.35,34]],[52.5,32,16,52.5,32,.15,0]],['Zestien rechts',[[88.5,13.84],[88.5,54.16],[105,54.16],[105,13.84]],[52.5,30,15,93,34,.35,0]],['Hele veld',[[0,0],[105,0],[105,68],[0,68]],[52.5,45,35,52.5,30,-.15,0]]];
 const calBar=document.createElement('div'); calBar.id='calBar'; calBar.className='hidden';
@@ -1682,27 +1744,81 @@ calBar.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{ usePreset(+b.da
 $('#calX',calBar).onclick=closeCal;
 $('#calSnap',calBar).onclick=()=>{ const c=DR.cal, li=findLines(DR.frame); if(!li||li.pts.length<60) return toast('Te weinig veldlijnen gevonden in dit beeld'); const mk=p=>quadM(c.src,[0,2,4,6].map(i=>[p[i],p[i+1]])), fn=cap=>p=>{ const M=mk(p); return M?fieldScore(li,M,cap):2; };
   let p=c.dst.flat(), z; for(const [cap,st] of [[26,.02],[12,.01],[5,.004],[3,.001]]) [p,z]=polish(p,p.map(()=>st),fn(cap)); c.dst=[0,2,4,6].map(i=>[p[i],p[i+1]]); c.M=mk(p); calSay(1-fieldScore(li,c.M,5)/2>.6?'Vastgeklikt op de lijnen. Klopt het? Tik dan op Zoek spelers.':'Dit past nog niet goed. Sleep de bolletjes dichter bij de lijnen en probeer het nog eens.'); DR.surf.dirty=true; };
-$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'r'}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
+$('#calOk',calBar).onclick=()=>{ const M=DR.cal.M, r=playersOnPitch(DR.frame,M)||{pl:[],col:['#FF3B30','#FFFFFF','#FFD60A']}, old=DR.cur.board; DR.cur.board={m:M.map(v=>+v.toPrecision(7)),pl:r.pl,col:r.col,show:old?old.show:'box',box:old&&old.box||S.settings.boardBox,strokes:old&&old.strokes||[]}; closeCal(); openBoard(r.pl.length?`${r.pl.length} spelers gevonden`:'Geen spelers gevonden, voeg ze zelf toe'); };
 $('#dBoard').onclick=()=>{ const d=DR.cur, f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(d.board) return openBoard(); if(!f.players) return toast('Geen gras herkend in dit beeld');
   toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.58?r.M:null,true); },60); };
 function paintCal(g,R){ const {M,dst}=DR.cal; g.save(); g.beginPath(); g.rect(R.x,R.y,R.w,R.h); g.clip(); g.lineJoin='round';
   [['rgba(0,0,0,.45)',5],['#38d6ff',2.4]].forEach(([c,w])=>{ g.strokeStyle=c; g.lineWidth=w; FPOLY.forEach(l=>{ g.beginPath(); let on=false; l.forEach((p,i)=>{ const n=i?4:0, a=l[Math.max(0,i-1)]; for(let k=i?1:0;k<=n;k++){ const t=n?k/n:1, q=proj(M,a[0]+(p[0]-a[0])*t,a[1]+(p[1]-a[1])*t); if(q[2]<=0||Math.abs(q[0])>4||Math.abs(q[1])>4){ on=false; continue; } const u=R.x+q[0]*R.w, v=R.y+q[1]*R.h; on?g.lineTo(u,v):g.moveTo(u,v); on=true; } }); g.stroke(); }); });
   dst.forEach(p=>{ const q=toPx(p,R); g.beginPath(); g.arc(q[0],q[1],11,0,TAU); g.fillStyle='rgba(56,214,255,.3)'; g.strokeStyle='#fff'; g.lineWidth=2.5; g.fill(); g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.5,0,TAU); g.fillStyle='#fff'; g.fill(); }); g.restore(); }
-// stap 2: het bord zelf
-function openBoard(say){ const d=DR.cur, b=d.board, bg=document.createElement('div'); bg.id='board'; DR.surf.box.parentNode.appendChild(bg);
-  bg.innerHTML=`<div class="row"><b style="font-size:20px">2D-bord</b><span class="muted small" id="bdSay"></span><span class="spacer"></span><button class="small" id="bdCal">Veld bijstellen</button><button class="small danger" id="bdDel">Verwijder bord</button><button class="primary" id="bdOk">Klaar</button></div><div id="bdBox"><canvas></canvas></div>
-    <div class="row"><label class="bdc">Team A <input type="color" data-c="0"></label><label class="bdc">Team B <input type="color" data-c="1"></label><label class="bdc">Overig <input type="color" data-c="2"></label><button class="small" id="bdAdd">＋ Speler</button><button class="small" id="bdRm">Speler weg</button><span class="spacer"></span><span class="muted small">In beeld bij de pauze</span><span class="dseg">${[['','Uit'],['l','Links'],['r','Rechts']].map(([k,n])=>`<button data-show="${k}">${n}</button>`).join('')}</span></div>`;
-  const cv=$('canvas',bg), box=$('#bdBox',bg), view=viewOf(b.m); let sel=-1, geo, drag=null, ox=0, oy=0;
-  const paint=()=>{ const q=window.devicePixelRatio||1, w=box.clientWidth, h=box.clientHeight, W=Math.min(w,h*(PL+6.4)/(PW+6.4)); cv.width=w*q; cv.height=h*q; const g=cv.getContext('2d'); g.scale(q,q); ox=(w-W)/2; oy=(h-W*(PW+6.4)/(PL+6.4))/2; geo=paintBoard(g,ox,oy,W,b,{view,sel,round:14,big:true});
-    bg.querySelectorAll('[data-c]').forEach(i=>{ i.value=b.col[i.dataset.c].toLowerCase(); }); bg.querySelectorAll('[data-show]').forEach(x=>x.classList.toggle('on',x.dataset.show===(b.show||''))); $('#bdRm',bg).disabled=sel<0; const n=[0,1,2].map(t=>b.pl.filter(p=>p[2]===t).length); $('#bdSay',bg).textContent=(say?say+'. ':'')+`A ${n[0]}, B ${n[1]}, overig ${n[2]}. Sleep om te verplaatsen, tik om van team te wisselen.`; };
-  const at=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left-ox)/geo.k-geo.mg, PW+geo.mg-(e.clientY-r.top-oy)/geo.k]; };
-  cv.onpointerdown=e=>{ e.preventDefault(); const p=at(e); let k=-1, z=3.4; b.pl.forEach((q,i)=>{ const v=Math.hypot(q[0]-p[0],q[1]-p[1]); if(v<z){ z=v; k=i; } }); drag=k<0?null:{k,p,was:sel===k,far:false,o:b.pl[k].slice()}; sel=k; cv.setPointerCapture(e.pointerId); paint(); };
-  cv.onpointermove=e=>{ if(!drag) return; const p=at(e), dx=p[0]-drag.p[0], dy=p[1]-drag.p[1]; if(Math.hypot(dx,dy)>.8) drag.far=true; if(drag.far){ b.pl[drag.k][0]=+clamp(drag.o[0]+dx,-2,PL+2).toFixed(1); b.pl[drag.k][1]=+clamp(drag.o[1]+dy,-2,PW+2).toFixed(1); paint(); } };
-  cv.onpointerup=()=>{ if(drag&&!drag.far) b.pl[drag.k][2]=(b.pl[drag.k][2]+1)%3; drag=null; paint(); };
-  bg.querySelectorAll('[data-c]').forEach(i=>i.oninput=()=>{ b.col[i.dataset.c]=i.value.toUpperCase(); paint(); }); bg.querySelectorAll('[data-show]').forEach(x=>x.onclick=()=>{ b.show=x.dataset.show; paint(); });
-  $('#bdAdd',bg).onclick=()=>{ const t=sel>=0?b.pl[sel][2]:0; b.pl.push([52.5,34,t]); sel=b.pl.length-1; paint(); }; $('#bdRm',bg).onclick=()=>{ if(sel>=0){ b.pl.splice(sel,1); sel=-1; paint(); } };
-  const size=new ResizeObserver(paint); size.observe(box); const shut=()=>{ size.disconnect(); bg.remove(); if(DR.on) drawUI(); };
-  $('#bdOk',bg).onclick=shut; $('#bdDel',bg).onclick=()=>{ delete d.board; shut(); }; $('#bdCal',bg).onclick=async()=>{ if(!DR.frame) return; if(b.pl.length&&!await ask('Veld bijstellen','De spelers worden daarna opnieuw gezocht. Wat je zelf hebt verschoven gaat verloren.','Bijstellen')) return; shut(); openCal(b.m,false); }; paint(); }
+/* ---------- het 2D-veld als tekenvlak: voor het bord bij een stopmoment en voor losse animaties ---------- */
+// doc = {col, frames:[{pl,strokes}], secs}. Elke stap is een compleet veld; bij het afspelen lopen de spelers van stap naar stap.
+let fieldShut=null; const STEPHOLD=.5;
+function goFrame(F,i){ F.i=clamp(i,0,F.doc.frames.length-1); DR.cur=F.doc.frames[F.i]; DR.sel=null; DR.live=null; F.s.dirty=true; }
+const animLen=doc=>(doc.frames.length-1)*(doc.secs+STEPHOLD)+1.2;
+function animAt(doc,t){ const n=doc.frames.length-1, one=doc.secs+STEPHOLD, i=Math.min(n,Math.floor(t/one)); const k=i>=n?0:clamp((t-i*one-STEPHOLD)/doc.secs,0,1); return {i,k:k*k*(3-2*k)}; }
+function paintAnim(g,X,Y,w,doc,t,o){ const {i,k}=animAt(doc,t), a=doc.frames[i], b=doc.frames[i+1]; if(!b||!k) return paintBoard(g,X,Y,w,{pl:a.pl,strokes:a.strokes,col:doc.col},{big:true,...o});
+  const pl=a.pl.map((p,j)=>{ const q=b.pl[j]||p; return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,...p.slice(2)]; }), live=l=>l.map(s=>{ if(s.tool!=='chain') return s; const c={...s}; linkChain(c,pl); return c; }), both=s=>s.tool==='chain'&&b.strokes.some(q=>q.tool==='chain'&&q.pts.map(p=>p[3]).join()===s.pts.map(p=>p[3]).join());
+  paintBoard(g,X,Y,w,{pl,col:doc.col},{big:true,...o,layers:[[live(a.strokes.filter(both)),1],[live(a.strokes.filter(s=>!both(s))),1-k],[b.strokes.filter(s=>s.tool!=='chain'),clamp((k-.75)*4,0,1)]]}); }
+function paintField(s){ const F=s.field, dpr=window.devicePixelRatio||1, w=s.box.clientWidth, h=s.box.clientHeight, g=s.g, R=videoRect(s); R.g=g; clock=.35; if(s.canvas.width!==Math.round(w*dpr)||s.canvas.height!==Math.round(h*dpr)){ s.canvas.width=Math.round(w*dpr); s.canvas.height=Math.round(h*dpr); }
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  if(F.play) return paintAnim(g,R.x,R.y,R.w,F.doc,F.play.t,{round:14});
+  const f=DR.cur, prev=F.i&&F.doc.frames[F.i-1]; paintBoard(g,R.x,R.y,R.w,{pl:f.pl,col:F.doc.col},{big:true,round:14,view:F.view,sel:F.sel,trail:prev&&prev.pl,layers:[[DR.live?[...f.strokes,DR.live]:f.strokes,1]]}); paintSel(g,R); }
+function stopPlay(F){ F.play=null; F.bg.classList.remove('playing'); F.s.dirty=true; fieldUI(F); }
+function saveFieldImage(F){ const c=document.createElement('canvas'), f=DR.cur; c.width=2100; c.height=Math.round(2100/FA); paintBoard(c.getContext('2d'),0,0,2100,{pl:f.pl,strokes:f.strokes,col:F.doc.col},{big:true}); c.toBlob(async b=>{ if(b&&await shareBlob(b,F.name+(F.steps?' stap '+(F.i+1):'')+'.jpg')) toast('Foto klaar'); },'image/jpeg',.92); }
+async function saveFieldVideo(F){ // het afspelen opnemen als filmpje, 1920x1080
+  const doc=F.doc, type=window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream?['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)):null; if(!type) return toast('Een filmpje maken kan niet op dit apparaat. Neem het scherm op terwijl je de animatie afspeelt.');
+  const c=document.createElement('canvas'); c.width=1920; c.height=1080; const g=c.getContext('2d'), w=1080*FA, len=animLen(doc), chunks=[], rec=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:10e6}), bg=document.createElement('div'); let stop=false;
+  bg.className='dbusy'; bg.innerHTML='<div><b>Filmpje maken…</b><i><u></u></i><button class="small">Stop</button></div>'; F.bg.appendChild(bg); $('button',bg).onclick=()=>{ stop=true; };
+  const paint=t=>{ g.fillStyle='#16351d'; g.fillRect(0,0,1920,1080); paintAnim(g,(1920-w)/2,0,w,doc,t); }; paint(0); rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); }; const done=new Promise((ok,no)=>{ rec.onstop=ok; rec.onerror=no; });
+  try{ rec.start(500); const t0=performance.now(); await new Promise(ok=>{ const step=()=>{ const t=(performance.now()-t0)/1000; if(stop||t>len) return ok(); paint(t); $('u',bg).style.width=t/len*100+'%'; requestAnimationFrame(step); }; step(); }); rec.stop(); await done; }catch(e){ console.error(e); bg.remove(); return toast('Het filmpje maken is niet gelukt'); }
+  bg.remove(); if(stop) return; const ext=type.includes('mp4')?'mp4':'webm'; if(await shareBlob(new Blob(chunks,{type:type.split(';')[0]}),F.name+'.'+ext)) toast('Filmpje klaar'); }
+function fieldUI(F){ const {bg,doc}=F, f=DR.cur, men=$('.fmen',bg), p=f.pl[F.sel], n=t=>f.pl.filter(q=>q[2]===t).length;
+  men.innerHTML=p?`<b>${p[2]===3?'Bal':'Speler'}</b>${p[2]===3?'':`<span class="dseg">${['Team A','Team B','Overig'].map((x,i)=>`<button data-team="${i}" class="${p[2]===i?'on':''}">${x}</button>`).join('')}</span><button class="small" data-do="name">${p[3]?'Naam: '+esc(p[3]):'Nummer of naam'}</button>`}<button class="small danger" data-do="rm">Weghalen</button>`
+    :`<label class="bdc">Team A <input type="color" data-c="0"></label><label class="bdc">Team B <input type="color" data-c="1"></label><button class="small" data-add="0">＋ Speler A</button><button class="small" data-add="1">＋ Speler B</button>${n(3)?'':'<button class="small" data-add="3">＋ Bal</button>'}${n(2)?`<button class="small danger" data-do="rest">Overige ${n(2)} weg</button>`:''}`;
+  men.querySelectorAll('[data-c]').forEach(i=>{ i.value=doc.col[i.dataset.c].toLowerCase(); i.oninput=()=>{ doc.col[i.dataset.c]=i.value.toUpperCase(); F.s.dirty=true; }; });
+  const all=fn=>change(()=>doc.frames.forEach(fn)), drop=ok=>all(q=>{ const keep=q.pl.map((x,i)=>ok(x,i)?i:-1).filter(i=>i>=0); q.pl=keep.map(i=>q.pl[i]); q.strokes.forEach(c=>{ if(c.tool==='chain'){ c.pts=c.pts.filter(a=>a[3]===undefined||keep.includes(a[3])); c.pts.forEach(a=>{ if(a[3]!==undefined) a[3]=keep.indexOf(a[3]); }); } }); q.strokes=q.strokes.filter(c=>c.pts.length); });
+  men.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const t=+b.dataset.add, k=f.pl.length; let y=34; while(f.pl.some(q=>Math.hypot(q[0]-52.5,q[1]-y)<3)) y+=3.5; all(q=>q.pl.push([52.5,Math.min(66,y),t])); F.sel=k; drawUI(); });
+  men.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>all(q=>{ const x=q.pl[F.sel]; if(x){ x[2]=+b.dataset.team; if(x[4]) x.length=4; } }));
+  men.querySelectorAll('[data-do]').forEach(b=>b.onclick=async()=>{ const k=F.sel; if(b.dataset.do==='rest'){ F.sel=-1; return drop(x=>x[2]!==2); } if(b.dataset.do==='rm'){ F.sel=-1; return drop((x,i)=>i!==k); } const t=await prompt2('Nummer of naam',p[3]||''); if(t!==null&&fieldShut) all(q=>{ if(q.pl[k]) q.pl[k][3]=t; }); });
+  if(F.steps){ $('.fsteps',bg).innerHTML=doc.frames.map((_,i)=>`<button data-f="${i}" class="small ${i===F.i?'on':''}">${i+1}</button>`).join(''); bg.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ if(F.play) stopPlay(F); F.sel=-1; goFrame(F,+b.dataset.f); drawUI(); }); $('#fPlay',bg).textContent=F.play?'❚❚ Stop':'▶︎ Speel af'; $('#fRm',bg).disabled=doc.frames.length<2; $('#fSecs',bg).value=doc.secs; $('#fSecV',bg).textContent=secs(doc.secs); }
+  else bg.querySelectorAll('[data-show]').forEach(x=>x.classList.toggle('on',x.dataset.show===(F.board.show==='l'||F.board.show==='r'?'box':F.board.show||''))); }
+function openField(host, doc, o){ // o: {name, steps, board, view, foot, onShut}
+  const bg=document.createElement('div'), old={...DR}; bg.id='field'; host.appendChild(bg);
+  bg.innerHTML=`<div class="frow"><button class="primary" id="fOk">${o.steps?'‹ Klaar':'Klaar'}</button><span class="fname">${esc(o.name)}</span><span class="spacer"></span><span class="frow fmen"></span></div><div class="fmid"><div class="fbox"><canvas></canvas></div></div><div class="frow">${o.foot}</div>`;
+  const F={doc,i:0,sel:-1,play:null,bg,...o}, still={currentTime:0,duration:0,paused:true,seeking:false,style:{},play:async()=>{},pause(){}}, box=$('.fbox',bg), s=F.s=makeSurface(box,$('canvas',box),still,()=>doc,{field:F});
+  F.near=(p,R)=>{ let k=-1, z=Math.max(24,R.w/(PL+2*MG)*2.2); DR.cur.pl.forEach((q,i)=>{ const a=toPx(toBoard(q[0],q[1]),R), v=Math.hypot(a[0]-p[0],a[1]-p[1])-(q[2]===3?5:0); if(v<z){ z=v; k=i; } }); return k; };
+  F.place=d=>{ drawBar.className='d-'+d; (d==='left'||d==='right'?$('.fmid',bg):bg).insertBefore(drawBar,d==='bottom'?bg.lastElementChild:d==='top'?$('.fmid',bg):null); s.dirty=true; };
+  Object.assign(DR,{on:true,surf:s,tl:null,frame:null,cal:null,busy:null,drag:null,undo:[],redo:[],tool:'select',part:'line'}); goFrame(F,0);
+  fieldShut=()=>{ fieldShut=null; F.play=null; surfaces.delete(s); Object.assign(DR,old); (old.on?old.surf.box.parentNode:coder).appendChild(drawBar); bg.remove(); if(old.on){ dock(); drawUI(); } else { drawBar.className='hidden'; } o.onShut&&o.onShut(); };
+  $('#fOk',bg).onclick=()=>fieldShut(); dock(); drawUI(); let t0=0, seen='';
+  const tick=now=>{ if(!bg.isConnected) return; if(F.play){ if(F.play.t===null) t0=now; F.play.t=(now-t0)/1000; s.dirty=true; const i=animAt(doc,F.play.t).i; if(i!==F.play.i){ F.play.i=i; bg.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('now',+b.dataset.f===i)); } if(F.play.t>animLen(doc)) stopPlay(F); }
+    const key=box.clientWidth+'x'+box.clientHeight+JSON.stringify(s.zoom()); if(s.dirty||key!==seen){ seen=key; s.dirty=false; paintField(s); } requestAnimationFrame(tick); }; requestAnimationFrame(tick); return F; }
+// het bord bij een stopmoment
+function openBoard(say){ const d=DR.cur, b=d.board, doc={col:b.col,secs:1.5,frames:[{pl:b.pl,strokes:b.strokes||[]}]}, host=DR.surf.box.parentNode, has=!!DR.frame;
+  const F=openField(host,doc,{name:'2D-bord',board:b,view:b.m&&viewOf(b.m),foot:`<span class="muted small">In beeld bij de pauze</span><span class="dseg">${[['','Uit'],['box','Klein'],['full','Groot']].map(([k,n])=>`<button data-show="${k}">${n}</button>`).join('')}</span><span class="spacer"></span><button class="small" id="bdAnim">Maak animatie</button>${has?'<button class="small" id="bdCal">Veld bijstellen</button>':''}<button class="small danger" id="bdDel">Verwijder bord</button>`,
+    onShut:()=>{ b.pl=doc.frames[0].pl; b.strokes=doc.frames[0].strokes; } }), bg=F.bg; if(say) toast(say);
+  bg.querySelectorAll('[data-show]').forEach(x=>x.onclick=()=>{ b.show=x.dataset.show; fieldUI(F); if(b.show==='box') toast('Sleep het bord in het beeld naar de plek die je wilt'); if(b.show==='full') toast('Bij de pauze vult het bord het hele beeld'); });
+  $('#bdDel',bg).onclick=()=>{ fieldShut(); delete d.board; DR.surf.dirty=true; drawUI(); };
+  $('#bdAnim',bg).onclick=async()=>{ const n=await prompt2('Naam van de animatie','Animatie'); if(!n) return; await newAnim(n,JSON.parse(JSON.stringify(doc.frames)),[...doc.col]); toast('Bewaard bij 2D-animaties in het hoofdmenu'); };
+  if(has) $('#bdCal',bg).onclick=async()=>{ if(b.pl.length&&!await ask('Veld bijstellen','De spelers worden daarna opnieuw gezocht. Wat je zelf hebt verschoven gaat verloren.','Bijstellen')) return; fieldShut(); openCal(b.m,false); }; }
+
+/* ---------- 2D-animaties (hoofdmenu) ---------- */
+const saveAnim=a=>{ a.changed=Date.now(); return DB.set('anim:'+a.id,a); };
+async function newAnim(name,frames,col){ const a={id:shortId(),name,created:Date.now(),secs:1.5,col:col||['#E3202C','#F4F5F7','#FFD60A'],frames}; S.anims[a.id]=a; await saveAnim(a); return a; }
+const LINEUP=[[5,34,1],[22,10,2],[18,26,3],[18,42,4],[22,58,5],[32,34,6],[48,12,7],[37,22,8],[50,34,9],[37,46,10],[48,56,11]];
+const elevens=()=>[...LINEUP.map(([x,y,n])=>[x,y,0,String(n)]),...LINEUP.map(([x,y,n])=>[PL-x+(n===9?2:0),PW-y,1,String(n)]),[52.5,31,3]];
+function openAnim(a){ const F=openField(document.body,a,{name:a.name,steps:true,foot:`<button class="primary" id="fPlay"></button><span class="muted small">Stappen</span><span class="fsteps"></span><button class="small" id="fAdd">＋ Stap</button><button class="small danger" id="fRm">Stap weg</button><span class="spacer"></span><label class="row small" style="gap:8px">Per stap <b id="fSecV"></b><input type="range" id="fSecs" min="0.5" max="5" step="0.5" style="width:110px"></label><button class="small" id="fFilm">Deel filmpje</button>`,
+    onShut:()=>{ saveAnim(a); if(view.name==='anims') render(); } }), bg=F.bg;
+  $('#fPlay',bg).onclick=()=>{ if(F.play) return stopPlay(F); if(a.frames.length<2) return toast('Tik eerst op ＋ Stap en sleep de spelers naar hun nieuwe plek'); F.sel=-1; DR.sel=null; F.play={t:null,i:-1}; bg.classList.add('playing'); fieldUI(F); saveAnim(a); };
+  $('#fAdd',bg).onclick=()=>{ if(F.play) stopPlay(F); change(()=>{ const c=JSON.parse(JSON.stringify(a.frames[F.i])); c.strokes=c.strokes.filter(q=>q.tool==='chain'); a.frames.splice(F.i+1,0,c); F.sel=-1; goFrame(F,F.i+1); }); saveAnim(a); if(a.frames.length===2) toast('Sleep de spelers naar hun nieuwe plek en tik op Speel af'); };
+  $('#fRm',bg).onclick=()=>{ if(F.play) stopPlay(F); if(a.frames.length>1) change(()=>{ a.frames.splice(F.i,1); F.sel=-1; goFrame(F,Math.max(0,F.i-1)); }); };
+  $('#fSecs',bg).oninput=e=>{ a.secs=+e.target.value; $('#fSecV',bg).textContent=secs(a.secs); }; $('#fFilm',bg).onclick=()=>{ if(F.play) stopPlay(F); saveFieldVideo(F); }; return F; }
+function renderAnims(){ const l=Object.values(S.anims).sort((a,b)=>(b.changed||0)-(a.changed||0));
+  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ Wedstrijden</button></div><h1>2D-animaties</h1><div class="row"><button class="primary" data-new="11">＋ Twee elftallen</button><button data-new="0">＋ Leeg veld</button></div><p class="muted small">Zet de spelers neer, tik op ＋ Stap, sleep ze verder en speel af. Een 2D-bord uit een wedstrijd kun je hier ook in zetten met Maak animatie.</p>
+    <div class="list">${l.map(a=>`<div class="card click animcard" data-open="${a.id}"><div class="row"><canvas width="264" height="178"></canvas><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.frames.length} stap${a.frames.length===1?'':'pen'} · ${new Date(a.changed||a.created).toLocaleDateString('nl-NL')}</div></div><span class="spacer"></span><button class="small" data-act="name">Naam</button><button class="small" data-act="copy">Kopie</button><button class="small danger" data-act="del">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen animaties.</div>'}</div>`;
+  $('#back').onclick=()=>go('home'); document.querySelectorAll('[data-new]').forEach(b=>b.onclick=async()=>{ const n=await prompt2('Naam van de animatie','Animatie '+(l.length+1)); if(!n) return; const a=await newAnim(n,[{pl:b.dataset.new==='11'?elevens():[],strokes:[]}]); render(); openAnim(a); });
+  document.querySelectorAll('[data-open]').forEach(c=>{ const a=S.anims[c.dataset.open], f=a.frames[0]; paintBoard($('canvas',c).getContext('2d'),0,0,264,{pl:f.pl,strokes:f.strokes,col:a.col}); c.onclick=()=>openAnim(a);
+    c.querySelectorAll('[data-act]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const k=b.dataset.act; if(k==='name'){ const n=await prompt2('Naam van de animatie',a.name); if(!n) return; a.name=n; await saveAnim(a); } else if(k==='copy') await newAnim(a.name+' kopie',JSON.parse(JSON.stringify(a.frames)),[...a.col]); else { if(!await ask('Animatie verwijderen?',`<b>${esc(a.name)}</b> wordt verwijderd.`,'Verwijder',true)) return; delete S.anims[a.id]; await DB.del('anim:'+a.id); } render(); }); }); }
 
 function startDrawing(s){
   const t=s.tl(); if(!t) return toast('Dit moment staat niet meer in een tijdlijn');
@@ -1716,7 +1832,7 @@ async function lookAtField(s, d, t){ // het stilstaande beeld bekijken; kan net 
   if(DR.cur!==d&&!drawingsOf(t).includes(d)) return; makeMask(d,f); if(DR.cur===d){ DR.frame=f; drawUI(); } else { keepMask(d); saveTl(t); } }
 function keepMask(d){ if(d.strokes.some(s=>s.back)){ const c=masks.get(d); if(c) d.mask=c.toDataURL(); } else delete d.mask; }
 function stopDrawing(say){
-  if(!DR.on) return; if(DR.busy) DR.busy.stop=true; closeCal(); if($('#board')) $('#board').remove(); const {cur,tl,surf}=DR, list=drawingsOf(tl).filter(d=>d!==cur), keep=cur.strokes.length||cur.keep||cur.board;
+  if(fieldShut) fieldShut(); if(!DR.on) return; if(DR.busy) DR.busy.stop=true; closeCal(); const {cur,tl,surf}=DR, list=drawingsOf(tl).filter(d=>d!==cur), keep=cur.strokes.length||cur.keep||cur.board;
   keepMask(cur); if(keep) list.push(cur); tl.drawings=list; saveTl(tl);
   Object.assign(DR,{on:false, frame:null, cur:null, live:null, sel:null, drag:null, tl:null, surf:null}); surf.dirty=true; surf.box.style.marginLeft=surf.box.style.marginRight='';
   surf.box.parentNode.classList.remove('drawing'); drawBar.classList.add('hidden');
@@ -1726,9 +1842,10 @@ function stopDrawing(say){
 const evPos=(s,e)=>{ const r=s.box.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
 const evNorm=(s,p)=>{ const R=videoRect(s); return [+((p[0]-R.x)/R.w).toFixed(4),+((p[1]-R.y)/R.h).toFixed(4)]; };
 const near=(a,b,d)=>Math.hypot(a[0]-b[0],a[1]-b[1])<d;
-function drawAbort(){ if(!DR.drag) return; DR.cur.strokes=JSON.parse(DR.drag.before); DR.drag=null; DR.live=null; DR.sel=null; drawUI(); }
+function drawAbort(){ if(!DR.drag) return; unsnap(DR.drag.before); DR.drag=null; DR.live=null; DR.sel=null; drawUI(); }
 async function drawStart(s,e){
-  if(DR.busy) return; if(DR.drag) drawAbort(); const p=evPos(s,e), n=evNorm(s,p), R=videoRect(s), before=snap(), g=R.g=s.g, pen=e.pointerType==='pen';
+  if(DR.busy) return; if(DR.drag) drawAbort(); const p=evPos(s,e), n=evNorm(s,p), R=videoRect(s), before=snap(), g=R.g=s.g, pen=e.pointerType==='pen', F=s.field; if(F&&F.play) return stopPlay(F);
+  { const b=!F&&DR.cur.board, q=b&&miniRect(b,R,true); if(q&&!DR.cal&&p[0]>q.x-14&&p[1]>q.y-14&&p[0]<q.x+q.w+14&&p[1]<q.y+q.h+14&&!(DR.sel&&handlesOf(DR.sel,R).some(k=>near(k.p,p,20)))){ DR.drag={id:e.pointerId,pen,before,start:p,mini:near(p,[q.x+q.w,q.y+q.h],34)?'size':near(p,[q.x,q.y],34)?'top':'move',o:(b.box||[0,0,.27]).slice(),q}; return; } } // het 2D-bord in beeld: slepen, groter maken of openen
   if(DR.cal){ let k=-1, z=70; DR.cal.dst.forEach((q,i)=>{ const a=toPx(q,R), v=Math.hypot(a[0]-p[0],a[1]-p[1]); if(v<z){ z=v; k=i; } }); if(k>=0) DR.drag={id:e.pointerId,pen,before,cal:k,o:DR.cal.dst[k],last:n}; return; }
   const grab=(st,i)=>{ DR.sel=st; DR.drag={id:e.pointerId,pen,i,last:n,start:p,before}; drawUI(); };
   const h=DR.sel&&handlesOf(DR.sel,R).filter(k=>near(k.p,p,k.bend?20:26)).sort((a,b)=>Math.hypot(a.p[0]-p[0],a.p[1]-p[1])-Math.hypot(b.p[0]-p[0],b.p[1]-p[1]))[0];
@@ -1736,6 +1853,7 @@ async function drawStart(s,e){
     return grab(DR.sel, h.i===0&&['ring','spot'].includes(DR.sel.tool)?'all':h.i); }
   const hits=st=>{ const P=shapePath(g,st,R); g.save(); g.setTransform(1,0,0,1,0,0); g.setLineDash([]); g.lineWidth=30;
     const ok=g.isPointInStroke(P,p[0],p[1])||(['ring','spot','zone','text','move'].includes(st.tool)&&g.isPointInPath(P,p[0],p[1])); g.restore(); return ok; };
+  if(F&&DR.tool==='select'){ const k=F.near(p,R); if(k>=0){ DR.sel=null; F.sel=k; DR.drag={id:e.pointerId,pen,start:p,before,man:k,last:n,o:DR.cur.pl[k].slice(0,2)}; return drawUI(); } F.sel=-1; }
   if(DR.tool==='select'||(DR.sel&&['text','move'].includes(DR.sel.tool)&&hits(DR.sel))){
     const top=st=>st.tool==='zone'?0:1, hit=DR.tool!=='select'?DR.sel:DR.cur.strokes.filter(hits).reverse().sort((a,b)=>top(b)-top(a))[0];
     if(hit) return grab(hit,'all'); DR.sel=null; return drawUI(); }
@@ -1743,15 +1861,18 @@ async function drawStart(s,e){
   if(DR.tool==='move'){
     const own=DR.cur.strokes.filter(st=>st.tool==='move'&&hits(st)).pop(); if(own) return grab(own,'all');
     const f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); if(!f.players) return toast('Geen gras herkend in dit beeld, dus de speler kan niet worden uitgeknipt');
-    const st=cutPlayer(f,f.players,n); if(!st) return toast('Geen speler gevonden. Zoom in en tik midden op de speler.'); imageOf(st.img); imageOf(st.gap); DR.cur.strokes.push(st); return grab(st,'all'); }
+    const st=cutPlayer(f,f.players,n); if(!st) return toast('Geen speler gevonden. Zoom in en tik midden op de speler.'); imageOf(st.img); imageOf(st.gap); Object.assign(st,{color:DR.color,w:DR.w,dash:DR.dash,arr:!!S.settings.moveArrow,back:true}); DR.cur.strokes.push(st); return grab(st,'all'); }
   if(DR.tool==='chain'){ let st=DR.sel; if(!st||st.tool!=='chain'){ st={...base,node:DR.node,nw:DR.nw,...(DR.nc?{nc:DR.nc}:{}),fill:DR.fill,pts:[]}; DR.cur.strokes.push(st); } const q=snapPlayer(n); delete st.tr; st.pts.push(q?[...q.p,q.h]:n); return grab(st,st.pts.length-1); }
   if(DR.tool==='text'){ const txt=await prompt2('Tekst in beeld',''); if(txt&&DR.on) change(()=>{ const st={...base,tfill:DR.tfill,text:txt,pts:[n]}; DR.cur.strokes.push(st); DR.sel=st; }); return; }
-  if(DR.tool==='zone'){ const q=DR.sel; if(q&&q.shape==='free'&&!q.smooth&&DR.shape==='free'){ q.pts.push(n); return grab(q,q.pts.length-1); } base.fill=DR.fill; base.shape=DR.shape; }
+  if(DR.tool==='zone'){ const q=DR.sel; if(q&&q.shape==='free'&&!q.smooth&&DR.shape==='free'){ q.pts.push(n); return grab(q,q.pts.length-1); } base.fill=DR.fill; base.shape=DR.shape; if(DR.fc) base.fc=DR.fc; }
   if(DR.tool==='ring'){ base.kind=DR.kind; base.fill=DR.fill; }
   DR.sel=null; DR.live={...base,pts:[n]}; DR.drag={id:e.pointerId,pen,start:p,before}; s.dirty=true; }
 function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live; e.preventDefault();
   if(d.cal!==undefined){ const c=DR.cal; if(!c) return; const was=c.dst[d.cal]; c.dst[d.cal]=[d.o[0]+n[0]-d.last[0],d.o[1]+n[1]-d.last[1]]; const M=quadM(c.src,c.dst); if(M) c.M=M; else c.dst[d.cal]=was; s.dirty=true; return; }
-  if(!st&&!d.far){ if(near(p,d.start,7)) return; d.far=true; } // een tik met een trillende vinger verschuift niets
+  if(!st&&!d.far){ if(near(p,d.start,d.man!==undefined?4:7)) return; d.far=true; } // een tik met een trillende vinger verschuift niets
+  if(d.mini){ const R=videoRect(s), b=DR.cur.board, k=R.w/FA/R.h, dx=(p[0]-d.start[0])/R.w, dy=(p[1]-d.start[1])/R.h; let [x,y,w]=d.o; if(d.mini==='move'){ x+=dx; y+=dy; } else { const z=d.mini==='size'?1:-1, was=w; w=clamp(w+z*(dx+dy/k)/2,.14,Math.min(1,1/k)); if(z<0){ x+=was-w; y+=(was-w)*k; } }
+    b.box=[clamp(x,0,1-w),clamp(y,0,1-w*k),w].map(v=>+v.toFixed(4)); s.dirty=true; return; }
+  if(d.man!==undefined){ const q=DR.cur.pl[d.man], a=fromBoard(d.last), b=fromBoard(n); q[0]=+clamp(d.o[0]+b[0]-a[0],-3,PL+3).toFixed(1); q[1]=+clamp(d.o[1]+b[1]-a[1],-3,PW+3).toFixed(1); DR.cur.strokes.forEach(c=>linkChain(c,DR.cur.pl)); s.dirty=true; return; }
   if(st){
     if(st.tool==='pen'||st.shape==='free'){ const evs=e.getCoalescedEvents?e.getCoalescedEvents():[], step=(st.tool==='pen'?.0018:.006)/s.zoom().s; (evs.length?evs:[e]).forEach(x=>{ const q=evNorm(s,evPos(s,x)), l=st.pts[st.pts.length-1]; if(Math.hypot(q[0]-l[0],q[1]-l[1])>step) st.pts.push(q); }); }
     else if(st.tool==='zone'&&st.shape!=='oval'){ const a=evNorm(s,d.start), x0=Math.min(a[0],n[0]), x1=Math.max(a[0],n[0]), y0=Math.min(a[1],n[1]), y1=Math.max(a[1],n[1]), i=(x1-x0)*.09; st.pts=[[x0+i,y0],[x1-i,y0],[x1,y1],[x0,y1]]; }
@@ -1764,13 +1885,15 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
     else q.pts[d.i]=[...n,...(q.pts[d.i]||[]).slice(2)]; }
   s.dirty=true; }
 function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; let ask=null;
+  if(d.mini){ if(!d.far) return openBoard(); S.settings.boardBox=DR.cur.board.box; return saveSettings(); } if(d.man!==undefined) return remember(d.before);
+  if(s.field&&DR.sel&&DR.sel.tool==='chain') linkChain(DR.sel,DR.cur.pl,true);
   if(st){
     if((st.tool==='ring'||st.tool==='spot')&&tap){ const q=snapPlayer(st.pts[0]), p=q?q.p:st.pts[0], rx=q?clamp(q.h*R.h/R.w*(st.tool==='spot'?.6:.42),.007,.09):st.tool==='spot'?.04:.028; if(q) st.ph=q.h; st.pts=[p,[+(p[0]+rx).toFixed(4),p[1]]]; } // tik = vastklikken op de speler
     else if(st.shape==='free'){ if(tap) st.pts=[st.pts[0]]; else { st.smooth=true; if(st.pts.length<4){ s.dirty=true; return; } } }
     else if(tap&&!(st.tool==='pen'&&st.pts.length>3)){ s.dirty=true; return; }
     DR.cur.strokes.push(st); DR.sel=st.tool==='pen'?null:st;
     if(st.kind==='glow'&&!silhouette(st)){ st.kind='ring'; toast('Geen speler gevonden, daarom een gewone ring'); } if(st.kind==='name') ask=st; }
-  else { const q=DR.sel, i=d.i; if(q&&q.tr&&d.far&&i!=='size'&&!(i===1&&q.tool!=='chain')){ delete q.tr; toast('Verplaatst. Tik opnieuw op Volg speler.'); } // een bocht op een ander punt laten vallen haalt hem weg
+  else { const q=DR.sel, i=d.i; if(q&&q.tr&&d.far&&i!=='size'&&!(i===1&&q.tool!=='chain')){ delete q.tr; delete q.trLen; toast('Verplaatst. Tik opnieuw op Volg speler.'); } // een bocht op een ander punt laten vallen haalt hem weg
     if(q&&(q.tool==='arrow'||q.tool==='line')&&i>0&&i<q.pts.length-1&&[i-1,i+1].some(k=>near(toPx(q.pts[k],R),toPx(q.pts[i],R),14))) q.pts.splice(i,1); }
   remember(d.before); if(ask) prompt2('Naam of rugnummer','').then(n=>{ if(DR.on&&DR.cur.strokes.includes(ask)) change(()=>{ if(n) ask.text=n; else ask.kind='ring'; }); }); }
 
@@ -1778,14 +1901,15 @@ function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evP
 async function grabFrame(video){ return video; }
 // beeld + tekening als foto delen (deelmenu: Bewaar afbeelding / Bestanden)
 async function saveDrawingImage(){
-  const s=DR.surf; if(!s) return; const v=s.video, t=DR.tl, strokes=DR.cur.strokes, mask=maskOf(DR.cur), T=v.currentTime, m=S.matches.find(x=>x.id===t.matchId);
+  const s=DR.surf; if(!s) return; if(s.field) return saveFieldImage(s.field); const v=s.video, t=DR.tl, strokes=DR.cur.strokes, mask=maskOf(DR.cur), T=v.currentTime, m=S.matches.find(x=>x.id===t.matchId);
   const W=v.videoWidth||1280, H=v.videoHeight||720; const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
   try{ g.drawImage(await grabFrame(v),0,0,W,H); }catch(e){ return toast('Het beeld kan niet worden opgeslagen'); }
-  clock=.35; paintStrokes(g,strokes,{x:0,y:0,w:W,h:H},mask); paintMini(g,DR.cur,{x:0,y:0,w:W,h:H});
+  clock=.35; { const R={x:0,y:0,w:W,h:H}, full=boardAlpha({},DR.cur,false); if(full<1) paintStrokes(g,strokes,R,mask); paintMini(g,DR.cur,R,false,full); }
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); if(!blob) return toast('Opslaan mislukt');
-  const name=tlName(t,m)+' '+fmt(T).replace(/:/g,'.')+'.jpg'; const file=new File([blob],name,{type:'image/jpeg'});
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e.name==='AbortError') return; } }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Foto opgeslagen: '+name); }
+  if(await shareBlob(blob,tlName(t,m)+' '+fmt(T).replace(/:/g,'.')+'.jpg')) toast('Foto klaar'); }
+async function shareBlob(blob,name){ const file=new File([blob],name,{type:blob.type});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return true; }catch(e){ if(e.name==='AbortError') return false; } }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); return true; }
 $('#dSave').onclick=saveDrawingImage;
 const mainSurf=makeSurface(vw, $('#drawCv'), vid, ()=>C&&C.t, {zoom:()=>C?C.zoom:{s:1,x:0,y:0}});
 let scrubbing=null; const scrubEl=$('#scrub');
@@ -1918,7 +2042,7 @@ function loop(){
     if(C.clipEnd!=null && T>=C.clipEnd){ vid.pause(); C.clipEnd=null; }
     if(S.settings.stopInCoder && !C.pedal && !document.body.classList.contains('playing') && stopTick(mainSurf)) $('#playBtn').textContent='❚❚';
     if(scrubbing===null){ scrubEl.max=vid.duration||C.m.duration||1; scrubEl.value=T; }
-    drawTimeline(); drawTick(mainSurf); savePos(false);
+    coder.classList.toggle('atstop',!!mainSurf.hold); drawTimeline(); drawTick(mainSurf); savePos(false);
     raf=requestAnimationFrame(step); };
   pedalLabel(); updateActive(); raf=requestAnimationFrame(step);
 }
@@ -2074,13 +2198,13 @@ function myvaDrawings(t, c){
     const thin=(pts,n)=>pts.length<=n?pts:Array.from({length:n},(_,i)=>pts[Math.round(i*(pts.length-1)/(n-1))]);
     const mark=(st,o,a,b,col,kind,text)=>({...base(st,7,a,b,col,kind==='disc'?.75:.95),rect:{x:r4((o.x-o.rx)/R.w),y:r4(1-(o.y+o.ry)/R.h),width:r4(2*o.rx/R.w),height:r4(2*o.ry/R.h)},beam:false,pillar:kind==='beam',flag:false,fill:kind==='disc',startAngle:0,endAngle:360,font:'Verdana',fontSize:64,text:text||'',textColor:'FFFFFFFF',textPosition:5,textSize:1,
       shapeFillColor:hex(col)+Math.round((st.fill??.28)*255).toString(16).padStart(2,'0').toUpperCase(),shapeGradientColor:hex(col)+'FF',shapeStrokeColor:hex(col)+'FF',shapeOrbital:kind==='segment'||kind==='radar',shapeOrbitalColor:hex(col)+'FF',shapePoints:0,shapeRotation:0,connectorConfig:{color:hex(st.color)+'FF'},connectorEndPointUUIDs:[],threeDPerspective:1.18});
-    for(const st of d.strokes){ if(st.tool==='move') continue; const pts=st.pts.map(p=>toPx(p,R));
+    for(let st of d.strokes){ if(st.tool==='move'){ if(!st.arr) continue; st=moveArrow(st); } const pts=st.pts.map(p=>toPx(p,R));
       if(hold>0){
         if(st.tool==='arrow'||st.tool==='line'){ const n=nodesOf(st).map(p=>toPx(p,R)), head=st.tool==='arrow'; if(n.length<3) tracks.push([line(st,n[0],n[1]||n[0],head)]); else if(n.length===3) tracks.push([line(st,n[0],n[2],head,[2*n[1][0]-(n[0][0]+n[2][0])/2,2*n[1][1]-(n[0][1]+n[2][1])/2])]);
           else { const l=thin(linePts(st,R),14); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],head&&i===l.length-1)]); } }
         else if(st.tool==='pen'){ const l=thin(pts,24); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],false)]); }
         else if(st.tool==='text'){ const b=textBox(g,st,R); tracks.push([{...base(st,1,from,to),alignment:'center',angle:0,drawType:1,font:'Helvetica Neue',fontSize:r4(b.fs/R.w),text:st.text||'',rect:{x:r4(b.x/R.w),y:r4(1-(b.y+b.h)/R.h),width:r4(b.w/R.w),height:r4(b.h/R.h)}}]); }
-        else if(st.tool==='zone'||st.tool==='circle'){ let l=pts; if((st.shape==='oval'||st.tool==='circle')&&pts[1]){ const [a,b]=pts; l=Array.from({length:28},(_,i)=>[(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(i*TAU/28),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(i*TAU/28)]); } tracks.push([{...base(st,5,from,to,st.color,Math.max(.05,st.fill??.28)),drawType:3,focusConfig:{shapeType:-1},points:thin(l,60).map(pt)}]); } }
+        else if(st.tool==='zone'||st.tool==='circle'){ let l=pts; if((st.shape==='oval'||st.tool==='circle')&&pts[1]){ const [a,b]=pts; l=Array.from({length:28},(_,i)=>[(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(i*TAU/28),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(i*TAU/28)]); } tracks.push([{...base(st,5,from,to),drawType:3,focusConfig:{shapeType:-1},points:thin(l,60).map(pt)}]); } }
       if(st.tool==='ring'||st.tool==='spot'||st.tool==='chain'){ const chain=st.tool==='chain', end=trackEnd(st), stay=c.end-d.t, seg=.2, rows=[];
         st.pts.forEach((p0,i)=>{ const id=uuid(), row=[], put=(q,a,b)=>{ const p=toPx(q.pts[0],R), o=chain?(rx=>({x:p[0],y:p[1],rx,ry:rx*RING}))(nodeR(st,p0,R)):ringOf(q,R); row.push({...mark(st,o,a,b,chain?st.nc||st.color:st.color,chain?st.node:st.kind,st.kind==='name'?st.text:''),uniqueID:id}); };
           if(!chain&&i) return; const one=chain?{...st,tool:'ring',kind:'ring',pts:[p0],tr:st.tr&&[st.tr[i]]}:st; if(hold>0) put(one,from,to); if(end&&one.tr[0]) for(let a=0;a<Math.min(end,stay)-.02;a+=seg){ const q=strokeAt(one,Math.min(end,a+seg/2)); if(q) put(q,to+a,to+Math.min(a+seg,end,stay)); } if(row.length) rows.push(row); });
