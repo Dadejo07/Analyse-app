@@ -22,7 +22,9 @@ final class VideoLibrary {
            let saved = try? PropertyListDecoder().decode([String: Data].self, from: data) { bookmarks = saved }
     }
 
-    func url(for token: String) -> URL? { open[token]?.url }
+    func url(for token: String) -> URL? {
+        token.hasPrefix(StandaloneLibrary.prefix) ? StandaloneLibrary.url(for: token) : open[token]?.url
+    }
 
     /// Opent een video op zijn eigen plek. De toegang blijft open zolang de app draait.
     func add(_ url: URL) async throws -> Video {

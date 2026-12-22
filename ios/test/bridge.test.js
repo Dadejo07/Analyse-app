@@ -12,8 +12,14 @@ function fakeNative() {
   const report = p => emit({ type: 'state', id: p.id, seq: p.seq, time: now(p), at: Date.now(), rate: p.playing && !p.seeking ? p.rate : 0, paused: !p.playing, seeking: !!p.seeking });
   window.__players = P; window.__now = id => now(P[id]);
   const video = { token: 'tok', name: 'Test wedstrijd.mp4', size: 5e9 };
+  // een standalone playlist zoals StandaloneLibrary.swift hem teruggeeft; de tweede clip mist zijn filmpje
+  const solo = (id, name) => { binds[id] = 1; localStorage.binds = JSON.stringify(binds); const clip = (n, f, s) => ({ type: 0, uuid: id + f, name: n, color: 'FF2600', start: s, end: s + 6, standaloneFile: f, standaloneAngles: [{ title: 'Angle 1', videos: [{ filename: f, duration: 6 }] }] });
+    return [{ id, name, files: ['part 1.mov'], json: JSON.stringify({ name, highlights: [clip('Kans', 'part 1.mov', 600), clip('Zonder', 'weg.mov', 700)] }) }]; };
   const h = {
     pickVideo: () => video,
+    pickPlaylist: async m => { emit({ type: 'import', part: .5 }); await new Promise(r => setTimeout(r, 250)); return solo('sol1', 'Bespreking'); },
+    takeIncoming: () => { const n = localStorage.incoming; delete localStorage.incoming; return n ? solo('sol2', n) : null; },
+    dropPlaylist: m => { delete binds[m.key]; localStorage.binds = JSON.stringify(binds); return true; }, hasFile: m => !!binds[m.key.split('~')[1]] && !m.key.endsWith('weg.mov'),
     load: m => { P[m.id] = { id: m.id, t: 0, at: 0, rate: 1, seq: 0 }; setTimeout(() => emit({ type: 'loaded', id: m.id, duration: 300, w: 1920, h: 1080 }), 20); },
     release: m => { delete P[m.id]; },
     play: (m, p) => { p.t = now(p); p.at = Date.now(); p.playing = true; p.rate = m.rate; p.seq = m.seq; report(p); },
@@ -98,6 +104,14 @@ function fakeNative() {
   await page.click('#backBtn'); await wait(200); await page.reload(); await wait(300);
   const tl = await ev(() => Object.keys(__app.S.tls)[0]); await ev(id => go('code', id), tl); await wait(400);
   assert.equal(await ev(() => __app.vid.duration), 300); ok('na herstart opent de video vanzelf');
+
+  // standalone playlist: kiezen, afspelen, van buiten openen (app dicht en app open), verwijderen
+  await ev(() => go('home')); page.setDefaultTimeout(6000); await page.click('#openSolo'); await page.waitForSelector('.dbusy.film', { timeout: 5000 }); await page.waitForSelector('#plAll'); assert.equal(await page.$('.dbusy.film'), null);
+  assert.match(await page.textContent('.toast, #toast'), /1 clip ontbreekt/); await page.click('#plAll'); await wait(500);
+  assert.equal(await ev(() => __log.filter(m => m.cmd === 'load').pop().token), 'sa~sol1~part 1.mov'); assert(await ev(() => document.querySelector('#cpVid').currentTime) > .1); ok('standalone playlist gekozen en speelt uit de app');
+  await ev(() => { localStorage.incoming = 'Uit AirDrop'; __ana.on({ type: 'incoming' }); }); await wait(300); assert(await page.isVisible('#cpVid')); assert.equal(await ev(() => __app.S && Object.values(__app.S.pls).filter(p => p.solo).length), 2); await page.click('#cpClose'); ok('van buiten geopend tijdens het kijken: je blijft waar je was');
+  await ev(() => { localStorage.incoming = 'Koude start'; }); await page.reload(); await page.waitForSelector('#plAll'); assert.match(await page.textContent('#app'), /Koude start/); ok('van buiten geopend terwijl de app dicht was');
+  await page.click('#del'); await page.click('.modal [data-a="1"]'); await wait(200); assert.equal(await ev(() => __log.filter(m => m.cmd === 'dropPlaylist').pop().key), 'sol2'); ok('verwijderen ruimt ook de filmpjes op');
 
   assert.deepEqual(errors, []); console.log('Alles goed');
   await browser.close(); srv.close();

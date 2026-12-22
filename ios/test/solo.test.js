@@ -1,0 +1,51 @@
+// Test een standalone playlist uit MyVA: openen, tekeningen en pauzes terugrekenen, afspelen per filmpje, camerahoeken, tekenen, delen en verwijderen.
+// node ios/test/solo.test.js <video.webm> [map voor schermafbeeldingen]    (heeft ffmpeg nodig)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert'), { execFileSync } = require('child_process');
+const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.slice(2);
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage(), errors = [];
+  page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errors.push(m.text()));
+  await page.goto(`http://localhost:${srv.address().port}/`);
+  const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
+
+  // een voorbeeld maken met onze eigen export naar MyVA, in de opbouw van een standalone playlist
+  const made = await ev(() => { const tr = [[]]; for (let i = 0; i <= 12; i++) tr[0].push([+(i * .08).toFixed(2), +(.3 + i * .01).toFixed(4), .5]);
+    const drawings = [{ id: 'a', t: 101, hold: 2, keep: true, strokes: [
+      { tool: 'text', color: '#FFD60A', w: 3, text: 'Overtal', pts: [[.5, .2]], rot: 30 }, { tool: 'arrow', color: '#FF3B30', w: 2, dash: true, pts: [[.2, .4], [.3, .3], [.45, .4]] }, { tool: 'zone', color: '#30D158', shape: 'quad', w: 2, fill: .28, pts: [[.5, .5], [.7, .5], [.72, .7], [.48, .7]] },
+      { tool: 'ring', kind: 'ring', color: '#0A84FF', w: 2, fill: .28, pts: [[.3, .5], [.33, .5]], tr }, { tool: 'chain', node: 'disc', nw: 2, nc: '#FFFFFF', color: '#FFD60A', w: 2, fill: .28, pts: [[.6, .4, .1], [.7, .42, .1], [.8, .38, .1]] }, { tool: 'pen', color: '#FFFFFF', w: 2, pts: [...Array(20).keys()].map(i => [+(.1 + i * .01).toFixed(4), +(.8 + Math.sin(i / 3) * .03).toFixed(4)]) }] },
+      { id: 'b', t: 102, hold: 1.5, keep: true, strokes: [{ tool: 'line', color: '#FFFFFF', w: 1, pts: [[.1, .1], [.9, .1]], stay: .5 }] }], t = { drawings }; return { drawings, h: myvaDrawings(t, { start: 100, end: 103 }) }; });
+  const dir = '/tmp/solo-test/Proef.myvastandaloneplaylist'; fs.rmSync('/tmp/solo-test', { recursive: true, force: true }); fs.mkdirSync(dir + '/videos', { recursive: true });
+  const cut = (n, from, len, extra = []) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', from, '-i', video, '-t', len, '-an', '-c:v', 'libvpx', '-b:v', '1500k', '-deadline', 'realtime', '-cpu-used', '8', ...extra, `${dir}/videos/${n}.webm`]);
+  cut('een-0', 0, 3); cut('een-1', 0, 3, ['-vf', 'hflip']); cut('twee-0', 3, 1.5);
+  const angle = (f, d) => ({ title: 'Angle', videos: [{ filename: f + '.webm', duration: d, start: 0, trimStart: 0, trimEnd: 0 }] });
+  fs.writeFileSync(dir + '/playlist.json', JSON.stringify({ name: 'Bespreking', state: 0, uuid: 'P', highlights: [
+    { type: 1, name: 'Aanvallen', color: 'FF2600', uuid: 'M', state: 1, childrenCount: 1, children: [{ type: 0, name: 'Kans', uuid: 'K1', color: '71F44A', start: 100, end: 103, standaloneFile: 'een-0.webm', standaloneAngles: [angle('een-0', 3), angle('een-1', 3)], ...made.h }] },
+    { type: 0, name: 'Los', uuid: 'K2', color: '30D158', start: 200, end: 201.5, standaloneFile: 'twee-0.webm', standaloneAngles: [angle('twee-0', 1.5)], animatedDrawing: [[{ type: 5, uniqueID: 'x', start: .5, end: 1.1, color: 'FF0000', alpha: 1, lineWidth: .003, points: [{ x: .2, y: .2 }, { x: .4, y: .2 }, { x: .3, y: .5 }] }], [{ type: 99, uniqueID: 'y', start: 0, end: 1 }]] }] }));
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#openSolo')]); await fc.setFiles(dir); await page.waitForSelector('#plAll', { timeout: 20000 }); await wait(200); await shot('standalone');
+  assert.deepEqual(await ev(() => { const p = Object.values(S.pls)[0]; return [p.name, p.items.length, p.items[0].children[0].angles.length, allClips(p).map(c => c.end), S.matches.length]; }), ['Bespreking', 2, 2, [3, 1.5], 0]); ok('map geopend: mappen, clips en camerahoeken');
+
+  // tekeningen terug zoals ze waren
+  const back = await ev(() => { const p = Object.values(S.pls)[0]; return allClips(p).map(c => clipMoment(c).t.drawings); }), [a, b] = back[0], near = (p, q, e = .003) => p.length === q.length && p.every((x, i) => Math.hypot(x[0] - q[i][0], x[1] - q[i][1]) < e), of = t => a.strokes.find(s => s.tool === t), was = t => made.drawings[0].strokes.find(s => s.tool === t);
+  assert.deepEqual([a.t, a.hold, b.t, b.hold, back[0].length], [1, 2, 2, 1.5, 2]); assert.deepEqual(a.strokes.map(s => s.tool).sort(), ['arrow', 'chain', 'pen', 'ring', 'text', 'zone']);
+  for (const t of ['arrow', 'zone', 'text', 'ring', 'chain', 'pen']) assert(near(of(t).pts, was(t).pts), t + ' ' + JSON.stringify(of(t).pts)); for (const t of ['arrow', 'text', 'ring', 'pen']) assert(Math.abs(of(t).w - was(t).w) < .05, t + ' dikte ' + of(t).w);
+  assert.equal(of('text').rot, 30); assert(of('arrow').dash); assert.equal(of('chain').node, 'disc'); assert(Math.abs(of('chain').pts[0][2] - .1) < .002); assert.equal(of('chain').color, '#FFD60A'); assert.equal(of('chain').nc, '#FFFFFF');
+  const run = await ev(([x, y]) => [.3, .6, .9].map(t => Math.hypot(strokeAt(x, t).pts[0][0] - strokeAt(y, t).pts[0][0], strokeAt(x, t).pts[0][1] - strokeAt(y, t).pts[0][1])), [of('ring'), was('ring')]); assert(run.every(v => v < .008), 'volgen ' + run);
+  assert(Math.abs(b.strokes[0].stay - .5) < .02); const [z] = back[1]; assert.deepEqual([z.t, z.hold, z.strokes[0].tool, z.strokes[0].fill], [.5, 0, 'zone', 0]); assert(Math.abs(z.strokes[0].stay - .6) < .01); ok('tekst, pijl, ruimte, markering, linie, vrije lijn, volgen en pauzes kloppen');
+
+  // afspelen: elke clip zijn eigen filmpje, met pauzes, en daarna vanzelf de volgende
+  await page.click('#plAll'); await page.waitForFunction(() => [...surfaces].some(s => s.hold && s.hold.d.t === 1)); await wait(500); await shot('standalone-speelt'); const u1 = await ev(() => document.querySelector('#cpVid').src);
+  await page.waitForFunction(() => /Los/.test(document.querySelector('#cpTitle').textContent), null, { timeout: 12000 }); await page.waitForFunction(() => document.querySelector('#cpVid').currentTime > .7); assert((await ev(() => document.querySelector('#cpVid').src)) !== u1); assert.equal(await ev(() => followersAt([...surfaces].find(s => s.video.id === 'cpVid').tl(), .8).length), 1); assert(!await page.isVisible('#cpGo')); ok('clips spelen achter elkaar, met pauzes en tekeningen over het bewegende beeld');
+  await page.click('#cpPrev'); await page.waitForFunction(() => document.querySelector('#cpVid').currentTime > .3); await page.click('#cpAngle'); await page.waitForFunction(() => document.querySelector('#cpVid').currentTime > .3); assert.match(await page.textContent('#cpAngle'), /Hoek 2 van 2/); assert(!await page.isVisible('#cpDrawBtn')); assert.equal(await ev(() => [...surfaces].find(s => s.video.id === 'cpVid').tl()), null); await page.click('#cpAngle'); await wait(200); assert.equal(await ev(() => document.querySelector('#cpVid').src), u1); ok('wisselen van camerahoek op hetzelfde moment');
+  await page.click('#cpNext'); await wait(300); if (await ev(() => !document.querySelector('#cpVid').paused)) await page.click('#cpPlay'); await page.click('#cpDrawBtn'); await wait(300); await ev(() => { DR.cur.strokes.push({ tool: 'text', color: '#FFD60A', w: 3, text: 'Eigen', pts: [[.5, .4]] }); DR.cur.hold = 1; }); await page.click('#dDone'); await page.click('#cpClose'); await wait(150); assert.equal(await ev(() => clipMoment(allClips(Object.values(S.pls)[0])[1]).t.drawings.length), 2); ok('zelf tekenen in een standalone clip');
+
+  // delen als filmpje, export met de oorspronkelijke tijden, herstart en verwijderen
+  const want = await ev(() => allClips(Object.values(S.pls)[0]).reduce((n, c) => n + clipLen(c, clipMoment(c).t), 0)); await page.click('#plFilm'); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-q="1"]')]); await dl.saveAs('/tmp/solo-test/film.mp4');
+  const got = +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/tmp/solo-test/film.mp4']); assert(Math.abs(got - want) < 1.5, got + ' / ' + want); ok(`hele playlist als filmpje: ${got.toFixed(1)} s (verwacht ${want.toFixed(1)} s)`);
+  const ex = await ev(() => buildPlaylistExport(Object.values(S.pls)[0], true)); assert.deepEqual([ex.highlights[0].children[0].start, ex.highlights[0].children[0].end, ex.highlights[1].start], [100, 103, 200]); assert.equal(ex.highlights[0].children[0].stillFrames.length, 2);
+  await page.reload(); await page.waitForSelector('[data-solo]'); await shot('standalone-hoofdmenu'); await page.click('[data-solo]'); await page.click('#plAll'); await page.waitForSelector('#cpVid'); await page.waitForFunction(() => document.querySelector('#cpVid').currentTime > .2); await page.click('#cpClose'); await page.click('#del'); await page.click('.modal [data-a="1"]'); await page.waitForSelector('#newMatch'); await wait(200);
+  const left = await ev(async () => { const r = await navigator.storage.getDirectory(), n = []; for await (const k of r.keys()) n.push(k); return [Object.keys(S.tls).length, Object.keys(S.pls).length, n.filter(k => k.includes('sa~')).length, Object.keys(await DB.all()).filter(k => /^(tl|pl):/.test(k)).length]; }); assert.deepEqual(left, [0, 0, 0, 0]); ok('na herstart nog te openen; verwijderen ruimt alles op');
+  assert.deepEqual(errors, []); console.log('Alles goed'); await browser.close(); srv.close();
+})().catch(e => { console.error('MISLUKT', e); process.exit(1); });

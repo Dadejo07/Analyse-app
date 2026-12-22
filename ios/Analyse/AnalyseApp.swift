@@ -12,6 +12,7 @@ struct AnalyseApp: App {
         WindowGroup {
             AppScreen()
                 .ignoresSafeArea()
+                .onOpenURL { AppViewController.receive($0) }   // geopend vanuit Bestanden, AirDrop of Deel
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
                 .preferredColorScheme(.dark)

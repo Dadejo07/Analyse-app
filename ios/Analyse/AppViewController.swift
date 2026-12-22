@@ -11,11 +11,15 @@ final class AppViewController: UIViewController {
     private let stage = UIView()      // het videobeeld, onder de webapp
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
+    private var pickingPlaylist = false
+    private static var incoming: URL?          // een playlist die van buiten de app is geopend
+    private static weak var current: AppViewController?
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Self.current = self
         view.backgroundColor = .black
 
         let config = WKWebViewConfiguration()
@@ -85,9 +89,40 @@ final class AppViewController: UIViewController {
     private func pickVideo(_ reply: @escaping (Any?, String?) -> Void) {
         pickReply?(nil, nil)
         pickReply = reply
+        pickingPlaylist = false
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.movie, .video], asCopy: false)
         picker.delegate = self
         present(picker, animated: true)
+    }
+
+    // MARK: Standalone playlists van MyVA
+
+    private func pickPlaylist(_ reply: @escaping (Any?, String?) -> Void) {
+        pickReply?(nil, nil)
+        pickReply = reply
+        pickingPlaylist = true
+        // staat hij in Bestanden als één bestand, dan is hij zo te kiezen; is het daar een gewone map, dan via Open
+        let own = UTType(importedAs: "com.MyVideoAnalyser.standalonePlaylist", conformingTo: .package)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [own, .package, .folder], asCopy: false)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    static func receive(_ url: URL) {
+        incoming = url
+        current?.emit(["type": "incoming"])
+    }
+
+    private func addPlaylist(_ url: URL, _ reply: @escaping (Any?, String?) -> Void) {
+        Task {
+            do {
+                let list = try await StandaloneLibrary.add(url) { [weak self] part in
+                    Task { @MainActor in self?.emit(["type": "import", "part": part]) }
+                }
+                reply(list.map { ["id": $0.id, "name": $0.name, "json": $0.json, "files": $0.files] as [String: Any] }, nil)
+                StandaloneLibrary.clearInbox(url)
+            } catch { reply(nil, error.localizedDescription) }
+        }
     }
 
     private func share(_ files: [[String: Any]], _ reply: @escaping (Any?, String?) -> Void) {
@@ -206,6 +241,16 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             }
         case "pickVideo":
             pickVideo(reply)
+        case "pickPlaylist":
+            pickPlaylist(reply)
+        case "takeIncoming":
+            guard let url = Self.incoming else { return reply(nil, nil) }
+            Self.incoming = nil
+            addPlaylist(url, reply)
+        case "dropPlaylist":
+            StandaloneLibrary.remove(key); reply(true, nil)
+        case "hasFile":
+            reply(library.url(for: key) != nil, nil)
         case "bind":
             do { try library.bind(key, to: body["token"] as? String ?? ""); reply(true, nil) }
             catch { reply(nil, error.localizedDescription) }
@@ -235,6 +280,7 @@ extension AppViewController: UIDocumentPickerDelegate {
         guard let reply = pickReply else { return }
         pickReply = nil
         guard let url = urls.first else { return reply(nil, nil) }
+        if pickingPlaylist { return addPlaylist(url, reply) }
         Task {
             do { reply(Self.describe(try await library.add(url)), nil) }
             catch { reply(nil, error.localizedDescription) }

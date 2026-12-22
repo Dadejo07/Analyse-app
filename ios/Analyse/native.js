@@ -75,7 +75,13 @@
   V.removeAttribute = function (n) { if (n === 'src') release(this); return ra.call(this, n); };
 
   /* ---------- meldingen van de speler ---------- */
+  // standalone playlists van MyVA: de iPad zet de filmpjes in de app, de webapp leest playlist.json
+  let importing = null, ready = false;        // importing toont hoe ver het overzetten is
+  const bring = cmd => async say => { importing = say; try { return await call({ cmd }) || []; } finally { importing = null; } };
+  const incoming = bring('takeIncoming');     // geopend vanuit Bestanden of AirDrop
   function on(m) {
+    if (m.type === 'import') return importing && importing(m.part);
+    if (m.type === 'incoming') return ready && takeSolo(incoming);
     const s = els.get(m.id); if (!s) return;
     if (m.type === 'loaded') {
       s.duration = m.duration; s.w = m.w; s.h = m.h; s.ready = 4;
@@ -134,8 +140,11 @@
   function patchApp() {
     // "bewaren" is hier onthouden waar de video staat, zonder kopie
     VStore.put = async (id, file) => { if (!await call({ cmd: 'bind', key: id, token: file.token })) throw new Error('de plek van de video kon niet worden onthouden'); };
-    VStore.get = async id => { const d = await call({ cmd: 'resolve', key: id }).catch(() => null); return d ? fileFor(d) : null; };
+    VStore.get = async id => { if (id.startsWith('sa~')) return await call({ cmd: 'hasFile', key: id }) ? fileFor({ token: id, name: id.split('~').pop(), size: 0 }) : null; const d = await call({ cmd: 'resolve', key: id }).catch(() => null); return d ? fileFor(d) : null; };
     VStore.del = async id => { await call({ cmd: 'unbind', key: id }); };
+    window.pickSolo = bring('pickPlaylist');
+    window.dropSoloFiles = pl => call({ cmd: 'dropPlaylist', key: pl.solo });
+    window.appReady = () => { ready = true; takeSolo(incoming); };
     window.storeVideo = async (m, file) => {
       if (m.stored) return;
       try { await VStore.put(m.id, file); m.stored = true; m.storedSize = file.size; m.storeFailed = false; }

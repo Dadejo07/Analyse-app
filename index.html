@@ -334,13 +334,14 @@ body.playing #app,body.playing #coder{visibility:hidden}
 </section>
 
 <input type="file" id="fileVideo" accept="video/*,.mp4,.mov,.m4v" class="hidden">
+<input type="file" id="fileDir" webkitdirectory class="hidden">
 <input type="file" id="fileJson" accept=".json,application/json" class="hidden">
 <input type="file" id="fileAny" class="hidden">
 <div id="toast" style="opacity:0"></div>
 
 <script>
 'use strict';
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '3.0.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -593,11 +594,12 @@ function renderHome(){
   $('#app').innerHTML = `<div class="home"><div class="menu"><div class="brand">Analyse</div>
     <button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button>
     <button id="openMyVA">Open MyVA-tijdlijn</button>
+    <button id="openSolo">Open standalone playlist</button>
     <button id="restoreHome">Back-up terugzetten</button>
     <button id="toAnims">2D-animaties</button><button id="toSheets">Codebladen</button><button id="toSettings">Instellingen</button>
     <div class="spacer"></div><div class="muted small">Versie ${APP_VERSION}</div></div>
-    <div><h1>Wedstrijden</h1><div class="list">${items}</div></div></div>`;
-  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#restoreHome').onclick=restoreBackup; $('#toAnims').onclick=()=>go('anims'); $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
+    <div><h1>Wedstrijden</h1><div class="list">${items}</div>${solos().length?`<h2>Standalone playlists</h2><div class="list">${solos().map(p=>`<div class="card click" data-solo="${p.id}"><div class="title">${esc(p.name)}</div><div class="muted small" style="margin-top:6px">${new Date(p.created).toLocaleDateString('nl-NL')} · ${countPl(p)} · uit MyVA</div></div>`).join('')}</div>`:''}</div></div>`;
+  $('#newMatch').onclick=newMatch; $('#openMyVA').onclick=openMyVAProject; $('#openSolo').onclick=openSolo; document.querySelectorAll('[data-solo]').forEach(c=>c.onclick=()=>go('playlist', c.dataset.solo)); $('#restoreHome').onclick=restoreBackup; $('#toAnims').onclick=()=>go('anims'); $('#toSheets').onclick=()=>go('sheets'); $('#toSettings').onclick=()=>go('settings');
   document.querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>go('match', c.dataset.m));
 }
 
@@ -647,7 +649,7 @@ function renderMatch(){
       <span class="spacer"></span><button class="primary" data-code="${t.id}">${t.src?'Bewerken':'Coderen'}</button><button data-clips="${t.id}">Clips</button><button data-pad="${t.id}">Codeblad</button><button data-exp="${t.id}">Exporteer JSON</button><button class="small danger" data-del="${t.id}">Verwijder</button></div></div>`).join('')||'<div class="muted">Nog geen tijdlijnen.</div>'}</div>
     <h2>Playlists</h2><div class="row" style="margin-bottom:10px"><button id="newPl">＋ Nieuwe playlist</button>${tplsOf().some(tp=>!playlistsOf(m.id).some(pl=>pl.name===tp.name))?'<button id="addTpl">＋ Vaste playlists</button>':''}</div>
     <div class="list">${playlistsOf(m.id).map(pl=>`<div class="card click" data-pl="${pl.id}"><div class="row"><div><div class="title">${esc(pl.name)}</div>
-      <div class="muted small">${pl.items.filter(n=>n.type===1).length} mappen · ${allClips(pl).length} clips</div></div><span class="spacer"></span><button data-plexp="${pl.id}">Exporteer .MyVAplaylist</button></div></div>`).join('')||'<div class="muted">Nog geen playlists.</div>'}</div>`;
+      <div class="muted small">${countPl(pl)}</div></div><span class="spacer"></span><button data-plexp="${pl.id}">Exporteer .MyVAplaylist</button></div></div>`).join('')||'<div class="muted">Nog geen playlists.</div>'}</div>`;
   $('#newPl').onclick=async()=>{ const n=await prompt2('Naam van de playlist', m.name+' - Playlist'); if(!n) return; const pl=newPlaylist(m.id,n); await savePl(pl); go('playlist', pl.id); };
   document.querySelectorAll('[data-pl]').forEach(c=>c.onclick=()=>go('playlist', c.dataset.pl));
   if($('#addTpl')) $('#addTpl').onclick=async()=>{ const n=await applyTemplates(m); toast(n+' vaste playlist'+(n===1?'':'s')+' toegevoegd'); render(); };
@@ -1489,12 +1491,12 @@ async function followPlayers(video, t0, pts, secsLong, tol, job){
     job.say&&job.say(k/n); }
   return list.map(o=>{ if(!o||o.out.length<4) return null; let a=o.out; for(let z=0;z<2;z++) a=a.map((p,i)=>{ let x=0,y=0,s=0; [1,4,6,4,1].forEach((w,j)=>{ const q=a[i+j-2]; if(q){ x+=q[1]*w; y+=q[2]*w; s+=w; } }); return i&&i<a.length-1?[p[0],x/s,y/s]:p; }); return a.map(p=>[+p[0].toFixed(2),+((p[1]+o.ddx)/W).toFixed(4),+((p[2]+o.ddy)/H).toFixed(4)]); }); }
 const trackFull=st=>st.tr?Math.max(0,...st.tr.map(a=>a?a[a.length-1][0]:0)):0, trackEnd=st=>Math.min(st.trLen??1e9,trackFull(st)); // trLen = korter laten zien dan er gevolgd is
-const drawEndOf=d=>d.t+Math.max(0,...d.strokes.map(trackEnd));
+const drawEndOf=d=>d.t+Math.max(0,...d.strokes.map(s=>Math.max(trackEnd(s),s.stay||0))); // st.stay = zoveel seconden blijft een vorm uit MyVA na de pauze nog staan
 function strokeAt(st,dt){ // de markering zoals hij dt seconden na het stopmoment staat
   const at=a=>{ if(!a||dt>Math.min(st.trLen??1e9,a[a.length-1][0])+.001) return null; let i=Math.min(a.length-2,Math.floor(dt/STEP)); while(i>0&&a[i][0]>dt) i--; while(i<a.length-2&&a[i+1][0]<dt) i++; const p=a[i], q=a[i+1], k=(dt-p[0])/((q[0]-p[0])||1); return [p[1]+(q[1]-p[1])*k,p[2]+(q[2]-p[2])*k]; };
   if(st.tool==='chain'){ const pts=st.pts.map((p,i)=>{ const q=at(st.tr[i]); return q&&[...q,...p.slice(2)]; }).filter(Boolean); return pts.length?{...st,pts}:null; }
   const p=at(st.tr[0]); return p&&{...st,kind:st.kind==='glow'?'ring':st.kind,pts:[p,...st.pts.slice(1).map(q=>[q[0]-st.pts[0][0]+p[0],q[1]-st.pts[0][1]+p[1]])]}; }
-function followersAt(t,T){ if(!t||!t.drawings) return []; const out=[]; for(const d of t.drawings) if(T>d.t&&T<=drawEndOf(d)) for(const st of d.strokes) if(st.tr){ const q=strokeAt(st,T-d.t); if(q) out.push(q); } return out; }
+function followersAt(t,T){ if(!t||!t.drawings) return []; const out=[]; for(const d of t.drawings) if(T>d.t&&T<=drawEndOf(d)) for(const st of d.strokes) if(st.tr){ const q=strokeAt(st,T-d.t); if(q) out.push(q); } else if(st.stay&&T-d.t<=st.stay) out.push(st); return out; }
 
 /* ---------- het veld herkennen (voor het 2D-bord) ---------- */
 // Veld in meters: x 0..105 van links naar rechts, y 0..68 van de zijlijn bij de camera naar de overkant.
@@ -1916,18 +1918,19 @@ async function filmAnim(a){ const q=asp(a), [w,h]=q>1.3?[1920,1080]:q<1?[1080,ev
 async function drawingReady(d){ // plaatjes bij een tekening (masker, uitgeknipte spelers) eerst laden
   const l=[!masks.get(d)&&d.mask,...d.strokes.flatMap(s=>[s.img,s.gap,s.sil])].filter(Boolean); for(let n=0;n<60&&!l.every(u=>imageOf(u));n++) await new Promise(r=>setTimeout(r,50)); }
 async function filmClip(film,sheet,v,c,t,done){ const {c:cv,g,R}=sheet, V=fitIn(v.videoWidth||16,v.videoHeight||9,cv.width,cv.height), A={x:V[0],y:V[1],w:V[2],h:V[3],g}, end=Math.min(c.end,(v.duration||1e9)-.05);
-  const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawingsOf(t).some(d=>d.strokes.some(s=>s.tr)&&d.t<y&&drawEndOf(d)>x), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
+  const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawingsOf(t).some(d=>drawEndOf(d)>x&&d.t<y), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
       await film.video(v,x,n,busy?T=>{ const l=followersAt(t,T); if(!l.length) return null; clock=T; g.clearRect(0,0,cv.width,cv.height); paintStrokes(g,l,A,null); return cv; }:null); done(n-x); x=n; } };
   let T=c.start; for(const d of holdsIn(t,c.start,end)){ await run(T,d.t); T=Math.max(T,d.t); await drawingReady(d); const base=filmSheet(cv.width,cv.height); base.g.fillStyle='#000'; base.g.fillRect(0,0,cv.width,cv.height); base.g.drawImage(await frameAt(v,d.t),...V);
     const len=holdOf(d), live=heldLive(d), dt=live?FRAME:len, mask=maskOf(d); for(let e=0;e<len-.001;e+=dt){ const q=Math.min(dt,len-e), full=boardAlpha(d,false,e); clock=e+1; g.globalAlpha=1; g.drawImage(base.c,0,0); if(full<1) paintStrokes(g,d.strokes,A,mask); paintMini(g,d,A,false,full,e); await film.still(cv,q); done(q); } }
   await run(T,end); }
 // clips = lijst uit een playlist (ook 2D-animaties); m = de wedstrijd, of src = het adres van de video
-async function shareFilm(name,clips,m,src){ const list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
+async function shareFilm(name,clips,m,src){ const list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); const srcOf=typeof src==='function'?src:null; if(srcOf&&list.some(c=>!c.anim&&!srcOf(c))) return toast('Van een clip ontbreekt het filmpje'); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
   const tl=c=>clipMoment(c).t||(c.t&&S.tls[c.t]), total=list.reduce((n,c)=>n+clipLen(c,tl(c)),0), mb=r=>Math.max(1,Math.round(total*(r+128e3)/8e6)), Q=[['Scherp','1080p, voor AirDrop of een scherm',1080,8e6],['Klein','720p, voor WhatsApp of mail',720,2.2e6]];
   const q=await new Promise(res=>modal(`<h3>Deel als filmpje</h3><p>${list.length===1?'1 clip':list.length+' clips achter elkaar'}, samen ${fmt(total)}. Tekeningen, pauzes en animaties zitten erin.</p><div class="list">${Q.map((x,i)=>`<button data-q="${i}" style="text-align:left"><b>${x[0]}</b> <span class="muted small">${x[1]}, hooguit ${mb(x[3])} MB</span></button>`).join('')}</div><div class="actions"><button class="ghost" id="qX">Annuleren</button></div>`,(b,close)=>{ $('#qX',b).onclick=()=>{ close(); res(null); }; b.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{ close(); res(Q[+x.dataset.q]); }); })); if(!q) return;
-  const v=needs?document.createElement('video'):null; if(v){ v.muted=true; v.playsInline=true; v.preload='auto'; const ok=new Promise((yes,no)=>{ v.addEventListener('loadedmetadata',yes,{once:true}); v.addEventListener('error',()=>no(new Error('de video opent niet')),{once:true}); setTimeout(()=>no(new Error('de video opent niet')),15000); }); v.src=src; try{ await ok; }catch(e){ return toast('Het filmpje maken is niet gelukt: '+e.message); } }
+  const v=needs?document.createElement('video'):null; let now=''; const open=async u=>{ if(u===now) return; now=u; await new Promise((yes,no)=>{ const bad=()=>no(new Error('de video opent niet')); v.onloadedmetadata=yes; v.onerror=bad; setTimeout(bad,15000); v.src=u; }); };
+  if(v){ v.muted=true; v.playsInline=true; v.preload='auto'; try{ await open(srcOf?srcOf(list.find(c=>!c.anim)):src); }catch(e){ return toast('Het filmpje maken is niet gelukt: '+e.message); } }
   const r=v?v.videoWidth/v.videoHeight:16/9, H=q[2], w=even(r>=1?Math.min(H*r,H*16/9):H), h=even(w/r), sheet=filmSheet(w,h);
-  try{ await makeFilm(name,{w,h,rate:q[3]},total,async(film,done)=>{ for(const c of list) c.anim?await filmDoc(film,sheet,S.anims[c.anim],done):await filmClip(film,sheet,v,c,tl(c),done); }); } finally{ if(v){ v.removeAttribute('src'); v.load(); } surfaces.forEach(s=>s.dirty=true); } }
+  try{ await makeFilm(name,{w,h,rate:q[3]},total,async(film,done)=>{ for(const c of list){ if(c.anim){ await filmDoc(film,sheet,S.anims[c.anim],done); continue; } if(srcOf) await open(srcOf(c)); await filmClip(film,sheet,v,c,tl(c),done); } }); } finally{ if(v){ v.onerror=null; v.removeAttribute('src'); v.load(); } surfaces.forEach(s=>s.dirty=true); } }
 
 /* ---------- 2D-animaties (hoofdmenu) ---------- */
 const saveAnim=a=>{ a.changed=Date.now(); return DB.set('anim:'+a.id,a); };
@@ -2329,34 +2332,90 @@ function removeClipsOf(muuid){
     pl.items=pl.items.filter(n=>!(n.type===0&&n.m===muuid)); pl.items.forEach(n=>{ if(n.type===1) n.children=n.children.filter(c=>c.m!==muuid); });
     if(allClips(pl).length!==before) savePl(pl); });
 }
+/* ---------- standalone playlist uit MyVA ---------- */
+// Een map met playlist.json en videos/. Elke clip heeft een eigen filmpje dat op 0 begint, soms per camerahoek één.
+// In de app: een playlist met pl.solo (map met de filmpjes) en per clip een eigen kleine tijdlijn, zodat tekenen, comment en stopmomenten gewoon werken.
+const countPl=pl=>{ const m=pl.items.filter(n=>n.type===1).length, c=allClips(pl).length; return `${m} map${m===1?'':'pen'} · ${c} clip${c===1?'':'s'}`; };
+const solos=()=>Object.values(S.pls).filter(p=>p.solo).sort((a,b)=>b.created-a.created), soloKey=(id,file)=>'sa~'+id+'~'+file, filesOf=c=>c.angles?c.angles.map(a=>a.file):[];
+async function soloSrc(pl){ // geeft een functie: clip (en hoek) -> adres van het filmpje
+  const at={}; for(const c of allClips(pl)) for(const f of filesOf(c)){ const k=soloKey(pl.solo,f); if(!videoFiles[k]){ const x=await VStore.get(k); if(x) videoFiles[k]={url:URL.createObjectURL(x),name:f,size:x.size}; } if(videoFiles[k]) at[f]=videoFiles[k].url; }
+  return (c,n=0)=>c.angles&&c.angles[n]?at[c.angles[n].file]||null:null; }
+async function dropSolo(pl){ for(const c of allClips(pl)){ const {t}=clipMoment(c); if(t&&t.solo){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } } if(!pl.solo) return; for(const f of new Set(allClips(pl).flatMap(filesOf))){ const k=soloKey(pl.solo,f), v=videoFiles[k]; if(v){ URL.revokeObjectURL(v.url); delete videoFiles[k]; } } await dropSoloFiles(pl); }
+async function dropSoloFiles(pl){ for(const f of new Set([...(pl.files||[]),...allClips(pl).flatMap(filesOf)])) await VStore.del(soloKey(pl.solo,f)); } // de iPad-app vervangt dit
+// kiest de map en zet de filmpjes in de app; geeft [{id, name, json, files}]. De iPad-app vervangt dit.
+async function pickSolo(say){ const input=$('#fileDir'); if(!('webkitdirectory' in input)) throw new Error('Een map openen kan alleen in de iPad-app');
+  await pickFile(input); const all=[...input.files], out=[]; for(const j of all.filter(f=>f.name==='playlist.json')){ const base=j.webkitRelativePath.slice(0,-13), vids=all.filter(f=>f.webkitRelativePath.startsWith(base+'videos/')), id=shortId(), files=[]; for(const f of vids){ say(files.length/vids.length); await VStore.put(soloKey(id,f.name),f); files.push(f.name); } out.push({id,name:base.split('/').filter(Boolean).pop()||'Playlist',json:await j.text(),files}); }
+  if(all.length&&!out.length) throw new Error('In deze map staat geen standalone playlist'); return out; }
+async function openSolo(){ return takeSolo(pickSolo); }
+async function takeSolo(get){ let bg=null; const say=k=>{ if(!bg){ bg=document.createElement('div'); bg.className='dbusy film'; bg.innerHTML='<div><b>Playlist overzetten…</b><i><u></u></i><span class="muted small">Laat de app open tot het klaar is</span></div>'; document.body.appendChild(bg); } $('u',bg).style.width=k*100+'%'; };
+  let list; try{ list=await get(say); }catch(e){ console.error(e); return toast('Openen is niet gelukt: '+(e.message||e)); } finally{ bg&&bg.remove(); } let last=null, odd=0, gone=0;
+  for(const x of list||[]){ let r; try{ r=soloFromMyVA(JSON.parse(x.json),x); }catch(e){ console.error(e); await dropSoloFiles({solo:x.id,files:x.files,items:[]}); toast('Deze playlist is niet leesbaar'); continue; } odd+=r.odd; gone+=r.gone; for(const t of r.tls){ S.tls[t.id]=t; await saveTl(t); } S.pls[r.pl.id]=r.pl; await savePl(r.pl); last=r.pl; }
+  if(!last) return; const busy=document.querySelector('.modalbg')||DR.on; if(!busy) go('playlist',last.id); else if(view.name==='home') render(); // van buiten geopend terwijl je bezig bent: niet wegspringen
+  toast(busy?'Geopend: '+last.name+' staat in het hoofdmenu':gone?`Geopend, maar van ${gone} clip${gone===1?'':'s'} ontbreekt het filmpje`:odd?`Geopend. ${odd} tekening${odd===1?'':'en'} van MyVA kennen we nog niet`:`Geopend: ${countPl(last)}`); }
+function soloFromMyVA(d,{id,name,files}){ if(!d||!Array.isArray(d.highlights)) throw new Error('geen playlist'); const have=new Set(files), tls=[], pl={id:shortId(),matchId:'solo',solo:id,files,name:String(d.name||name),uuid:d.uuid||uuid(),created:Date.now(),items:[]}; let odd=0, gone=0; const col=c=>String(c||'888888').replace('#','').toUpperCase().slice(0,6);
+  const clip=h=>{ const s=+h.start||0, angles=(h.standaloneAngles||[]).map((a,i)=>{ const v=(a.videos||[])[0]||{}; return {title:a.title||'Hoek '+(i+1),file:v.filename||'',dur:+v.duration||0}; }).filter(a=>a.file); if(h.standaloneFile&&!angles.some(a=>a.file===h.standaloneFile)) angles.unshift({title:'Hoek 1',file:h.standaloneFile,dur:0}); const len=(angles[0]&&angles[0].dur)||Math.max(.2,(+h.end||0)-s); if(!angles[0]||!have.has(angles[0].file)) gone++;
+    const mo={uuid:uuid(),b:'b',s:0,e:+len.toFixed(3),c:String(h.comment||''),l:[],made:0}, got=strokesFromMyVA(h,len), t={id:shortId(),matchId:'solo',solo:true,version:1,created:Date.now(),title:String(h.name||'Clip'),sheet:{id:shortId(),name:'',buttons:[{id:'b',name:String(h.name||'Clip'),color:'#'+col(h.color)}],labels:[]},extraRows:[],open:{},moments:[mo],drawings:got.list}; odd+=got.odd; tls.push(t);
+    return {type:0,uuid:h.uuid||uuid(),m:mo.uuid,start:0,end:mo.e,off:s,name:String(h.name||'Clip'),color:col(h.color),angles:angles.map(({title,file})=>({title,file}))}; };
+  const flat=l=>l.flatMap(h=>h.type===1?flat(h.children||[]):[clip(h)]); // mappen in mappen worden één map
+  pl.items=d.highlights.map(h=>h.type===1?{...newFolder(String(h.name||'Map'),col(h.color)),uuid:h.uuid||uuid(),state:h.state??1,children:flat(h.children||[])}:clip(h)); return {pl,tls,odd,gone}; }
+// De omgekeerde weg van myvaDrawings: vormen en 'stills' van één clip worden stopmomenten met tekeningen.
+function strokesFromMyVA(h,len){ const W=1920, H=1080, in_=o=>o&&o[ANGLE1], rows=(h.animatedDrawing||in_(h.animatedDrawingInAngle)||[]).map(r=>(Array.isArray(r)?r:[r]).filter(Boolean).sort((a,b)=>a.start-b.start)).filter(r=>r.length), r4=v=>+v.toFixed(4); let odd=0, sum=0;
+  const list=(h.stillFrames||in_(h.stillFramesInAngle)||[]).slice().sort((a,b)=>a.start-b.start).map(s=>{ const hold=+s.duration||2, q={a:s.start+sum,b:s.start+sum+hold,d:{id:shortId(),t:+clamp(s.start,0,Math.max(0,len-.1)).toFixed(3),hold,keep:true,strokes:[]}}; sum+=hold; return q; }), loose=[];
+  const real=x=>{ let off=0; for(const q of list){ if(x<=q.a) break; if(x<q.b) return q.d.t; off+=q.b-q.a; } return clamp(x-off,0,len); }; // tijd met pauzes erbij -> tijd in het filmpje
+  const color=c=>'#'+String(c||'FFFFFF').replace('#','').toUpperCase().slice(0,6).padStart(6,'F'), pt=p=>[r4(p.x),r4(1-p.y)], width=v=>r4(clamp((-.0007+Math.sqrt(Math.max(0,.0007*.0007+.0032*((+v||0)*W/H-.003))))/.0016,0,6)), alphaOf=c=>/^[0-9a-f]{8}$/i.test(c||'')?parseInt(c.slice(6),16)/255:1, mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const ringAt=s=>{ const q=s.rect||{x:0,y:0,width:0,height:0}; return [r4(q.x+q.width/2),r4(1-q.y-q.height/2),r4(q.width/2)]; }, kindOf=s=>s.pillar||s.beam?'beam':s.flag?'pointer':s.shapeOrbital?'segment':s.fill?'disc':s.text?'name':'ring', fillOf=s=>{ const a=alphaOf(s.shapeFillColor); return s.fill||a<.6?r4(a):0; };
+  const make=s=>{ const base={color:color(s.color),w:width(s.lineWidth)}; if(s.lineType===1) base.dash=true;
+    if(s.type===1&&s.rect){ const q=s.rect; return {...base,tool:'text',w:r4(clamp(((+s.fontSize||.02)*W/H-.018)/.01,0,14)),tfill:0,text:String(s.text||''),pts:[[r4(q.x+q.width/2),r4(1-q.y-q.height/2)]],...(s.angle?{rot:-s.angle}:{})}; }
+    if(s.type===2&&s.startPoint&&s.endPoint){ let a=pt(s.startPoint), b=pt(s.endPoint), c=s.controlPoint&&pt(s.controlPoint); const head=s.arrowHeadEnd||s.arrowHeadStart; if(s.arrowHeadStart&&!s.arrowHeadEnd) [a,b]=[b,a]; return {...base,tool:head?'arrow':'line',pts:c?[a,[r4(.25*a[0]+.5*c[0]+.25*b[0]),r4(.25*a[1]+.5*c[1]+.25*b[1])],b]:[a,b]}; }
+    if(s.type===3&&s.rect&&s.rect.width){ const q=s.rect, y=1-q.y-q.height; return {...base,tool:'zone',shape:'quad',fill:s.fill?.28:0,pts:[[q.x,y],[q.x+q.width,y],[q.x+q.width,y+q.height],[q.x,y+q.height]].map(p=>p.map(r4))}; }
+    if(s.type===5&&Array.isArray(s.points)&&s.points.length>2){ const l=s.points.map(pt), a=s.alpha??1; return {...base,tool:'zone',shape:l.length===4?'quad':'free',...(l.length>12?{smooth:true}:{}),fill:s.fill?.28:a<.6?r4(a):0,pts:l}; }
+    if(s.type===7&&s.rect){ const [x,y,rx]=ringAt(s); return {...base,tool:'ring',kind:kindOf(s),fill:fillOf(s),pts:[[x,y],[r4(x+rx),y]],...(s.text?{text:String(s.text)}:{})}; } return null; };
+  const at=(row,x)=>row.find(s=>x<s.end-.001)||row[row.length-1];
+  const drop=(row,one,follow)=>{ // één tekening op de goede momenten zetten; follow(seconden sinds de start) = plek op dat moment
+    const from=row[0].start, to=row[row.length-1].end, hit=list.filter(q=>Math.min(to,q.b)-Math.max(from,q.a)>.05), vs=real(from), ve=real(to); let home=hit.length&&from>=hit[0].a-.06?hit[0].d:null;
+    if(!home&&ve-vs>.05){ home=loose.find(d=>Math.abs(d.t-vs)<.03); if(!home) loose.push(home={id:shortId(),t:+vs.toFixed(3),hold:0,strokes:[]}); }
+    hit.forEach(q=>{ if(q.d!==home){ const st=one((Math.max(from,q.a)+Math.min(to,q.b))/2); st&&q.d.strokes.push(st); } }); if(!home) return; const st=one(from); if(!st) return; const stay=ve-home.t; if(stay>.05){ const tr=follow&&follow(home.t,ve); if(tr) st.tr=tr; else st.stay=+stay.toFixed(3); } home.strokes.push(st); };
+  const track=row=>(t0,end)=>{ const l=row.map(s=>[(real(s.start)+real(s.end))/2-t0,...ringAt(s),real(s.end)-real(s.start)]).filter(p=>p[4]>.01), p0=ringAt(row[0]); if(!l.some(p=>Math.hypot(p[1]-p0[0],p[2]-p0[1])>.0008)) return null; const z=l[l.length-1], out=[[0,p0[0],p0[1]]]; l.forEach(p=>{ if(p[0]>out[out.length-1][0]+.01) out.push([+p[0].toFixed(2),p[1],p[2]]); }); if(end-t0>out[out.length-1][0]+.02) out.push([+(end-t0).toFixed(2),z[1],z[2]]); return out; };
+  // ringen die aan elkaar vastzitten vormen samen een linie
+  const rings=new Map(rows.filter(r=>r[0].type===7).map(r=>[r[0].uniqueID,r])), links=r=>(r[0].connectorEndPointUUIDs||[]).map(i=>rings.get(i)).filter(Boolean), used=new Set(), aimed=new Set([...rings.values()].flatMap(links)), chains=[];
+  for(const start of [...[...rings.values()].filter(r=>!aimed.has(r)),...rings.values()]) links(start).forEach(next=>{ if(used.has(start)&&used.has(next)&&chains.some(c=>c.includes(start)&&c.includes(next))) return; const c=[start]; used.add(start); for(let r=next;r;r=links(r)[0]){ c.push(r); if(used.has(r)) break; used.add(r); } chains.push(c); });
+  chains.forEach(c=>{ const s=c[0][0], node=['disc','segment'].includes(kindOf(s))?kindOf(s):'ring', one=x=>({tool:'chain',node,nw:2,color:color((s.connectorConfig||{}).color||s.color),nc:color(s.color),w:width(s.lineWidth),fill:fillOf(s),pts:c.map(r=>{ const [px,py,rx]=ringAt(at(r,x)); return [px,py,r4(rx*W/(H*.4))]; })}), long=c.reduce((a,b)=>b[b.length-1].end>a[a.length-1].end?b:a);
+    drop([{...c[0][0],end:c[0][0].end},...long.slice(1)].sort((a,b)=>a.start-b.start),one,(t0,end)=>{ const tr=c.map(r=>track(r)(t0,end)||[[0,...ringAt(r[0]).slice(0,2)],[+(end-t0).toFixed(2),...ringAt(r[0]).slice(0,2)]]); return tr; }); });
+  // losse lijnstukjes die op elkaar aansluiten zijn één lijn (zo zet onze eigen export bochten in MyVA)
+  const same=(a,b)=>a.type===2&&b.type===2&&!a.arrowHeadEnd&&!a.arrowHeadStart&&!b.arrowHeadStart&&!a.controlPoint&&!b.controlPoint&&a.color===b.color&&a.lineType===b.lineType&&Math.abs(a.start-b.start)<.01&&Math.abs(a.end-b.end)<.01&&Math.hypot(a.endPoint.x-b.startPoint.x,a.endPoint.y-b.startPoint.y)<.0004;
+  for(let i=0;i<rows.length;i++){ const row=rows[i], s=row[0]; if(used.has(row)) continue;
+    if(s.type===2){ const run=[s]; while(rows[i+1]&&rows[i+1].length===1&&row.length===1&&same(run[run.length-1],rows[i+1][0])) run.push(rows[++i][0]); if(run.length>1){ const z=run[run.length-1], all=[pt(s.startPoint),...run.map(q=>pt(q.endPoint))], arrow=!!z.arrowHeadEnd, n=5, pts=arrow&&all.length>n?Array.from({length:n},(_,k)=>all[Math.round(k*(all.length-1)/(n-1))]):all; drop(row,()=>({...make(s),tool:arrow?'arrow':'pen',pts})); continue; } }
+    if(!make(s)){ odd++; continue; } drop(row,x=>make(at(row,x)),s.type===7?(a,b)=>{ const t=track(row)(a,b); return t&&[t]; }:null); }
+  return {list:[...list.map(q=>q.d),...loose].sort((a,b)=>a.t-b.t),odd}; }
+
 /* ---------- tekeningen mee in de playlist voor MyVA ---------- */
 // Formaat afgelezen uit bestaande MyVA-playlists: vormen per clip, 0..1 van het beeld met y van ONDER, tijden vanaf het begin van de clip.
 // Een stopmoment is een 'still'; de tijd van een tekening telt eerdere pauzes mee. Bord, verplaatste spelers en 'achter spelers' kent MyVA niet.
 const ANGLE1='00000001-0001-0000-0000-000000000001';
 function myvaDrawings(t, c){
   const R={x:0,y:0,w:1920,h:1080}, r4=v=>+v.toFixed(4), pt=p=>({x:r4(p[0]/R.w),y:r4(1-p[1]/R.h)}), hex=h=>h.replace('#','').toUpperCase(), stills=[], tracks=[], g=document.createElement('canvas').getContext('2d'); let shift=0;
-  const ds=drawingsOf(t).filter(d=>d.t>=c.start-.05&&d.t<=c.end&&(holdOf(d)>0||d.strokes.some(s=>s.tr))).sort((a,b)=>a.t-b.t);
-  for(const d of ds){ const at=Math.max(0,d.t-c.start), hold=holdOf(d), from=at+shift, to=from+hold; if(hold>0) stills.push({start:r4(at),duration:hold,uuid:uuid()});
+  const ds=drawingsOf(t).filter(d=>d.t>=c.start-.05&&d.t<=c.end&&(holdOf(d)>0||d.strokes.some(s=>s.tr||s.stay))).sort((a,b)=>a.t-b.t);
+  for(const d of ds){ const at=Math.max(0,d.t-c.start), hold=holdOf(d), from=at+shift, to=from+hold; let fin=to; if(hold>0) stills.push({start:r4(at),duration:hold,uuid:uuid()});
     const base=(st,type,a,b,color=st.color,alpha=1)=>({type,uniqueID:uuid(),start:r4(a),end:r4(b),alpha:r4(alpha),color:hex(color),animate:false,shadow:false,'3D':false,sortingOrderPrefered:0,lineWidth:r4(strokeW(st,R)/R.w),rect:{x:0,y:0,width:0,height:0}});
-    const line=(st,p,q,head,ctl)=>({...base(st,2,from,to),startPoint:pt(p),endPoint:pt(q),...(ctl?{controlPoint:pt(ctl)}:{}),arrowHeadStart:0,arrowHeadEnd:head?1:0,arrowType:2,isArc:false,lineType:st.dash?1:0,controlHeight:.05,threeDPerspective:1.3});
+    const line=(st,p,q,head,ctl)=>({...base(st,2,from,fin),startPoint:pt(p),endPoint:pt(q),...(ctl?{controlPoint:pt(ctl)}:{}),arrowHeadStart:0,arrowHeadEnd:head?1:0,arrowType:2,isArc:false,lineType:st.dash?1:0,controlHeight:.05,threeDPerspective:1.3});
     const thin=(pts,n)=>pts.length<=n?pts:Array.from({length:n},(_,i)=>pts[Math.round(i*(pts.length-1)/(n-1))]);
     const mark=(st,o,a,b,col,kind,text)=>({...base(st,7,a,b,col,kind==='disc'?.75:.95),rect:{x:r4((o.x-o.rx)/R.w),y:r4(1-(o.y+o.ry)/R.h),width:r4(2*o.rx/R.w),height:r4(2*o.ry/R.h)},beam:false,pillar:kind==='beam',flag:false,fill:kind==='disc',startAngle:0,endAngle:360,font:'Verdana',fontSize:64,text:text||'',textColor:'FFFFFFFF',textPosition:5,textSize:1,
       shapeFillColor:hex(col)+Math.round((st.fill??.28)*255).toString(16).padStart(2,'0').toUpperCase(),shapeGradientColor:hex(col)+'FF',shapeStrokeColor:hex(col)+'FF',shapeOrbital:kind==='segment'||kind==='radar',shapeOrbitalColor:hex(col)+'FF',shapePoints:0,shapeRotation:0,connectorConfig:{color:hex(st.color)+'FF'},connectorEndPointUUIDs:[],threeDPerspective:1.18});
-    for(let st of d.strokes){ if(st.tool==='move'){ if(!st.arr) continue; st=moveArrow(st); } const pts=st.pts.map(p=>toPx(p,R));
-      if(hold>0){
+    for(let st of d.strokes){ if(st.tool==='move'){ if(!st.arr) continue; st=moveArrow(st); } const pts=st.pts.map(p=>toPx(p,R)); fin=to+(st.tr?0:Math.min(st.stay||0,Math.max(0,c.end-d.t)));
+      if(fin>from){
         if(st.tool==='arrow'||st.tool==='line'){ const n=nodesOf(st).map(p=>toPx(p,R)), head=st.tool==='arrow'; if(n.length<3) tracks.push([line(st,n[0],n[1]||n[0],head)]); else if(n.length===3) tracks.push([line(st,n[0],n[2],head,[2*n[1][0]-(n[0][0]+n[2][0])/2,2*n[1][1]-(n[0][1]+n[2][1])/2])]);
           else { const l=thin(linePts(st,R),14); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],head&&i===l.length-1)]); } }
         else if(st.tool==='pen'){ const l=thin(pts,24); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],false)]); }
-        else if(st.tool==='text'){ const b=textBox(g,st,R); tracks.push([{...base(st,1,from,to),alignment:'center',angle:-(st.rot||0),drawType:1,font:'Helvetica Neue',fontSize:r4(b.fs/R.w),text:st.text||'',rect:{x:r4(b.x/R.w),y:r4(1-(b.y+b.h)/R.h),width:r4(b.w/R.w),height:r4(b.h/R.h)}}]); }
-        else if(st.tool==='zone'||st.tool==='circle'){ let l=pts; if((st.shape==='oval'||st.tool==='circle')&&pts[1]){ const [a,b]=pts; l=Array.from({length:28},(_,i)=>[(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(i*TAU/28),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(i*TAU/28)]); } tracks.push([{...base(st,5,from,to),drawType:3,focusConfig:{shapeType:-1},points:thin(l,60).map(pt)}]); } }
+        else if(st.tool==='text'){ const b=textBox(g,st,R); tracks.push([{...base(st,1,from,fin),alignment:'center',angle:-(st.rot||0),drawType:1,font:'Helvetica Neue',fontSize:r4(b.fs/R.w),text:st.text||'',rect:{x:r4(b.x/R.w),y:r4(1-(b.y+b.h)/R.h),width:r4(b.w/R.w),height:r4(b.h/R.h)}}]); }
+        else if(st.tool==='zone'||st.tool==='circle'){ let l=pts; if((st.shape==='oval'||st.tool==='circle')&&pts[1]){ const [a,b]=pts; l=Array.from({length:28},(_,i)=>[(a[0]+b[0])/2+(b[0]-a[0])/2*Math.cos(i*TAU/28),(a[1]+b[1])/2+(b[1]-a[1])/2*Math.sin(i*TAU/28)]); } tracks.push([{...base(st,5,from,fin),drawType:3,focusConfig:{shapeType:-1},points:thin(l,60).map(pt)}]); } }
       if(st.tool==='ring'||st.tool==='spot'||st.tool==='chain'){ const chain=st.tool==='chain', end=trackEnd(st), stay=c.end-d.t, seg=.2, rows=[];
         st.pts.forEach((p0,i)=>{ const id=uuid(), row=[], put=(q,a,b)=>{ const p=toPx(q.pts[0],R), o=chain?(rx=>({x:p[0],y:p[1],rx,ry:rx*RING}))(nodeR(st,p0,R)):ringOf(q,R); row.push({...mark(st,o,a,b,chain?st.nc||st.color:st.color,chain?st.node:st.kind,st.kind==='name'?st.text:''),uniqueID:id}); };
-          if(!chain&&i) return; const one=chain?{...st,tool:'ring',kind:'ring',pts:[p0],tr:st.tr&&[st.tr[i]]}:st; if(hold>0) put(one,from,to); if(end&&one.tr[0]) for(let a=0;a<Math.min(end,stay)-.02;a+=seg){ const q=strokeAt(one,Math.min(end,a+seg/2)); if(q) put(q,to+a,to+Math.min(a+seg,end,stay)); } if(row.length) rows.push(row); });
+          if(!chain&&i) return; const one=chain?{...st,tool:'ring',kind:'ring',pts:[p0],tr:st.tr&&[st.tr[i]]}:st; if(fin>from) put(one,from,fin); if(end&&one.tr[0]) for(let a=0;a<Math.min(end,stay)-.02;a+=seg){ const q=strokeAt(one,Math.min(end,a+seg/2)); if(q) put(q,to+a,to+Math.min(a+seg,end,stay)); } if(row.length) rows.push(row); });
         if(chain&&wOf(st)>0) rows.forEach((r,i)=>{ if(rows[i+1]) r.forEach(x=>{ x.connectorEndPointUUIDs=[rows[i+1][0].uniqueID]; }); }); tracks.push(...rows); } }
     shift+=hold; }
   return stills.length||tracks.length?{stillFrames:stills,stillFramesInAngle:{[ANGLE1]:stills},animatedDrawing:tracks,animatedDrawingInAngle:{[ANGLE1]:tracks}}:{}; }
 function buildPlaylistExport(pl, drawn){
-  const clip=c=>({...(drawn&&clipMoment(c).t?myvaDrawings(clipMoment(c).t,c):{}),type:0,start:c.start,end:c.end,uuid:c.uuid,presentationEnabled:true,presentationSpeed:1,presentationPauseAfterHighlight:false,
+  const clip=c=>({...(drawn&&clipMoment(c).t?myvaDrawings(clipMoment(c).t,c):{}),type:0,start:+(c.start+(c.off||0)).toFixed(4),end:+(c.end+(c.off||0)).toFixed(4),uuid:c.uuid,presentationEnabled:true,presentationSpeed:1,presentationPauseAfterHighlight:false,
     color:c.color,important:false,angleLayout:ANGLE1,presentationPlaybackMode:0,name:c.name});
   const node=n=> n.type===1 ? {type:1,uuid:n.uuid,name:n.name,color:n.color,state:n.state??1,childrenCount:n.children.filter(c=>!c.anim).length,children:n.children.filter(c=>!c.anim).map(clip)} : clip(n); // 2D-animaties kent MyVA niet
   return { version:{ application:{name:'MyVideoAnalyser',version:'4.1.7 (4109)'}, platform:{name:'iPadOS',version:'Analyse '+APP_VERSION} },
@@ -2371,35 +2430,35 @@ async function exportPl(pl){
 function renderPlaylist(){
   const pl=S.pls[view.arg]; if(!pl) return go('home');
   const m=S.matches.find(x=>x.id===pl.matchId);
-  const clipLi=(c,path)=>`<li><span class="dot" style="background:#${c.color}"></span><span style="flex:1;cursor:pointer" data-play="${path}">${esc(c.name)} <span class="muted small">${c.anim?"2D-animatie · "+clipLen(c).toFixed(0)+" s":fmt(c.start)+"–"+fmt(c.end)}</span></span>
+  const clipLi=(c,path)=>`<li><span class="dot" style="background:#${c.color}"></span><span style="flex:1;cursor:pointer" data-play="${path}">${esc(c.name)} <span class="muted small">${c.anim?"2D-animatie · "+clipLen(c).toFixed(0)+" s":pl.solo?clipLen(c,clipMoment(c).t).toFixed(0)+" s"+(c.angles&&c.angles.length>1?" · "+c.angles.length+" hoeken":""):fmt(c.start)+"–"+fmt(c.end)}</span></span>
      <button class="small" data-film="${path}">Deel</button><button class="small" data-up="${path}">↑</button><button class="small" data-down="${path}">↓</button><button class="small danger" data-rm="${path}">✕</button></li>`;
-  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ ${esc(m?m.name:'Terug')}</button></div>
+  $('#app').innerHTML=`<div class="topnav"><button id="back">‹ ${esc(m?m.name:pl.solo?'Hoofdmenu':'Terug')}</button></div>
     <h1>${esc(pl.name)}</h1>
     <div class="row"><button class="primary" id="plAll">▶︎ Speel alles</button><button id="ren">Naam wijzigen</button><button id="addF">＋ Map</button><button data-anim="">＋ Animatie</button><button id="plFilm">Deel als filmpje</button><button id="exp">Exporteer .MyVAplaylist</button><span class="spacer"></span><button class="danger" id="del">Verwijder playlist</button></div>
-    <p class="muted small">Momenten voeg je toe vanuit de tijdlijn: open de lade, tik op een blokje en kies de playlist of map.</p>
+    <p class="muted small">${pl.solo?'Standalone playlist uit MyVA. De filmpjes staan in de app, dus hij werkt ook zonder internet.':'Momenten voeg je toe vanuit de tijdlijn: open de lade, tik op een blokje en kies de playlist of map.'}</p>
     <ul class="tree">${pl.items.map((n,i)=> n.type===1 ? `<li style="border-bottom:0;padding-top:14px"><span class="dot" style="background:#${n.color}"></span><b style="flex:1;cursor:pointer" data-pf="${n.id}">▶︎ ${esc(n.name)} <span class="muted small">(${n.children.length})</span></b>
         <button class="small" data-film="${i}">Deel</button><button class="small" data-anim="${i}">＋ Animatie</button><button class="small" data-fren="${i}">Naam</button><button class="small" data-up="${i}">↑</button><button class="small" data-down="${i}">↓</button><button class="small danger" data-rm="${i}">✕</button></li>
         <li style="border:0;padding:0 0 0 22px;display:block"><ul class="tree">${n.children.map((c,j)=>clipLi(c,i+'.'+j)).join('')||'<li class="muted small">Leeg</li>'}</ul></li>` : clipLi(n,String(i))).join('') || '<li class="muted">Nog leeg.</li>'}</ul>`;
   const listOf=path=>{ const p=path.split('.').map(Number); return p.length===1? {arr:pl.items,i:p[0]} : {arr:pl.items[p[0]].children,i:p[1]}; };
   const save=()=>{ savePl(pl); render(); };
-  $('#back').onclick=()=>go('match', pl.matchId);
+  $('#back').onclick=()=>m?go('match', pl.matchId):go('home');
   $('#ren').onclick=async()=>{ const n=await prompt2('Naam van de playlist', pl.name); if(n){ pl.name=n; save(); } };
   $('#addF').onclick=async()=>{ const n=await prompt2('Naam van de map',''); if(n){ pl.items.push(newFolder(n)); save(); } };
-  $('#exp').onclick=()=>exportPl(pl); $('#plFilm').onclick=()=>shareFilm(pl.name,allClips(pl),m);
-  document.querySelectorAll('[data-film]').forEach(b=>b.onclick=()=>{ const {arr,i}=listOf(b.dataset.film), n=arr[i]; shareFilm(n.type===1?pl.name+' '+n.name:n.name,n.type===1?n.children:[n],m); });
+  $('#exp').onclick=()=>exportPl(pl); const share=async(n,l)=>shareFilm(n,l,m,pl.solo?await soloSrc(pl):undefined); $('#plFilm').onclick=()=>share(pl.name,allClips(pl));
+  document.querySelectorAll('[data-film]').forEach(b=>b.onclick=()=>{ const {arr,i}=listOf(b.dataset.film), n=arr[i]; share(n.type===1?pl.name+' '+n.name:n.name,n.type===1?n.children:[n]); });
   document.querySelectorAll('[data-anim]').forEach(b=>b.onclick=async()=>{ const c=await pickAnim(); if(!c) return; (b.dataset.anim===''?pl.items:pl.items[+b.dataset.anim].children).push(c); save(); });
-  const play=async fn=>{ const src=m&&await videoUrlOf(m); if(!src) return toast('Open eerst de tijdlijn en kies de video');
+  const play=async fn=>{ if(pl.solo) return fn({srcOf:await soloSrc(pl)}); const src=m&&await videoUrlOf(m); if(!src) return toast('Open eerst de tijdlijn en kies de video');
     fn({src, onGo:c=>{ const {t}=clipMoment(c); if(!t) return toast('Dit moment staat niet meer in een tijdlijn'); t.jumpTo=c.m; go('code', t.id); }}); };
   $('#plAll').onclick=()=>{ const all=allClips(pl); if(!all.length) return toast('Deze playlist is nog leeg'); play(o=>openClipList(all,0,{...o,title:pl.name,pl})); };
   document.querySelectorAll('[data-pf]').forEach(x=>x.onclick=()=>play(o=>playFolder(pl,x.dataset.pf,o)));
   document.querySelectorAll('[data-play]').forEach(x=>x.onclick=()=>{ const {arr,i}=listOf(x.dataset.play); play(o=>openClipList(allClips(pl),allClips(pl).indexOf(arr[i]),{...o,title:pl.name,pl})); });
-  $('#del').onclick=async()=>{ if(!await ask('Playlist verwijderen?', esc(pl.name), 'Verwijder', true)) return; delete S.pls[pl.id]; await DB.del('pl:'+pl.id); go('match', pl.matchId); };
+  $('#del').onclick=async()=>{ if(!await ask('Playlist verwijderen?', pl.solo?`<b>${esc(pl.name)}</b> en de filmpjes erin gaan uit de app. Het origineel uit MyVA blijft waar het staat.`:esc(pl.name), 'Verwijder', true)) return; if(pl.solo) await dropSolo(pl); delete S.pls[pl.id]; await DB.del('pl:'+pl.id); m?go('match', pl.matchId):go('home'); };
   document.querySelectorAll('[data-fren]').forEach(x=>x.onclick=async()=>{ const f=pl.items[+x.dataset.fren]; const n=await prompt2('Naam van de map', f.name); if(n){ f.name=n; save(); } });
   document.querySelectorAll('[data-up]').forEach(x=>x.onclick=()=>{ const {arr,i}=listOf(x.dataset.up); if(i>0){ [arr[i-1],arr[i]]=[arr[i],arr[i-1]]; save(); } });
   document.querySelectorAll('[data-down]').forEach(x=>x.onclick=()=>{ const {arr,i}=listOf(x.dataset.down); if(i<arr.length-1){ [arr[i+1],arr[i]]=[arr[i],arr[i+1]]; save(); } });
   document.querySelectorAll('[data-rm]').forEach(x=>x.onclick=async()=>{ const {arr,i}=listOf(x.dataset.rm); const n=arr[i];
     if(n.type===1 && n.children.length && !await ask('Map verwijderen?', `${esc(n.name)} met ${n.children.length} clips.`, 'Verwijder', true)) return;
-    arr.splice(i,1); save(); });
+    if(pl.solo) await dropSolo({solo:null,items:[n]}); arr.splice(i,1); save(); });
 }
 
 
@@ -2466,7 +2525,7 @@ function openClipList(flat, idx, opts){
   opts=opts||{}; if(!flat.length) return;
   const wasPlaying=!vid.paused||!!mainSurf.hold; vid.pause(); mainSurf.hold=null; stopDrawing();
   let i=clamp(idx,0,flat.length-1), loop=false, cont=true, dragging=false, wasDrawing=false;
-  modal(`<div class="bar"><b id="cpTitle"></b><span class="muted small" id="cpPos"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small${opts.pl?'':' hidden'}" id="cpAdd">＋ Animatie</button><button class="small" id="cpShare">Deel filmpje</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>
+  modal(`<div class="bar"><b id="cpTitle"></b><span class="muted small" id="cpPos"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small${opts.pl?'':' hidden'}" id="cpAdd">＋ Animatie</button><button class="small hidden" id="cpAngle"></button><button class="small" id="cpShare">Deel filmpje</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small primary" id="cpClose">Sluiten</button></div>
     <div class="stage" id="cpStage"><video id="cpVid" playsinline webkit-playsinline></video><canvas id="cpDraw" class="drawcv"></canvas><canvas id="cpFilm" class="hidden"></canvas></div>
     <div class="bar" id="cpMeta"><input type="text" id="cpC" placeholder="Comment bij deze clip"><div id="cpL"></div></div>
     <div class="bar"><button id="cpPrev" aria-label="Vorige clip">⏮</button><button id="cpBack" aria-label="1 beeld terug">‹|</button><button id="cpPlay">▶︎</button><button id="cpFwd" aria-label="1 beeld vooruit">|›</button><button id="cpNext" aria-label="Volgende clip">⏭</button>
@@ -2475,9 +2534,9 @@ function openClipList(flat, idx, opts){
       <select id="cpRate" class="small"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>`,
   (m,close)=>{
     m.classList.add('player'); m.parentNode.classList.add('playerbg'); document.body.classList.add('playing');
-    const v=$('#cpVid',m), cur=()=>flat[i], film=()=>S.anims[cur().anim]; let now={}, ap={t:0,play:false,at:0}; /* ap = plek in een 2D-animatie */ v.src=opts.src||vid.currentSrc||vid.src; v.playbackRate=1;
-    const surf=makeSurface($('#cpStage',m), $('#cpDraw',m), v, ()=>now.t, {range:()=>[cur().start,cur().end], span:15}); let holds=[], total=1;
-    const measure=()=>{ const c=cur(); holds=holdsIn(now.t,c.start,c.end); total=Math.max(0.1,clipLen(c,now.t)); $('#cpHolds',m).innerHTML=holds.map(d=>`<i style="left:${toShown(c,holds,d.t)/total*100}%;width:${holdOf(d)/total*100}%"></i>`).join(''); };
+    const v=$('#cpVid',m), cur=()=>flat[i], film=()=>S.anims[cur().anim]; let now={}, ap={t:0,play:false,at:0}; /* ap = plek in een 2D-animatie */ let srcNow='', ang=0; const solo=!!opts.srcOf, dt=()=>ang?null:now.t, setSrc=u=>{ if(u!==srcNow){ srcNow=u; if(u) v.src=u; else { v.removeAttribute('src'); v.load(); } v.playbackRate=parseFloat(($('#cpRate',m)||{}).value||1); } }; /* standalone: elke clip heeft een eigen filmpje, per camerahoek (ang); tekeningen horen bij de eerste hoek */ if(!solo) setSrc(opts.src||vid.currentSrc||vid.src); v.playbackRate=1;
+    const surf=makeSurface($('#cpStage',m), $('#cpDraw',m), v, dt, {range:()=>[cur().start,cur().end], span:15}); let holds=[], total=1;
+    const measure=()=>{ const c=cur(); holds=holdsIn(dt(),c.start,c.end); total=Math.max(0.1,clipLen(c,dt())); $('#cpHolds',m).innerHTML=holds.map(d=>`<i style="left:${toShown(c,holds,d.t)/total*100}%;width:${holdOf(d)/total*100}%"></i>`).join(''); };
     const title=()=>{ $('#cpTitle',m).textContent=(opts.title?opts.title+' · ':'')+cur().name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length; };
     const events=()=>{ const {t,mo}=now; if(!mo){ $('#cpMeta',m).classList.add('hidden'); return; } $('#cpMeta',m).classList.remove('hidden');
       $('#cpL',m).innerHTML=labelsOf(t).map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')+'<button class="chip small" id="cpAddL">＋ Event</button>';
@@ -2488,18 +2547,19 @@ function openClipList(flat, idx, opts){
     const saveC=()=>{ const {t,mo}=now, val=$('#cpC',m).value.trim(); if(!mo||val===(mo.c||'').trim()) return; const b=rowsOf(t).find(x=>x.id===mo.b), before=clipName(mo,b); mo.c=val; const after=clipName(mo,b);
       flat.forEach(c=>{ if(c.m===mo.uuid&&c.name===before&&!c.uuid) c.name=after; }); renameClips(mo,before,after); changed(); title(); if(C) renderPlPanel(); };
     $('#cpC',m).onfocus=()=>{ surf.hold=null; v.pause(); }; $('#cpC',m).onchange=saveC;
-    const load=play=>{ saveC(); surf.hold=null; surf.want=null; const c=cur(), f=film(); $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo','#cpDrawBtn'].forEach(q=>$(q,m).classList.toggle('hidden',!!f));
-      if(f){ v.pause(); now={}; holds=[]; total=animLen(f); ap={t:0,play,at:performance.now()}; $('#cpHolds',m).innerHTML=''; title(); events(); return; } now=clipMoment(c); $('#cpC',m).value=now.mo?now.mo.c||'':''; title(); events(); measure(); if(now.t) preload(now.t); Object.assign(surf.zoom(),{s:1,x:0,y:0}); applyZoom(surf); surf.dirty=true;
-      const go=()=>{ if(cur()!==c) return; v.currentTime=c.start; surf.last=c.start-0.01; if(play) v.play().catch(()=>{}); };
+    const angles=()=>{ const c=cur(), l=c.angles||[]; $('#cpAngle',m).classList.toggle('hidden',l.length<2||!!film()); if(l.length>1) $('#cpAngle',m).textContent='Hoek '+(ang+1)+' van '+l.length; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()||ang>0); };
+    const load=play=>{ ang=0; saveC(); surf.hold=null; surf.want=null; const c=cur(), f=film(); $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo'].forEach(q=>$(q,m).classList.toggle('hidden',!!f||solo)); angles();
+      if(f){ v.pause(); now={}; holds=[]; total=animLen(f); ap={t:0,play,at:performance.now()}; $('#cpHolds',m).innerHTML=''; title(); events(); return; } if(solo){ const u=opts.srcOf(c); if(!u) toast('Het filmpje van deze clip ontbreekt'); setSrc(u||''); } now=clipMoment(c); $('#cpC',m).value=now.mo?now.mo.c||'':''; title(); events(); measure(); if(now.t) preload(now.t); Object.assign(surf.zoom(),{s:1,x:0,y:0}); applyZoom(surf); surf.dirty=true;
+      const go=()=>{ if(cur()!==c||ang) return; v.currentTime=c.start; surf.last=c.start-0.01; if(play) v.play().catch(()=>{}); };
       if(v.readyState>=1) go(); else v.addEventListener('loadedmetadata',go,{once:true}); };
     const filmTick=f=>{ const n=performance.now(), cv=$('#cpFilm',m), q=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(ap.play&&!dragging) ap.t+=(n-ap.at)/1000*parseFloat($('#cpRate',m).value); ap.at=n;
       if(ap.t>=total){ ap.t=total; if(ap.play){ if(loop) ap.t=0; else if(cont&&i<flat.length-1){ i++; load(true); return; } else ap.play=false; } } if(!dragging) $('#cpProg',m).value=ap.t/total; $('#cpTime',m).textContent=fmt(ap.t)+' / '+fmt(total); $('#cpPlay',m).textContent=ap.play?'❚❚':'▶︎';
       if(cv.width!==Math.round(W*q)||cv.height!==Math.round(H*q)){ cv.width=Math.round(W*q); cv.height=Math.round(H*q); } const g=cv.getContext('2d'); g.setTransform(q,0,0,q,0,0); g.clearRect(0,0,W,H); const w=Math.min(W,H*asp(f)); clock=.35; paintAnim(g,(W-w)/2,(H-w/asp(f))/2,w,f,ap.t); };
-    const tick=()=>{ if(!m.isConnected) return; { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, x=Math.min(total,toShown(c,holds,t,surf.hold));
+    const tick=()=>{ if(!m.isConnected) return; { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, end=solo?Math.min(c.end,(v.duration||1e9)-.06):c.end, x=Math.min(total,toShown(c,holds,t,surf.hold));
       if(DR.surf!==surf&&wasDrawing) measure(); wasDrawing=DR.surf===surf;
       if(!dragging) $('#cpProg',m).value=x/total; $('#cpTime',m).textContent=fmt(x)+' / '+fmt(total);
       $('#cpPlay',m).textContent=held||!v.paused?'❚❚':'▶︎';
-      if(!v.paused && !v.seeking && t>=c.end){ if(loop){ v.currentTime=c.start; surf.last=c.start-0.01; } else if(cont && i<flat.length-1){ i++; load(true); } else { v.pause(); v.currentTime=c.end; } }
+      if(!v.paused && !v.seeking && t>=end){ if(loop){ v.currentTime=c.start; surf.last=c.start-0.01; } else if(cont && i<flat.length-1){ i++; load(true); } else { v.pause(); v.currentTime=end; } }
       drawTick(surf); requestAnimationFrame(tick); };
     const pause=()=>{ surf.hold=null; ap.play=false; v.pause(); };
     $('#cpPlay',m).onclick=()=>{ const c=cur(); if(film()){ ap.play=!ap.play; if(ap.t>=total) ap.t=0; return; } if(waiting(surf)) return goOn(surf); if(surf.hold||!v.paused) return pause(); if(v.currentTime>=c.end-0.05||v.currentTime<c.start-0.05){ v.currentTime=c.start; } v.play().catch(()=>{}); };
@@ -2517,7 +2577,8 @@ function openClipList(flat, idx, opts){
     $('#cpPl',m).onclick=()=>{ const c=cur(); pause(); const {t,mo}=now;
       if(!mo) return toast('Dit moment staat niet meer in een tijdlijn');
       addToPlaylistPopup(mo, rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, t.matchId); };
-    $('#cpShare',m).onclick=()=>{ pause(); const c=cur(); shareFilm(c.name,[c],null,v.currentSrc||v.src); };
+    $('#cpShare',m).onclick=()=>{ pause(); const c=cur(); shareFilm(c.name,[c],null,opts.srcOf||v.currentSrc||v.src); };
+    $('#cpAngle',m).onclick=()=>{ const c=cur(), T=v.currentTime, on=!v.paused||!!surf.hold; surf.hold=null; surf.want=null; ang=(ang+1)%c.angles.length; const at=ang; setSrc(opts.srcOf(c,ang)||''); angles(); measure(); surf.dirty=true; v.addEventListener('loadedmetadata',()=>{ if(cur()!==c||ang!==at) return; v.currentTime=T; surf.last=T; if(on) v.play().catch(()=>{}); },{once:true}); };
     $('#cpAdd',m).onclick=async()=>{ pause(); const c=await pickAnim(); if(!c||!m.isConnected) return; const at=cur(), arr=[opts.pl.items,...opts.pl.items.filter(n=>n.type===1).map(n=>n.children)].find(l=>l.includes(at)); if(!arr) return; arr.splice(arr.indexOf(at)+1,0,c); if(flat!==arr) flat.splice(i+1,0,c); savePl(opts.pl); title(); if(C) renderPlPanel(); if(view.name==='playlist') renderPlaylist(); toast('Animatie staat na deze clip in de playlist'); };
     $('#cpGo',m).onclick=()=>{ const c=cur(); done(); if(opts.onGo) return opts.onGo(c); plPanel.classList.remove('open'); vid.currentTime=c.start;
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
@@ -2531,7 +2592,7 @@ function openClipList(flat, idx, opts){
 }
 
 /* ================= Start ================= */
-load().then(()=>render()).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
+load().then(()=>{ render(); window.appReady&&window.appReady(); }).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 // testhaakje
 window.__app={VStore,storing,S,DB,buildExport,buildPlaylistExport,codeTap,vid,timelineFromMyVA,parseMyVA,matchesFilter,FILTERS,get C(){return C}};
