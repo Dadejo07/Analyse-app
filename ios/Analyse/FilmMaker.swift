@@ -26,9 +26,15 @@ actor FilmMaker {
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
     private let soundFormat: CMAudioFormatDescription
     private let context = CIContext(options: [.cacheIntermediates: false])
-    private let colors = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
+    // dezelfde kleurruimte als waarmee iOS video leest, anders worden filmpjes te licht en verspringt de kleur bij een pauze
+    private let colors = CVImageBufferCreateColorSpaceFromAttachments([
+        kCVImageBufferColorPrimariesKey: kCVImageBufferColorPrimaries_ITU_R_709_2,
+        kCVImageBufferTransferFunctionKey: kCVImageBufferTransferFunction_ITU_R_709_2,
+        kCVImageBufferYCbCrMatrixKey: kCVImageBufferYCbCrMatrix_ITU_R_709_2
+    ] as CFDictionary)?.takeRetainedValue() ?? CGColorSpaceCreateDeviceRGB()
     private let silence = [UInt8](repeating: 0, count: FilmMaker.bytesPerFrame)
     private var frames = 0          // zoveel beelden zijn er geschreven
+    private var queue: [(pixels: CVPixelBuffer, frame: Int)] = []   // beelden die op hun beurt wachten
     private var clock = 0.0         // zo lang moet het filmpje tot nu toe zijn
 
     init(name: String, width: Int, height: Int, rate: Int) throws {
@@ -143,8 +149,9 @@ actor FilmMaker {
     /// Sluit het bestand af en geeft de plek ervan.
     func finish() async throws -> URL {
         guard frames > 0 else { throw Failure("het filmpje is leeg") }
-        video.markAsFinished()
         audio.markAsFinished()
+        try await hold { queue.isEmpty }
+        video.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? Failure("bewaren lukt niet") }
         return url
@@ -194,19 +201,26 @@ actor FilmMaker {
         return buffer
     }
 
+    /// De schrijver wil soms eerst een stuk geluid vooruit en neemt dan geen beeld aan; daarom wachten beelden kort in een rij.
     private func append(_ pixels: CVPixelBuffer, sound: [UInt8]) async throws {
-        try await ready(video)
-        guard adaptor.append(pixels, withPresentationTime: CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(Self.fps)))
-        else { throw writer.error ?? Failure("een beeld toevoegen lukt niet") }
+        queue.append((pixels, frames))
         let sample = try soundSample(sound)
-        try await ready(audio)
+        try await hold { audio.isReadyForMoreMediaData }
         guard audio.append(sample) else { throw writer.error ?? Failure("geluid toevoegen lukt niet") }
         frames += 1
+        try await hold { queue.count <= Self.fps }
     }
 
-    private func ready(_ input: AVAssetWriterInput) async throws {
+    /// Schrijft wachtende beelden weg en wacht tot `done` klopt.
+    private func hold(until done: () -> Bool) async throws {
         var waited = 0
-        while !input.isReadyForMoreMediaData {
+        while true {
+            while video.isReadyForMoreMediaData, let next = queue.first {
+                guard adaptor.append(next.pixels, withPresentationTime: CMTime(value: CMTimeValue(next.frame), timescale: CMTimeScale(Self.fps)))
+                else { throw writer.error ?? Failure("een beeld toevoegen lukt niet") }
+                queue.removeFirst()
+            }
+            if done() { return }
             try Task.checkCancellation()
             guard writer.status == .writing, waited < 5_000 else { throw writer.error ?? Failure("de iPad kan het filmpje niet wegschrijven") }
             try await Task.sleep(for: .milliseconds(4))

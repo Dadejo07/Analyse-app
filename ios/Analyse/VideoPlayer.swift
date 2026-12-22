@@ -138,6 +138,13 @@ final class VideoPlayer {
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let image = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 90_000)).image
+        // beelden op volle grootte naar sRGB: de webapp leest het videoprofiel in een JPEG niet, waardoor ze te donker worden
+        if width == nil, let space = CGColorSpace(name: CGColorSpace.sRGB),
+           let sheet = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                 space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+            sheet.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            if let clean = sheet.makeImage() { return UIImage(cgImage: clean).jpegData(compressionQuality: 0.95) }
+        }
         return UIImage(cgImage: image).jpegData(compressionQuality: 0.95)
     }
 
