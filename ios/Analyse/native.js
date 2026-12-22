@@ -28,7 +28,7 @@
   function open(el, url) {
     release(el);
     const s = { id: nextId++, el, url, seq: 0, time: 0, at: 0, rate: 0, want: 1, paused: true,
-      pendingSeek: 0, duration: NaN, ready: 0, w: 0, h: 0, frame: null };
+      pendingSeek: 0, duration: NaN, ready: 0, w: 0, h: 0 };
     byEl.set(el, s); els.set(s.id, s);
     send({ cmd: 'load', id: s.id, token: url.slice(PREFIX.length) });
   }
@@ -42,7 +42,7 @@
   }
   prop(M, 'currentTime', timeOf, (s, t) => {
     t = Math.max(0, Math.min(+t || 0, s.duration || Infinity));
-    s.time = t; s.pendingSeek = ++s.seq; s.frame = null;
+    s.time = t; s.pendingSeek = ++s.seq;
     send({ cmd: 'seek', id: s.id, seq: s.seq, t });
   });
   prop(M, 'duration', s => s.duration);
@@ -63,7 +63,7 @@
     set(v) { v = String(v); if (v.startsWith(PREFIX)) open(this, v); else { release(this); src.set.call(this, v); } } });
   const wrap = (name, fn) => { const o = M[name]; M[name] = function (...a) { const s = byEl.get(this); return s ? fn(s) : o.apply(this, a); }; };
   wrap('play', s => {
-    if (s.paused) { s.paused = false; s.frame = null; send({ cmd: 'play', id: s.id, seq: ++s.seq, rate: s.want }); later(s, 'play'); }
+    if (s.paused) { s.paused = false; send({ cmd: 'play', id: s.id, seq: ++s.seq, rate: s.want }); later(s, 'play'); }
     return Promise.resolve();
   });
   wrap('pause', s => {
@@ -73,14 +73,6 @@
   wrap('load', () => {});
   const ra = Element.prototype.removeAttribute;
   V.removeAttribute = function (n) { if (n === 'src') release(this); return ra.call(this, n); };
-
-  // beeld voor "Bewaar als foto"
-  const di = CanvasRenderingContext2D.prototype.drawImage;
-  CanvasRenderingContext2D.prototype.drawImage = function (img, ...a) {
-    const s = byEl.get(img); if (!s) return di.call(this, img, ...a);
-    if (!s.frame) throw new Error('nog geen beeld');
-    return di.call(this, s.frame, ...a);
-  };
 
   /* ---------- meldingen van de speler ---------- */
   function on(m) {
@@ -104,15 +96,10 @@
   let lastLayout = '';
   const box = r => [r.left, r.top, r.width, r.height].map(x => Math.round(x * 100) / 100);
   function layout() {
-    const out = { cmd: 'layout', under: null, over: null };
-    const modals = document.querySelectorAll('.modalbg');
-    for (const s of els.values()) {
-      if (!s.el.isConnected) continue;
-      const r = s.el.getBoundingClientRect(); if (!r.width || !r.height) continue;
-      if (s.el.id === 'vid') out.under = { id: s.id, clip: box(s.el.parentNode.getBoundingClientRect()), rect: box(r) };
-      // de clipspeler ligt bovenop; verberg hem als er een venster overheen komt
-      else if (modals.length && modals[modals.length - 1].contains(s.el)) out.over = { id: s.id, clip: box(r), rect: box(r) };
-    }
+    const out = { cmd: 'layout', video: null };
+    // de clipspeler gaat voor het beeld van de codeerweergave
+    const el = document.getElementById('cpVid') || document.getElementById('vid'), s = byEl.get(el), r = s && el.getBoundingClientRect();
+    if (r && r.width && r.height) out.video = { id: s.id, clip: box(el.parentNode.getBoundingClientRect()), rect: box(r) };
     const key = JSON.stringify(out);
     if (key !== lastLayout) { lastLayout = key; send(out); }
     requestAnimationFrame(layout);
@@ -158,17 +145,13 @@
     window.storeInfoHtml = m => m.stored
       ? `De app onthoudt waar de video in Bestanden staat (${gb(m.storedSize || 0)}, geen kopie). <button class="small danger" id="vDel">Vergeten</button>`
       : `De app weet nog niet waar de video staat. <button class="small" id="vKeep">Video kiezen</button>`;
-    const save = window.saveDrawingImage;
-    $('#dSave').onclick = async () => {
-      const s = byEl.get(vid); if (!s) return;
-      try {
-        const img = new Image(); img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t: timeOf(s) });
-        await img.decode(); s.frame = img;
-      } catch (e) { return toast('Het beeld kan niet worden opgeslagen'); }
-      return save();
+    window.grabFrame = async v => {
+      const s = byEl.get(v), img = new Image();
+      img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t: timeOf(s) });
+      await img.decode(); return img;
     };
     const st = document.createElement('style');
-    st.textContent = 'html,body,#coder,#vwrap{background:transparent!important}#app{background:var(--bg)}';
+    st.textContent = 'html,body,#coder,#vwrap,.playerbg,.modal.player,.player .stage{background:transparent!important}#app{background:var(--bg)}';
     document.head.appendChild(st);
     requestAnimationFrame(layout);
   }

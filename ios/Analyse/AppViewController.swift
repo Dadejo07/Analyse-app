@@ -8,8 +8,7 @@ final class AppViewController: UIViewController {
     private let library = VideoLibrary()
     private var players: [Int: VideoPlayer] = [:]
     private var webView: WKWebView!
-    private let under = UIView()      // video bij het coderen, onder de webapp
-    private let over = UIView()       // clipspeler, boven de webapp
+    private let stage = UIView()      // het videobeeld, onder de webapp
     private var pickReply: ((Any?, String?) -> Void)?
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -37,15 +36,12 @@ final class AppViewController: UIViewController {
         webView.navigationDelegate = self
         webView.isInspectable = true
 
-        for part in [under, over] {
-            part.clipsToBounds = true
-            part.isHidden = true
-            part.isUserInteractionEnabled = false
-        }
+        stage.clipsToBounds = true
+        stage.isHidden = true
+        stage.isUserInteractionEnabled = false
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(under)
+        view.addSubview(stage)
         view.addSubview(webView)
-        view.addSubview(over)
         webView.load(URLRequest(url: WebFiles.start))
     }
 
@@ -62,20 +58,20 @@ final class AppViewController: UIViewController {
 
     // MARK: Plek van het beeld
 
-    private func place(_ value: Any?, in part: UIView) {
+    private func place(_ value: Any?) {
         guard let info = value as? [String: Any], let id = info["id"] as? Int, let player = players[id],
               let clip = Self.rect(info["clip"]), let rect = Self.rect(info["rect"]) else {
-            part.isHidden = true
+            stage.isHidden = true
             return
         }
         player.attach()
-        if player.view.superview !== part {
-            part.subviews.forEach { $0.removeFromSuperview() }
-            part.addSubview(player.view)
+        if player.view.superview !== stage {
+            stage.subviews.forEach { $0.removeFromSuperview() }
+            stage.addSubview(player.view)
         }
-        part.frame = clip
+        stage.frame = clip
         player.view.frame = rect.offsetBy(dx: -clip.minX, dy: -clip.minY)
-        part.isHidden = false
+        stage.isHidden = false
     }
 
     private static func rect(_ value: Any?) -> CGRect? {
@@ -156,8 +152,7 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
         case "seek":
             player?.seek(to: body["t"] as? Double ?? 0, seq: seq); reply(nil, nil)
         case "layout":
-            place(body["under"], in: under)
-            place(body["over"], in: over)
+            place(body["video"])
             reply(nil, nil)
         case "frame":
             guard let player else { return reply(nil, "geen video") }
@@ -209,8 +204,7 @@ extension AppViewController: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         players.values.forEach { $0.close() }
         players = [:]
-        under.isHidden = true
-        over.isHidden = true
+        stage.isHidden = true
         webView.load(URLRequest(url: WebFiles.start))
     }
 }

@@ -51,7 +51,7 @@ function fakeNative() {
   ok('video gekozen, geopend en plek onthouden');
 
   const lay = await ev(() => __log.filter(m => m.cmd === 'layout').pop());
-  assert.deepEqual(lay.under.clip, [0, 0, 1194, 834]); assert.equal(lay.over, null);
+  assert.deepEqual(lay.video.clip, [0, 0, 1194, 834]); const mainId = lay.video.id;
   assert.equal(await ev(() => getComputedStyle(document.querySelector('#vwrap')).backgroundColor), 'rgba(0, 0, 0, 0)');
   ok('beeld ligt onder de knoppen');
 
@@ -71,14 +71,14 @@ function fakeNative() {
   await page.click('[data-frame="1"]'); await wait(150);
   const f = await ev(() => __app.vid.currentTime * 25 % 1); assert(Math.abs(f - 0.5) < 0.01); ok('beeld voor beeld');
 
-  await ev(() => saveDrawingImage && document.querySelector('#dSave').onclick()); await wait(200);
-  assert(/\.jpg$/.test((await ev(() => __shared))[0].name)); ok('beeld als foto delen');
+  await ev(() => (startDrawing(mainSurf), saveDrawingImage())); await wait(200);
+  assert(/\.jpg$/.test((await ev(() => __shared))[0].name)); await page.click('#dDone'); ok('beeld als foto delen');
 
   await ev(() => openClipList(clipsOfMoments(__app.C.t, __app.C.t.moments), 0, {})); await wait(300);
-  const l2 = await ev(() => __log.filter(m => m.cmd === 'layout').pop()); assert(l2.over && l2.over.rect[2] > 300);
+  const l2 = await ev(() => __log.filter(m => m.cmd === 'layout').pop()); assert(l2.video.id !== mainId && l2.video.rect[2] > 300);
   const st = await ev(() => { const v = document.querySelector('#cpVid'); return [v.paused, v.currentTime]; });
   assert(!st[0] && st[1] >= mo.s, st); await page.click('#cpClose'); await wait(100);
-  assert.equal(await ev(() => __log.filter(m => m.cmd === 'layout').pop().over), null);
+  assert.equal(await ev(() => __log.filter(m => m.cmd === 'layout').pop().video.id), mainId);
   assert(await ev(() => __log.some(m => m.cmd === 'release'))); ok('clipspeler');
 
   await ev(() => exportTl(__app.C.t)); await wait(200);
