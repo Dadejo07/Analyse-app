@@ -81,6 +81,7 @@
   const incoming = bring('takeIncoming');     // geopend vanuit Bestanden of AirDrop
   function on(m) {
     if (m.type === 'import') return importing && importing(m.part);
+    if (m.type === 'screen') return Beam.linked(m.on);
     if (m.type === 'incoming') return ready && takeSolo(incoming);
     const s = els.get(m.id); if (!s) return;
     if (m.type === 'loaded') {
@@ -143,6 +144,16 @@
     VStore.get = async id => { if (id.startsWith('sa~')) return await call({ cmd: 'hasFile', key: id }) ? fileFor({ token: id, name: id.split('~').pop(), size: 0 }) : null; const d = await call({ cmd: 'resolve', key: id }).catch(() => null); return d ? fileFor(d) : null; };
     VStore.del = async id => { await call({ cmd: 'unbind', key: id }); };
     window.keepAwake = on => send({ cmd: 'awake', on });
+    // presenteren: de video gaat door de speler van Apple naar het grote scherm, de rest als bericht
+    let film = false;
+    Beam.open = () => send({ cmd: 'screen', on: true });
+    Beam.close = () => send({ cmd: 'screen', on: false });
+    Beam.post = msg => {
+      const s = byEl.get(document.getElementById('cpVid')), out = { cmd: 'beam', msg: JSON.stringify(msg) };
+      if (msg.k === 'clip') { film = !!msg.film; out.size = [msg.vw, msg.vh]; } else out.zoom = msg.zoom;
+      if (s && !film) out.id = s.id;
+      send(out);
+    };
     window.pickSolo = bring('pickPlaylist');
     window.dropSoloFiles = pl => call({ cmd: 'dropPlaylist', key: pl.solo });
     window.appReady = () => { ready = true; takeSolo(incoming); };

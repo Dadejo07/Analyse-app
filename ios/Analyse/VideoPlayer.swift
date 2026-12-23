@@ -17,6 +17,7 @@ final class VideoPlayer {
 
     private var observers: [NSKeyValueObservation] = []
     private var ticker: Any?
+    private weak var big: PlayerView?       // het beeld op het grote scherm
     private var seq = 0
     private var rate: Float = 1
     private var closed = false
@@ -31,6 +32,7 @@ final class VideoPlayer {
         self.emit = emit
         asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         view.playerLayer.videoGravity = .resizeAspect
+        player.allowsExternalPlayback = false   // anders neemt AirPlay de kale video over, zonder tekeningen
         Task { await load() }
     }
 
@@ -74,6 +76,15 @@ final class VideoPlayer {
         ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.report() }
         }
+    }
+
+    /// Toont hetzelfde beeld ook op het grote scherm; nil haalt het daar weg.
+    func mirror(on screen: PlayerView?) {
+        big?.playerLayer.player = nil
+        big = screen
+        guard let screen, !closed else { return }
+        attach()
+        screen.playerLayer.player = player
     }
 
     func play(rate: Float, seq: Int) {
@@ -155,6 +166,7 @@ final class VideoPlayer {
         ticker = nil
         observers = []
         view.playerLayer.player = nil
+        big?.playerLayer.player = nil
         player.replaceCurrentItem(with: nil)
         view.removeFromSuperview()
     }

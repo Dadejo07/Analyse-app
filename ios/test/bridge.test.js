@@ -26,7 +26,7 @@ function fakeNative() {
     pause: (m, p) => { p.t = now(p); p.playing = false; p.seq = m.seq; report(p); },
     rate: (m, p) => { p.t = now(p); p.at = Date.now(); p.rate = m.rate; p.seq = m.seq; report(p); },
     seek: (m, p) => { p.seq = m.seq; p.goal = m.t; p.seeking = (p.seeking || 0) + 1; setTimeout(() => { p.seeking--; p.t = p.goal; p.at = Date.now(); report(p); }, 40); },
-    layout: () => {},
+    layout: () => {}, screen: () => {}, beam: () => {}, awake: () => {},
     bind: m => { binds[m.key] = m.token; localStorage.binds = JSON.stringify(binds); return true; },
     resolve: m => binds[m.key] ? video : null,
     unbind: m => { delete binds[m.key]; return true; },
@@ -87,6 +87,14 @@ function fakeNative() {
   assert(!st[0] && st[1] >= mo.s, st); await page.click('#cpClose'); await wait(100);
   assert.equal(await ev(() => __log.filter(m => m.cmd === 'layout').pop().video.id), mainId);
   assert(await ev(() => __log.some(m => m.cmd === 'release'))); ok('clipspeler');
+
+  // presenteren: het scherm wordt aangeboden, en krijgt pas berichten als het er is
+  await ev(() => openClipList(clipsOfMoments(__app.C.t, __app.C.t.moments), 0, { present: true })); await wait(200);
+  assert.equal(await ev(() => __log.filter(m => m.cmd === 'screen').pop().on), true); assert.equal(await ev(() => __log.filter(m => m.cmd === 'beam').length), 0);
+  await ev(() => __ana.on({ type: 'screen', on: true })); await page.click('#cpPlay'); await wait(300);
+  const beam = await ev(() => { const l = __log.filter(m => m.cmd === 'beam'), v = document.querySelector('#cpVid'); return { l, id: [...__ana.els.values()].find(s => s.el === v).id }; }), kinds = beam.l.map(m => JSON.parse(m.msg));
+  assert(beam.l.every(m => m.id === beam.id)); assert.equal(kinds[0].k, 'clip'); assert.equal(beam.l[0].size.length, 2); assert(kinds.some(m => m.k === 'now' && m.rate === 1)); assert(beam.l.length < 12, 'te veel berichten: ' + beam.l.length); assert.match(await page.textContent('#cpLink'), /verbonden/);
+  await page.click('#cpClose'); await wait(100); assert.equal(await ev(() => __log.filter(m => m.cmd === 'screen').pop().on), false); ok('presenteren op een groot scherm');
 
   // filmpje: stukken video, een stopmoment als beeld, een meelopende markering en een animatie, samen precies zo lang als de clips
   const want = await ev(async () => { const t = __app.C.t, m0 = t.moments[0], old = [m0.s, m0.e]; m0.s = 10; m0.e = 16; const tr = [[]]; for (let i = 0; i <= 25; i++) tr[0].push([i * .08, .3 + i * .01, .5]);

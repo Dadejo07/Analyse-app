@@ -12,6 +12,7 @@ final class AppViewController: UIViewController {
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
     private var pickingPlaylist = false
+    private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
     private static var incoming: URL?          // een playlist die van buiten de app is geopend
     private static weak var current: AppViewController?
 
@@ -20,6 +21,7 @@ final class AppViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         Self.current = self
+        ScreenShow.shared.onChange = { [weak self] on in self?.emit(["type": "screen", "on": on]) }
         view.backgroundColor = .black
 
         let config = WKWebViewConfiguration()
@@ -82,6 +84,22 @@ final class AppViewController: UIViewController {
     private static func rect(_ value: Any?) -> CGRect? {
         guard let n = (value as? [NSNumber])?.map(\.doubleValue), n.count == 4 else { return nil }
         return CGRect(x: n[0], y: n[1], width: n[2], height: n[3])
+    }
+
+    // MARK: Groot scherm
+
+    /// Zolang dit aan staat, geeft iPadOS een eigen beeld aan het grote scherm. Uit = de iPad spiegelt gewoon.
+    private func offerScreen(_ on: Bool) {
+        guard #available(iOS 27.0, *) else { return }
+        if let bigScreen = bigScreen as? UISceneAccessoryRegistration {
+            bigScreen.isEnabled = on
+        } else if on {
+            let scene = UISceneConfiguration()
+            scene.delegateClass = ScreenSceneDelegate.self
+            let registration = registerSceneAccessory(.externalNonInteractive(sceneConfiguration: scene))
+            registration.isEnabled = true
+            bigScreen = registration
+        }
     }
 
     // MARK: Video kiezen en delen
@@ -229,6 +247,14 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             player?.setRate(rate, seq: seq); reply(nil, nil)
         case "seek":
             player?.seek(to: body["t"] as? Double ?? 0, seq: seq); reply(nil, nil)
+        case "screen":
+            offerScreen(body["on"] as? Bool ?? false)
+            reply(nil, nil)
+        case "beam":
+            let size = (body["size"] as? [NSNumber]).map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
+            let zoom = (body["zoom"] as? [NSNumber])?.map { CGFloat($0.doubleValue) }
+            ScreenShow.shared.screen?.show(body["msg"] as? String ?? "null", player: player, size: size, zoom: zoom)
+            reply(nil, nil)
         case "awake":
             UIApplication.shared.isIdleTimerDisabled = body["on"] as? Bool ?? false
             reply(nil, nil)

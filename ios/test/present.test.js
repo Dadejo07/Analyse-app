@@ -1,0 +1,35 @@
+// Test presenteren: het tweede venster loopt gelijk met de speler, met tekening bij de pauze, inzoomen, zwart, een 2D-animatie, en de iPad toont notitie en volgende clip.
+// node ios/test/present.test.js <video.webm> [map voor schermafbeeldingen]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.slice(2);
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true })).newPage(), errors = [];
+  page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errors.push(m.text()));
+  await page.goto(`http://localhost:${srv.address().port}/`);
+  const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
+  const pics = () => page.waitForFunction(() => { const a = document.querySelector('#app').getBoundingClientRect(), l = [...document.querySelectorAll('#app [data-th]')].filter(x => { const r = x.getBoundingClientRect(); return r.top < a.bottom && r.left < a.right; }); return l.length && l.every(x => x.style.backgroundImage); });
+  await page.waitForSelector('#newMatch'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#newMatch')]); await fc.setFiles(video); await page.waitForSelector('#coder:not(.hidden)'); await wait(400); await ev(() => vid.pause());
+  await ev(async () => { const m = S.matches[0], t = mainTl(m), b = t.sheet.buttons, mk = (id, i, s, e, c) => ({ uuid: id, b: b[i].id, s, e, c, l: ['Goed'] }); t.moments = [mk('a', 0, 1, 4, 'Kijk naar de 6, hij stapt te laat door'), mk('b', 2, 4, 6, 'Overtal rechts')];
+    t.drawings = [{ id: 'd', t: 2, hold: 2, strokes: [{ tool: 'arrow', color: '#FFD60A', w: 3, pts: [[.3, .6], [.45, .5], [.6, .6]] }] }]; await saveTl(t);
+    const pl = newPlaylist(m.id, 'Bespreking'); t.moments.forEach(x => addToPlaylist(pl, '', x, b.find(y => y.id === x.b))); const an = await newAnim('Opbouw links', [{ pl: [[20, 30, 0, '6'], [60, 34, 1, '9'], [52, 34, 3]], strokes: [] }, { pl: [[45, 30, 0, '6'], [60, 34, 1, '9'], [55, 30, 3]], strokes: [] }], {}); pl.items.push({ id: shortId(), uuid: uuid(), anim: an.id, name: an.name, color: '30D158' }); await savePl(pl); go('playlist', pl.id); });
+  await wait(900); const [big] = await Promise.all([page.waitForEvent('popup'), page.click('#plShow')]); big.on('pageerror', e => errors.push('groot: ' + e)); await big.setViewportSize({ width: 1280, height: 720 }); await page.waitForFunction(() => Beam.on); await wait(700);
+  const bg = f => big.evaluate(f), snap = n => shots && big.screenshot({ path: path.join(shots, n + '.png') }), drift = async () => Math.abs(await ev(() => document.querySelector('#cpVid').currentTime) - await bg(() => document.querySelector('#bigVid').currentTime));
+  const ink = () => bg(() => { const c = document.querySelector('#bigCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n / (d.length / 4); });
+  assert.match(await page.textContent('#cpSide'), /verbonden.*6, hij stapt te laat door.*Goed.*Hierna.*Overtal rechts/s); assert.equal(await ev(() => document.querySelector('#cpVid').paused), true); assert(await drift() < .06); assert.equal(await ink(), 0); assert.equal(await bg(() => document.querySelectorAll('nav,button').length), 0); await shot('44-ipad'); ok('verbonden, notitie en volgende clip op de iPad, alleen beeld op het scherm');
+
+  await page.click('#cpPlay'); await wait(450); assert(await drift() < .25, 'loopt uit de pas: ' + await drift()); await page.waitForFunction(() => document.querySelector('#cpVid').paused && document.querySelector('#cpVid').currentTime > 1.9); await wait(500); assert(await ink() > .002); assert(await drift() < .06); await snap('44-scherm'); await shot('44-ipad-tekening'); ok('stopmoment: tekening staat op het grote scherm');
+  await page.waitForFunction(() => !document.querySelector('#cpVid').paused); await wait(400); assert.equal(await ink(), 0); await page.waitForFunction(() => document.querySelector('#cpVid').paused); await wait(300); assert.equal(await page.textContent('#cpPos'), '1 / 3'); assert(await drift() < .08); ok('na de pauze loopt hij door en stopt aan het eind van de clip');
+
+  await page.click('#cpBlack'); await wait(200); assert(await ink() > .999); await page.click('#cpBlack'); await wait(200); assert.equal(await ink(), 0); ok('zwart en terug');
+  await ev(() => { const s = [...surfaces].find(x => x.video.id === 'cpVid'); Object.assign(s.zoom(), { s: 2, x: -s.box.clientWidth, y: -s.box.clientHeight }); applyZoom(s); s.dirty = true; }); await wait(250); const r = await bg(() => { const r = document.querySelector('#bigVid').getBoundingClientRect(); return [r.width, r.right, r.bottom]; }); assert(Math.abs(r[1] - 1280) < 2 && Math.abs(r[2] - 720) < 2 && r[0] > 1900, r.join()); ok('inzoomen gaat mee');
+
+  // tekenen tijdens het presenteren
+  await ev(() => { const s = [...surfaces].find(x => x.video.id === 'cpVid'); Object.assign(s.zoom(), { s: 1, x: 0, y: 0 }); applyZoom(s); s.dirty = true; }); await page.click('#cpDrawBtn'); await page.waitForFunction(() => DR.on); await ev(() => { DR.cur.strokes.push({ tool: 'zone', shape: 'quad', color: '#FF3B30', fill: .5, w: 2, pts: [[.2, .4], [.6, .4], [.6, .8], [.2, .8]] }); }); await wait(300); assert(await ink() > .05); await snap('44-live-tekenen'); await ev(() => stopDrawing(true)); await wait(200); ok('tekenen is meteen te zien');
+
+  await page.click('#cpNext2'); await wait(500); assert.equal(await page.textContent('#cpPos'), '2 / 3'); assert(await drift() < .25); assert.match(await page.textContent('#cpThen'), /Opbouw links/); await page.click('#cpNext2'); await wait(600); assert.equal(await ink(), 1); await snap('44-scherm-2d'); await shot('44-ipad-2d'); assert.match(await page.getAttribute('#cpThen', 'class') || '', /hidden/); ok('volgende clip en 2D-animatie');
+  await Promise.all([big.waitForEvent('close'), page.click('#cpClose')]); await wait(200); assert.equal(await ev(() => Beam.on), false); await page.click('#plOne'); await wait(300); assert.equal(await page.locator('.player.present').count(), 0); await page.click('#cpClose'); ok('sluiten');
+  assert.deepEqual(errors, []); console.log('Alles goed'); await browser.close(); srv.close();
+})().catch(e => { console.error('MISLUKT', e); process.exit(1); });
