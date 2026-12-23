@@ -229,6 +229,9 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             player?.setRate(rate, seq: seq); reply(nil, nil)
         case "seek":
             player?.seek(to: body["t"] as? Double ?? 0, seq: seq); reply(nil, nil)
+        case "awake":
+            UIApplication.shared.isIdleTimerDisabled = body["on"] as? Bool ?? false
+            reply(nil, nil)
         case "layout":
             place(body["video"])
             reply(nil, nil)
