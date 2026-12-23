@@ -138,7 +138,7 @@ button.plus{border-radius:14px;width:74px;height:74px;font-size:26px;color:var(-
 .gbtn.sel>i{display:block}
 .gbtn>i::after{content:"";position:absolute;right:2px;bottom:2px;width:17px;height:17px;border-radius:50%;background:#fff;border:4px solid var(--accent)}
 .gbtn small{position:absolute;right:9px;bottom:6px;font-size:11px;font-weight:500;opacity:.65}
-.props .p{display:flex;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--line)}
+.props .p,.modal .p{display:flex;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--line)}
 .props .p>span:first-child{flex:1}
 .props .p input[type=number]{width:72px;text-align:center}
 .props .p select{max-width:165px}
@@ -355,6 +355,23 @@ body.playing #app,body.playing #coder{visibility:hidden}
 .flt-chip.on{background:var(--accent);color:#fff}
 .cliprow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .cliprow:hover{background:var(--panel2)}
+/* rapporten */
+.modal .p span{flex:1;min-width:0}.modal .p input[type=checkbox]{flex:none;width:22px;height:22px}
+.rep{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:16px}
+.rep section{background:var(--panel);border-radius:18px;padding:18px 20px;min-width:0}
+.rep h3{margin:0 0 14px;font-size:18px}.rep h3 small{font-weight:400;font-size:13px;margin-left:8px}
+.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s12{grid-column:span 12}.rep>p{grid-column:span 12}
+.rb{margin-bottom:15px;position:relative}.rb div{display:flex;gap:12px;margin-bottom:6px}.rb div span{flex:1}.rb div small{color:var(--muted);min-width:52px;text-align:right;font-size:14px}.rb div small:empty{display:none}
+.rb i{display:block;height:11px;border-radius:0 4px 4px 0;box-shadow:0 0 0 1px rgba(255,255,255,.08)}.rb i.cmp{height:5px;margin-top:3px;background:#7d8592;max-width:calc(100% - 62px)}.rb .cmpt{position:absolute;right:0;bottom:-10px;color:var(--muted);font-size:12px}
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px}
+.mb{display:flex;gap:6px;height:84px;border-bottom:1px solid #4a525f;align-items:flex-end}.mb.big{height:130px}
+.mb>div{flex:1;height:calc(100% - 18px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.mb i{width:100%;max-width:60px;border-radius:4px 4px 0 0;flex:none}.mb small{color:var(--muted);font-size:12px;line-height:17px}
+.ax{position:relative;height:18px;font-size:12px;color:var(--muted);margin-top:3px}.ax span{position:absolute}.ax span:nth-child(2){transform:translateX(-50%)}
+.ax5{display:flex;gap:6px;margin-top:5px}.ax5 span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heat{border-collapse:separate;border-spacing:3px;width:100%}.heat th{font-weight:400;font-size:13px;color:var(--muted);padding:0 4px 5px}.heat td:first-child{padding-right:12px;white-space:nowrap}
+#app .heat button{display:block;width:100%;min-width:58px;height:40px;padding:0;border-radius:6px;font-weight:600;border:0;opacity:1}
+.rep .tiles{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+@media (max-width:900px){.s5,.s6,.s7{grid-column:span 12}}
 /* live coderen zonder beeld */
 #live{display:flex;flex-direction:column;gap:14px;height:100%;position:relative}
 #live .clk{display:flex;align-items:center;gap:26px}
@@ -459,7 +476,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.2.0';
+const APP_VERSION = '4.3.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -697,7 +714,7 @@ function pickFile(input){
 /* ================= Navigatie ================= */
 let view = {name:'home'};
 function go(name, arg){ view={name,arg}; render(); }
-const TABS=[['home','Wedstrijden','toHome'],['lists','Playlists','toLists'],['anims','2D-animaties','toAnims'],['all','Alle clips','toAll'],null,['sheets','Codebladen','toSheets'],['settings','Instellingen','toSettings']];
+const TABS=[['home','Wedstrijden','toHome'],['lists','Playlists','toLists'],['anims','2D-animaties','toAnims'],['all','Alle clips','toAll'],['reports','Rapporten','toReports'],null,['sheets','Codebladen','toSheets'],['settings','Instellingen','toSettings']];
 const TABOF={match:'home',clips:'home',playlist:'lists',sheet:'sheets',tpl:'sheets',squad:'sheets'};
 let shown='';
 function render(){
@@ -709,7 +726,7 @@ function render(){
   $('#coder').classList.toggle('hidden', view.name!=='code');
   app.classList.toggle('hidden', view.name==='code');
   if (view.name!=='code') stopCoder();
-  ({home:renderHome, lists:renderLists, all:renderAll, sheets:renderSheets, sheet:renderSheetEdit, squad:renderSquad, tpl:renderTplEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, anims:renderAnims, live:renderLive, code:()=>startCoder(view.arg)})[view.name]();
+  ({home:renderHome, lists:renderLists, all:renderAll, sheets:renderSheets, sheet:renderSheetEdit, squad:renderSquad, tpl:renderTplEdit, settings:renderSettings, match:renderMatch, clips:renderClips, playlist:renderPlaylist, anims:renderAnims, live:renderLive, reports:renderReports, code:()=>startCoder(view.arg)})[view.name]();
   app.scrollTop=same?top:0; if(same) app.querySelectorAll('[data-g]').forEach(x=>{ if(lefts[x.dataset.g]) x.scrollLeft=lefts[x.dataset.g]; });
   fillPics();
 }
@@ -731,6 +748,16 @@ function fillPics(){
   document.querySelectorAll('#app canvas[data-an]').forEach(c=>{ const a=S.anims[c.dataset.an]; if(a){ c.width=Math.max(2,Math.round(c.clientWidth*2)); c.height=Math.max(2,Math.round(c.clientHeight*2)); clock=.35; paintAnim(c.getContext('2d'),0,0,c.width,a,0,{ratio:c.width/c.height}); } delete c.dataset.an; });
   if(picSeen) picSeen.disconnect(); picQueue=[]; const list=document.querySelectorAll('#app [data-th]'); if(!list.length) return;
   picSeen=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ picSeen.unobserve(e.target); picQueue.push(e.target); } }); picWork(); },{root:$('#app'),rootMargin:'200px 300px'}); list.forEach(x=>picSeen.observe(x)); }
+// één beeld uit de video, met de tekening erop
+async function drawPic(v,s){
+  const t=Math.max(0,Math.min(s.t,(v.duration||1e9)-.1)), W=s.w, H=Math.round(W*9/16), {c,g}=filmSheet(W,H), f=await frameAt(v,t,W), vw=f.videoWidth||f.naturalWidth||f.width, vh=f.videoHeight||f.naturalHeight||f.height; if(!vw) throw new Error('geen beeld');
+  const k=Math.max(W/vw,H/vh), R={x:(W-vw*k)/2,y:(H-vh*k)/2,w:vw*k,h:vh*k,g}; g.drawImage(f,R.x,R.y,R.w,R.h);
+  if(s.d){ await drawingReady(s.d); clock=.35; const full=boardAlpha(s.d,false,null); if(full<1) paintStrokes(g,s.d.strokes,R,maskOf(s.d)); paintMini(g,s.d,R,false,full); }
+  return c.toDataURL('image/jpeg',.8); }
+// hetzelfde beeld buiten het scherm om, voor de pdf; null als de video er niet is
+async function picSrc(s){ const sig=s.t.toFixed(2)+drawSig(s.d), old=await Pics.get(s.key); if(old&&old.sig===sig) return old.src; const u=await s.src(); if(!u) return old?old.src:null;
+  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto';
+  try{ await new Promise((yes,no)=>{ v.addEventListener('canplay',yes,{once:true}); v.onerror=()=>no(new Error('video')); setTimeout(v.onerror,9000); v.src=u; }); const src=await drawPic(v,s); await Pics.put(s.key,{sig,src}); return src; }catch(e){ return old?old.src:null; } finally{ v.onerror=null; v.removeAttribute('src'); v.load(); } }
 const picWait=()=>document.body.classList.contains('playing')||view.name==='code'||filming||DR.on||document.querySelector('#field');
 async function picWork(){ if(picBusy) return; picBusy=true; let v=null, now='';
   const shut=()=>{ if(v){ v.onerror=null; v.removeAttribute('src'); v.load(); v=null; now=''; } };
@@ -741,10 +768,7 @@ async function picWork(){ if(picBusy) return; picBusy=true; let v=null, now='';
       if(picWait()){ shut(); picQueue=[]; break; } // eerst de speler of het coderen; daarna wordt het scherm opnieuw getekend
       const u=await s.src(); if(!u||picBad.has(u)){ if(!old) el.classList.add('leeg'); continue; }
       try{ await open(u); }catch(e){ picBad.add(u); shut(); if(!old) el.classList.add('leeg'); continue; }
-      const t=Math.max(0,Math.min(s.t,(v.duration||1e9)-.1)), W=s.w, H=Math.round(W*9/16), {c,g}=filmSheet(W,H), f=await frameAt(v,t,W), vw=f.videoWidth||f.naturalWidth||f.width, vh=f.videoHeight||f.naturalHeight||f.height; if(!vw) throw new Error('geen beeld');
-      const k=Math.max(W/vw,H/vh), R={x:(W-vw*k)/2,y:(H-vh*k)/2,w:vw*k,h:vh*k,g}; g.drawImage(f,R.x,R.y,R.w,R.h);
-      if(s.d){ await drawingReady(s.d); clock=.35; const full=boardAlpha(s.d,false,null); if(full<1) paintStrokes(g,s.d.strokes,R,maskOf(s.d)); paintMini(g,s.d,R,false,full); }
-      const src=c.toDataURL('image/jpeg',.8); show(src); await Pics.put(s.key,{sig,src});
+      const src=await drawPic(v,s); show(src); await Pics.put(s.key,{sig,src});
     }catch(e){ console.warn('voorbeeld', e&&e.message); el.classList.add('leeg'); } }
   shut(); picBusy=false; if(picQueue.length) picWork(); }
 
@@ -777,7 +801,7 @@ function bindMoments(m,listOf,title){ const tl=u=>tlsOf(m.id).find(t=>t.moments.
   $('#app').querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{ const t=tl(x.dataset.mo), mo=at(t,x.dataset.mo); playMoments(m,t,listOf(mo,t),mo,title); });
   $('#app').querySelectorAll('[data-mom]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const t=tl(x.dataset.mom); momentMenu(x,m,t,at(t,x.dataset.mom)); }); }
 function momentMenu(btn,m,t,mo){ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'};
-  popMenu(btn,[['mi-play','Speel af',()=>playMoments(m,t,[mo],mo,b.name)],['mi-pl','Naar playlist…',()=>addToPlaylistPopup(mo,b,m.id)],!unlinked(m)&&['mi-draw','Teken op deze clip',()=>playMoments(m,t,[mo],mo,b.name,true)],!unlinked(m)&&['mi-share','Deel filmpje',()=>shareFilm(clipName(mo,b),clipsOfMoments(t,[mo]),m)],!unlinked(m)&&['mi-go','Toon in tijdlijn',()=>{ t.jumpTo=mo.uuid; go('code',t.id); }]]); }
+  popMenu(btn,[['mi-play','Speel af',()=>playMoments(m,t,[mo],mo,b.name)],['mi-pl','Naar playlist…',()=>addToPlaylistPopup(mo,b,m.id)],['mi-rep',repOf(m).items.some(x=>x.mo===mo.uuid)?'Uit het rapport':'In het rapport',()=>inReport(m,mo)],!unlinked(m)&&['mi-draw','Teken op deze clip',()=>playMoments(m,t,[mo],mo,b.name,true)],!unlinked(m)&&['mi-share','Deel filmpje',()=>shareFilm(clipName(mo,b),clipsOfMoments(t,[mo]),m)],!unlinked(m)&&['mi-go','Toon in tijdlijn',()=>{ t.jumpTo=mo.uuid; go('code',t.id); }]]); }
 
 /* ---------- Beginscherm ---------- */
 const staleBackup=()=>S.matches.some(needsBackup)||Object.values(S.anims).some(a=>(a.changed||0)>(S.settings.backupAt||0));
@@ -822,6 +846,130 @@ function renderAll(){ const all=byUse().flatMap(m=>{ const t=mainTl(m); return c
   list(); $('#acMore').onclick=()=>{ AC.max+=60; list(); fillPics(); }; $('#acPlay').onclick=()=>play();
   if(all.length){ $('#acM').onchange=e=>{ AC.m=e.target.value; render(); }; $('#acQ').oninput=e=>{ AC.q=e.target.value; list(); fillPics(); }; $('#acD').onclick=()=>{ AC.draw=!AC.draw; render(); }; document.querySelectorAll('#app [data-r]').forEach(b=>b.onclick=()=>{ AC.row=AC.row===b.dataset.r?'':b.dataset.r; render(); }); document.querySelectorAll('#app [data-l]').forEach(b=>b.onclick=()=>{ AC.label=AC.label===b.dataset.l?'':b.dataset.l; render(); }); }
   $('#acPl').onclick=async()=>{ const l=hits(), ms=new Set(l.map(x=>x.m)); if(!l.length) return toast('Geen clips om toe te voegen'); if(ms.size>1) return toast('Een playlist hoort bij één wedstrijd. Kies eerst een wedstrijd.'); const m=l[0].m, n=await prompt2('Naam van de playlist',m.name+' - '+(AC.label||(AC.row&&rows.get(AC.row).name)||'Clips')); if(!n) return; const pl=newPlaylist(m.id,n); l.forEach(x=>addToPlaylist(pl,'',x.mo,x.b)); await savePl(pl); go('playlist',pl.id); }; }
+
+/* ---------- Rapporten: cijfers uit de eigen codering, met pdf ---------- */
+const RP={m:'',mode:'match',player:'',cmp:''}, normName=x=>String(x).trim().toLowerCase();
+const REP_PARTS=[['phase','Minuten per fase'],['quarter','Minuten per kwartier'],['taps','Aantal keer per knop'],['labels','Clips per knop en label'],['players','Clips per speler'],['clips','Belangrijkste clips'],['text','Samenvatting']];
+const hasPart=k=>!(S.settings.reportOff||[]).includes(k), repOf=m=>m.report||(m.report={items:[],text:''});
+const mins=s=>{ const x=s/60; return x>=9.95?String(Math.round(x)):(Math.round(x*10)/10).toString().replace('.',','); };
+const matchTime=m=>m.info&&m.info.date?new Date(m.info.date+'T12:00').getTime():m.created||0, byDate=()=>S.matches.filter(m=>coded(mainTl(m)).length).sort((a,b)=>matchTime(b)-matchTime(a));
+// de momenten van de aftrap, in videotijd: van het live coderen, anders de clips op de rij Start (minstens 20 minuten uit elkaar)
+function kicksOf(m,t){ if(m.live&&m.live.halves.length) return m.live.at||m.live.halves.map((_,h)=>halfAt(m,h)); const out=[]; t.moments.filter(x=>x.b==='__start').map(x=>(x.s+x.e)/2).sort((a,b)=>a-b).forEach(x=>{ if(!out.length||x-out[out.length-1]>1200) out.push(x); }); return out.slice(0,4); }
+// speelminuut bij een videotijd; blessuretijd telt bij het laatste kwartier van die helft
+function minuteAt(K,s){ let h=0; while(h+1<K.length&&s>=K[h+1]) h++; const x=HALVES[h][1]+Math.max(0,s-(K[h]||0))/60, end=h+1<K.length||h>0?HALVES[h][1]+(h<2?45:15):90; return Math.min(x,end-.001); }
+const isName=l=>/^\d{1,2} \p{L}/u.test(l)||S.squads.some(q=>(q.players||[]).some(p=>playerName(p)===l));
+function repData(m,t,only){ const K=kicksOf(m,t), Q=K.length>2?8:6, list=coded(t).filter(x=>!only||(x.l||[]).includes(only)), own=new Set(t.sheet.buttons.map(b=>b.id));
+  const rows=rowsOf(t).filter(b=>b.id!=='__start').map(b=>{ const l=list.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s), q=Array(Q).fill(0); let secs=0;
+    for(const x of l){ secs+=x.e-x.s; for(let s=x.s;s<x.e;s++) q[Math.min(Q-1,Math.floor(minuteAt(K,s)/15))]+=Math.min(1,x.e-s); }
+    // rijen uit MyVA kennen geen soort knop: clips van steeds een andere lengte zijn een fase
+    return {b,l,secs,q,phase:own.has(b.id)?b.mode==='toggle':new Set(l.map(x=>Math.round(x.e-x.s))).size>l.length/2}; }).filter(r=>r.l.length);
+  const seen=new Map(); list.forEach(x=>(x.l||[]).forEach(l=>seen.set(l,(seen.get(l)||0)+1))); const order=t.sheet.labels||[], at=l=>{ const i=order.indexOf(l); return i<0?999:i; };
+  const labels=[...seen.keys()].filter(l=>!isName(l)).sort((a,b)=>at(a)-at(b)||seen.get(b)-seen.get(a)), players=[...seen.keys()].filter(isName).sort((a,b)=>seen.get(b)-seen.get(a)||a.localeCompare(b,'nl',{numeric:true}));
+  const last=list.reduce((a,x)=>Math.max(a,x.e),0), hint=!K.length?'Er is geen aftrap gecodeerd, dus de kwartieren tellen vanaf het begin van de video.':K.length===1&&last-K[0]>3300?'Alleen de eerste aftrap is gecodeerd. Codeer ook de aftrap van de 2e helft, dan kloppen de kwartieren.':'';
+  return {m,t,list,rows,phases:rows.filter(r=>r.phase),taps:rows.filter(r=>!r.phase),labels,players,seen,hint,Q}; }
+// vergelijken: seconden per fase (op naam) van een andere wedstrijd, of het gemiddelde van de laatste 5 andere
+function repCompare(m){ if(!RP.cmp||RP.cmp===m.id) return null; const l=RP.cmp==='avg'?byDate().filter(x=>x!==m).slice(0,5):S.matches.filter(x=>x.id===RP.cmp); if(!l.length) return null; const sum=new Map();
+  l.forEach(x=>repData(x,mainTl(x)).phases.forEach(r=>{ const k=normName(r.b.name); sum.set(k,(sum.get(k)||0)+r.secs/l.length); })); return {name:RP.cmp==='avg'?(l.length===1?l[0].name:`Gemiddelde van ${l.length} andere`):l[0].name,of:r=>sum.get(normName(r.b.name))||0}; }
+const repSpec=(m,it)=>{ for(const t of tlsOf(m.id)){ const mo=t.moments.find(x=>x.uuid===it.mo); if(mo){ const d=drawnIn(t,mo.s,mo.e), b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}; return {t,mo,b,title:b.name+', '+timeIn(m,mo),sub:(mo.l||[]).join(', '),spec:{key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,src:()=>videoUrlOf(m)}}; } } return null; };
+const repItems=m=>repOf(m).items.map(it=>it.an?S.anims[it.an]&&{it,an:S.anims[it.an],title:S.anims[it.an].name,sub:'2D-animatie'}:(x=>x&&{it,...x})(repSpec(m,it))).filter(Boolean);
+const repNote=x=>x.it.note!==undefined?x.it.note:x.mo&&x.mo.c||'';
+async function inReport(m,mo){ const R=repOf(m), i=R.items.findIndex(x=>x.mo===mo.uuid); if(i<0) R.items.push({mo:mo.uuid}); else R.items.splice(i,1); await saveMatch(m); toast(i<0?'Staat in het rapport':'Uit het rapport gehaald'); if(view.name==='reports') render(); }
+
+const barRow=(name,val,extra,w,color,more='')=>`<div class="rb"><div><span>${esc(name)}</span><b>${val}</b><small>${extra}</small></div><i style="width:${Math.max(.6,w*100)}%;background:${color}"></i>${more}</div>`;
+const miniBars=(vals,labs,color,top,show,big)=>`<div class="mb${big?' big':''}">${vals.map((v,i)=>`<div aria-label="${esc(labs[i]+': '+show(v))}"><small>${v?show(v):''}</small><i style="height:${top?v/top*100:0}%;background:${color}"></i></div>`).join('')}</div>`;
+const quarterAxis=Q=>`<div class="ax"><span>0</span><span style="left:${300/Q}%">45</span><span style="left:${600/Q}%;${Q===6?'transform:translateX(-100%)':''}">90</span>${Q>6?'<span style="left:100%;transform:translateX(-100%)">120</span>':''}</div>`;
+const quarterName=i=>`${i*15} tot ${i*15+15} min`;
+function heatTable(D,cols,head,attr){ const top=Math.max(1,...D.rows.flatMap(r=>cols.map(c=>r.l.filter(x=>(x.l||[]).includes(c)).length)));
+  return `<div style="overflow:auto"><table class="heat"><tr><th></th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${D.rows.map(r=>`<tr><td>${esc(r.b.name)}</td>${cols.map(c=>{ const n=r.l.filter(x=>(x.l||[]).includes(c)).length; return `<td><button ${n?`data-hr="${esc(normName(r.b.name))}" data-hl="${esc(c)}"`:'disabled'} style="background:color-mix(in srgb,var(--accent) ${n?Math.round(24+n/top*66):0}%,var(--panel2))">${n||''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>`; }
+
+function renderReports(){ picSpecs=[]; const ms=byDate(); if(!ms.length){ $('#app').innerHTML='<div class="phead"><h1>Rapporten</h1></div><p class="muted">Zodra je een wedstrijd hebt gecodeerd, staan hier de cijfers en kun je er een pdf van maken.</p>'; return; }
+  const m=ms.find(x=>x.id===RP.m)||byUse().find(x=>ms.includes(x)); RP.m=m.id; const t=mainTl(m), full=repData(m,t); if(!full.players.includes(RP.player)) RP.player='';
+  const solo=RP.mode==='player'&&RP.player, D=solo?repData(m,t,RP.player):full, n=D.list.length, sub={match:`Wedstrijdrapport, ${many(n,'clip','clips')}`,player:solo?`${RP.player}, ${many(n,'clip','clips')}`:'Per speler',last:'Op datum van de wedstrijd, oudste links'}[RP.mode];
+  const pills=[['match','Wedstrijd'],['player','Per speler'],['last','Laatste 5']].map(([k,x])=>`<button class="flt-chip${RP.mode===k?' on':''}" data-rm="${k}">${x}</button>`).join('');
+  $('#app').innerHTML=`<div class="phead"><div style="flex:1;min-width:240px"><h1>${esc(RP.mode==='last'?'Laatste 5':m.name)}</h1><div class="muted" style="margin-top:4px">${esc(sub)}</div></div>${RP.mode==='match'?'<button id="rpParts">Onderdelen</button><button id="rpCmp">Vergelijken</button>':''}<button class="white" id="rpPdf">PDF maken</button></div>
+    <div class="chips">${pills}<span class="spacer"></span>${RP.mode==='last'?'':`<select id="rpM" aria-label="Wedstrijd" style="border-radius:999px;max-width:300px">${ms.map(x=>`<option value="${x.id}"${x===m?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`}</div><div id="rpBody" class="rep">${RP.mode==='last'?repLast(ms):RP.mode==='player'?repPlayer(m,full,D):repMatch(m,D)}</div>`;
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ RP.mode=b.dataset.rm; render(); }); if($('#rpM')) $('#rpM').onchange=e=>{ RP.m=e.target.value; render(); };
+  document.querySelectorAll('[data-hr]').forEach(b=>b.onclick=()=>{ Object.assign(AC,{m:m.id,row:b.dataset.hr,label:b.dataset.hl||'',q:'',draw:false}); go('all'); });
+  document.querySelectorAll('[data-rpl]').forEach(b=>b.onclick=()=>{ RP.player=b.dataset.rpl; render(); });
+  if($('#rpParts')) $('#rpParts').onclick=()=>modal(`<h3>Onderdelen van het rapport</h3>${REP_PARTS.map(([k,x])=>`<label class="p"><span>${x}</span><input type="checkbox" data-part="${k}" ${hasPart(k)?'checked':''}></label>`).join('')}<div class="actions"><button class="primary" id="rpOk">Klaar</button></div>`,(b,close)=>{ $('#rpOk',b).onclick=async()=>{ S.settings.reportOff=[...b.querySelectorAll('[data-part]')].filter(x=>!x.checked).map(x=>x.dataset.part); await saveSettings(); close(); render(); }; });
+  if($('#rpCmp')) $('#rpCmp').onclick=e=>{ const o=ms.filter(x=>x!==m); if(!o.length) return toast('Er is nog geen andere gecodeerde wedstrijd'); popMenu(e.currentTarget,[RP.cmp&&['rc-no','Niet vergelijken',()=>{ RP.cmp=''; render(); }],o.length>1&&['rc-avg','Gemiddelde laatste '+Math.min(5,o.length),()=>{ RP.cmp='avg'; render(); }],...o.slice(0,8).map((x,i)=>['rc-'+i,x.name,()=>{ RP.cmp=x.id; render(); }])]); };
+  if($('#rpText')) $('#rpText').onchange=async e=>{ repOf(m).text=e.target.value; await saveMatch(m); };
+  if($('#rpPick')) $('#rpPick').onclick=()=>pickReport(m); if(RP.mode==='player') bindMoments(m,()=>D.list,RP.player||m.name);
+  document.querySelectorAll('[data-ri]').forEach(b=>b.onclick=()=>{ const x=repItems(m)[+b.dataset.ri], L=repOf(m).items, i=L.indexOf(x.it), save=async()=>{ await saveMatch(m); render(); };
+    popMenu(b,[['ri-note','Notitie schrijven',()=>modal(`<h3>${esc(x.title)}</h3><textarea id="riT" rows="5" style="width:100%">${esc(repNote(x))}</textarea><div class="actions"><button class="ghost" id="riX">Annuleren</button><button class="primary" id="riOk">Opslaan</button></div>`,(b,close)=>{ $('#riX',b).onclick=close; $('#riOk',b).onclick=()=>{ x.it.note=$('#riT',b).value.trim(); close(); save(); }; })],x.mo&&['ri-play','Speel af',()=>playMoments(m,x.t,[x.mo],x.mo,x.b.name)],i>0&&['ri-up','Naar voren',()=>{ L.splice(i,1); L.splice(i-1,0,x.it); save(); }],['ri-del','Uit het rapport',()=>{ L.splice(i,1); save(); },true]]); });
+  $('#rpPdf').onclick=async e=>{ const b=e.currentTarget; b.disabled=true; b.textContent='Bezig…'; try{ const P=await makeReport(m,D,ms), name=(RP.mode==='last'?'Laatste 5 wedstrijden':m.name+(solo?' - '+RP.player:RP.mode==='player'?' - spelers':' - rapport')).replace(/[\/\\:*?"<>|]/g,'-')+'.pdf'; await shareOrDownload(name,P.blob(),'application/pdf'); }catch(x){ console.error(x); toast('De pdf maken is niet gelukt: '+x.message); } b.disabled=false; b.textContent='PDF maken'; }; }
+
+function repMatch(m,D){ const out=[], cmp=repCompare(m), top=Math.max(1,...D.phases.flatMap(r=>[r.secs,cmp?cmp.of(r):0])), qt=Math.max(1,...D.phases.flatMap(r=>r.q)), tt=Math.max(1,...D.taps.map(r=>r.l.length)), names=Array.from({length:D.Q},(_,i)=>quarterName(i));
+  if(hasPart('phase')&&D.phases.length) out.push(`<section class="s5"><h3>Minuten per fase</h3>${D.phases.map(r=>barRow(r.b.name,mins(r.secs)+' min',r.l.length+' keer',r.secs/top,r.b.color,cmp?`<i class="cmp" style="width:${Math.max(.6,cmp.of(r)/top*100)}%"></i><small class="cmpt">${mins(cmp.of(r))} min</small>`:'')).join('')}${cmp?`<p class="muted small"><span class="dot" style="background:#7d8592"></span> ${esc(cmp.name)}</p>`:''}</section>`);
+  if(hasPart('quarter')&&D.phases.length) out.push(`<section class="s7"><h3>Minuten per kwartier</h3><div class="qs">${D.phases.map(r=>`<div><span>${esc(r.b.name)}</span>${miniBars(r.q,names,r.b.color,qt,mins)}${quarterAxis(D.Q)}</div>`).join('')}</div>${D.hint?`<p class="muted small">${D.hint}</p>`:''}</section>`);
+  if(hasPart('taps')&&D.taps.length) out.push(`<section class="s5"><h3>Aantal keer per knop</h3>${D.taps.map(r=>barRow(r.b.name,r.l.length+' keer','',r.l.length/tt,r.b.color)).join('')}</section>`);
+  if(hasPart('labels')&&D.labels.length) out.push(`<section class="s7"><h3>Clips per knop en label <small class="muted">Tik op een getal om de clips te zien</small></h3>${heatTable(D,D.labels)}</section>`);
+  if(hasPart('players')&&D.players.length) out.push(`<section class="s12"><h3>Clips per speler <small class="muted">Tik op een getal om de clips te zien</small></h3>${heatTable(D,D.players)}</section>`);
+  if(hasPart('text')) out.push(`<section class="s12"><h3>Samenvatting</h3><textarea id="rpText" rows="4" style="width:100%" placeholder="Wat viel op? Deze tekst komt bovenaan in de pdf.">${esc(repOf(m).text||'')}</textarea></section>`);
+  if(hasPart('clips')){ const l=repItems(m); out.push(`<section class="s12"><h3>Belangrijkste clips <button class="small" id="rpPick" style="float:right">${l.length?'Kiezen':'＋ Clips kiezen'}</button></h3>${l.length?`<div class="tiles">${l.map((x,i)=>`<div class="tile" data-ri="${i}">${x.an?animPic(x.an.id):pic(x.spec,x.spec.d?'<u>✎</u>':'',true)}<div class="tn"><span>${esc(x.title)}</span></div><div class="ts" style="white-space:normal">${esc(repNote(x)||x.sub||'Tik voor een notitie')}</div></div>`).join('')}</div>`:'<p class="muted">Kies zelf de beelden, tekeningen en 2D-animaties die in de pdf komen. Je notities staan eronder.</p>'}</section>`); }
+  return out.join('')||'<p class="muted">Alle onderdelen staan uit. Tik op Onderdelen.</p>'; }
+function repPlayer(m,full,D){ if(!full.players.length) return '<p class="muted">Bij deze wedstrijd staan nog geen spelers op de clips. Maak onder Codebladen een selectie en zet bij een knop Vraag om speler aan.</p>';
+  const chips=`<div class="chips s12" style="margin:0">${full.players.map(p=>`<button class="small flt-chip${RP.player===p?' on':''}" data-rpl="${RP.player===p?'':esc(p)}">${esc(p)} <span style="opacity:.6">${full.seen.get(p)}</span></button>`).join('')}</div>`;
+  if(!RP.player) return chips+`<section class="s12"><h3>Clips per speler</h3>${heatTable(full,full.players)}</section>`; const top=Math.max(...D.rows.map(r=>r.l.length)), lt=Math.max(1,...D.labels.map(l=>D.seen.get(l)));
+  return chips+`<section class="s6"><h3>Clips per knop</h3>${D.rows.map(r=>barRow(r.b.name,r.l.length+' keer','',r.l.length/top,r.b.color)).join('')}</section>${D.labels.length?`<section class="s6"><h3>Labels bij deze clips</h3>${D.labels.map(l=>barRow(l,D.seen.get(l)+' keer','',D.seen.get(l)/lt,'var(--accent)')).join('')}</section>`:''}<section class="s12"><h3>Clips</h3><div class="tiles">${D.list.slice().sort((a,b)=>a.s-b.s).map(mo=>momentTile(D.t,m,mo,true)).join('')}</div></section>`; }
+// de laatste 5 wedstrijden naast elkaar, oudste links
+function lastFive(ms){ const l=ms.slice(0,5).reverse().map(m=>({m,D:repData(m,mainTl(m))})), names=new Map(); l.forEach(x=>x.D.rows.forEach(r=>{ const k=normName(r.b.name), o=names.get(k); if(!o) names.set(k,{name:r.b.name,color:r.b.color,phase:r.phase}); else if(r.phase) o.phase=true; }));
+  const rows=[...names].map(([k,o])=>({...o,v:l.map(x=>{ const r=x.D.rows.find(y=>normName(y.b.name)===k); return r?o.phase?r.secs:r.l.length:0; })})); return {l,phases:rows.filter(r=>r.phase),taps:rows.filter(r=>!r.phase),short:l.map(x=>x.m.info&&x.m.info.opp||x.m.name)}; }
+function repLast(ms){ const L=lastFive(ms), box=(rows,title,show)=>{ if(!rows.length) return ''; const top=Math.max(1,...rows.flatMap(r=>r.v)); return `<section class="s12"><h3>${title}</h3><div class="qs">${rows.map(r=>`<div><span>${esc(r.name)}</span><small class="muted" style="float:right">gemiddeld ${show(r.v.reduce((a,b)=>a+b,0)/r.v.length)}</small>${miniBars(r.v,L.short,r.color,top,show,true)}<div class="ax5">${L.short.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`).join('')}</div></section>`; };
+  return box(L.phases,'Minuten per fase',mins)+box(L.taps,'Aantal keer per knop',v=>String(Math.round(v*10)/10).replace('.',','))+`<section class="s12"><h3>Wedstrijden</h3>${L.l.slice().reverse().map(x=>`<p style="margin:8px 0">${esc(x.m.name)} <span class="muted">${esc([dayOf(x.m),x.m.info&&x.m.info.score,many(x.D.list.length,'clip','clips')].filter(Boolean).join(', '))}</span></p>`).join('')}</section>`; }
+function pickReport(m){ const R=repOf(m), l=tlsOf(m.id).flatMap(t=>coded(t).map(mo=>({t,mo,b:rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888'},d:drawnIn(t,mo.s,mo.e)}))).sort((a,b)=>a.mo.s-b.mo.s), an=Object.values(S.anims), has=(k,v)=>R.items.some(x=>x[k]===v); let only=l.some(x=>x.d||x.mo.c);
+  const line=(k,v,c,a,b)=>`<label class="p"><span><i class="dot" style="display:inline-block;background:${c}"></i> ${esc(a)} <small class="muted">${esc(b)}</small></span><input type="checkbox" data-k="${k}" data-v="${v}" ${has(k,v)?'checked':''}></label>`;
+  modal(`<h3>Wat komt er in het rapport?</h3><div class="chips"><button class="small flt-chip" id="rkO">Alleen met tekening of comment</button></div><div id="rkL"></div><div class="actions"><button class="primary" id="rkOk">Klaar</button></div>`,(b,close)=>{ const draw=()=>{ $('#rkO',b).classList.toggle('on',only); const s=l.filter(x=>!only||x.d||(x.mo.c||'').trim()||has('mo',x.mo.uuid));
+      $('#rkL',b).innerHTML=s.map(x=>line('mo',x.mo.uuid,x.b.color,x.b.name+', '+timeIn(m,x.mo),[(x.d?'✎':''),(x.mo.c||'').trim(),(x.mo.l||[]).join(', ')].filter(Boolean).join(' · '))).join('')+(an.length?'<h3 style="margin-top:18px">2D-animaties</h3>'+an.map(a=>line('an',a.id,'#4aa35a',a.name,'')).join(''):'')||'<p class="muted">Geen clips gevonden.</p>';
+      b.querySelectorAll('[data-k]').forEach(x=>x.onchange=()=>{ const k=x.dataset.k, v=x.dataset.v; if(x.checked) R.items.push({[k]:v}); else R.items=R.items.filter(y=>y[k]!==v); }); }; draw(); $('#rkO',b).onclick=()=>{ only=!only; draw(); }; $('#rkOk',b).onclick=async()=>{ await saveMatch(m); close(); render(); }; }); }
+
+// kleine pdf-schrijver: A4 liggend, tekst in Helvetica, vlakken en jpg's; maten in punten vanaf linksboven
+function pdfDoc(){ const W=842,H=595,pages=[],imgs=[]; let o=null; const cx=document.createElement('canvas').getContext('2d'), n=x=>+x.toFixed(2);
+  const rgb=c=>{ const h=c.replace('#',''); return [0,2,4].map(i=>n(parseInt(h.slice(i,i+2),16)/255||0)).join(' '); };
+  const HI={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159}, SW={'ł':'l','Ł':'L','đ':'d','Đ':'D','ı':'i','−':'-','→':'>'};
+  const plain=s=>[...String(s).normalize('NFC')].map(c=>c==='\n'||c==='\t'?' ':HI[c]||c>=' '&&c<='~'||c>='\u00a0'&&c<='ÿ'?c:SW[c]||[...c.normalize('NFD')].filter(x=>x>=' '&&x<='~').join('')).join('');
+  const enc=s=>[...s].map(c=>String.fromCharCode(HI[c]||c.charCodeAt(0))).join('').replace(/[\\()]/g,'\\$&');
+  const P={W,H,get count(){ return pages.length; },page(){ pages.push(o=[]); return P; },
+    width(s,z,b){ cx.font=`${b?'bold ':''}100px Helvetica, Arial, sans-serif`; return cx.measureText(plain(s)).width*z/100; },
+    fit(s,z,b,max){ s=plain(s); if(P.width(s,z,b)<=max) return s; while(s&&P.width(s+'…',z,b)>max) s=s.slice(0,-1); return s.trimEnd()+'…'; },
+    wrap(s,z,max,lines=99){ const out=[]; for(const par of String(s).split('\n')){ let l=''; for(const w of plain(par).split(' ')){ const x=l?l+' '+w:w; if(l&&P.width(x,z)>max){ out.push(l); l=w; } else l=x; } out.push(l); } return out.length>lines?[...out.slice(0,lines-1),P.fit(out.slice(lines-1).join(' ')+' …',z,false,max)]:out.map(x=>P.fit(x,z,false,max)); },
+    text(x,y,s,z,{b=false,c='#15181d',a='l',max=0}={}){ s=max?P.fit(s,z,b,max):plain(s); const w=a==='l'?0:P.width(s,z,b); o.push(`BT /${b?'B':'R'} ${z} Tf ${rgb(c)} rg ${n(x-(a==='r'?w:a==='c'?w/2:0))} ${n(H-y)} Td (${enc(s)}) Tj ET`); },
+    rect(x,y,w,h,c,line){ if(w<=0||h<=0) return; o.push(`${rgb(c)} rg ${line?rgb(line)+' RG .5 w ':''}${n(x)} ${n(H-y-h)} ${n(w)} ${n(h)} re ${line?'B':'f'}`); },
+    async image(src,x,y,w,h){ const im=new Image(); im.src=src; await im.decode(); imgs.push({w:im.naturalWidth,h:im.naturalHeight,d:atob(src.split(',')[1])}); o.push(`q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(H-y-h)} cm /I${imgs.length} Do Q`); },
+    blob(){ const obj=[], add=s=>obj.push(s), first=5+imgs.length; add('<</Type/Catalog/Pages 2 0 R>>'); add(`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>first+i*2+' 0 R').join(' ')}]>>`);
+      for(const f of ['Helvetica','Helvetica-Bold']) add(`<</Type/Font/Subtype/Type1/BaseFont/${f}/Encoding/WinAnsiEncoding>>`); imgs.forEach(i=>add(`<</Type/XObject/Subtype/Image/Width ${i.w}/Height ${i.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${i.d.length}>>\nstream\n${i.d}\nendstream`));
+      const res=`/Resources<</Font<</R 3 0 R/B 4 0 R>>/XObject<<${imgs.map((_,i)=>`/I${i+1} ${5+i} 0 R`).join('')}>>>>`; pages.forEach((p,i)=>{ const s=p.join('\n'); add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]${res}/Contents ${first+i*2+1} 0 R>>`); add(`<</Length ${s.length}>>\nstream\n${s}\nendstream`); });
+      let out='%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n'; const at=obj.map((s,i)=>{ const p=out.length; out+=`${i+1} 0 obj\n${s}\nendobj\n`; return p; }), x=out.length; out+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n${at.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${obj.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+      const u=new Uint8Array(out.length); for(let i=0;i<out.length;i++) u[i]=out.charCodeAt(i); return new Blob([u],{type:'application/pdf'}); } };
+  return P; }
+
+async function makeReport(m,D,ms){ const P=pdfDoc(), X=40, R=P.W-40, G='#6b7280', L='#d5d9e0', mode=RP.mode, solo=mode==='player'&&RP.player; let y=0;
+  const title=mode==='last'?'Laatste 5 wedstrijden':m.name, info=mode==='last'?'':[dayOf(m),m.info&&m.info.opp?'tegen '+m.info.opp:'',m.info&&m.info.score].filter(Boolean).join(', '), page=()=>{ P.page(); if(P.count===1){ P.text(X,58,title,25,{b:true,max:R-X-130}); P.text(X,78,[solo?RP.player:mode==='player'?'Clips per speler':'',info,mode==='last'?'':many(D.list.length,'clip','clips')].filter(Boolean).join(', '),11.5,{c:G}); y=112; } else { P.text(X,36,title+(solo?', '+RP.player:''),9.5,{c:G,max:500}); y=66; } P.text(R,P.H-20,String(P.count),9,{c:G,a:'r'}); };
+  const need=h=>{ if(y+h>P.H-38) page(); }, head=(s,x=X)=>P.text(x,y,s,14,{b:true});
+  const bars=(x,w,rows,cmp)=>{ const top=Math.max(1e-9,...rows.flatMap(r=>[r.v,cmp?cmp.of(r):0])); let yy=y+24; for(const r of rows){ P.text(x,yy,r.name,10.5,{max:w-130}); P.text(x+w-(r.extra?52:0),yy,r.show,10.5,{b:true,a:'r'}); if(r.extra) P.text(x+w,yy,r.extra,10.5,{c:G,a:'r'}); P.rect(x,yy+6,Math.max(1,r.v/top*w),8,r.color,'#9aa1ac'); if(cmp){ P.rect(x,yy+17,Math.max(1,cmp.of(r)/top*(w-45)),4,'#a3a9b4'); P.text(x+w,yy+21.5,mins(cmp.of(r))+' min',8,{c:G,a:'r'}); } yy+=cmp?42:33; } return yy; };
+  const mini=(x,yy,w,h,vals,color,top,show)=>{ const s=w/vals.length; vals.forEach((v,i)=>{ const k=v/top*h; P.rect(x+i*s+2,yy+h-k,s-4,k,color,'#9aa1ac'); if(v) P.text(x+i*s+s/2,yy+h-k-3,show(v),7.5,{c:G,a:'c'}); }); P.rect(x,yy+h,w,.6,'#9aa1ac'); };
+  const table=(rows,cols)=>{ const first=130, max=Math.min(11,cols.length); for(let c=0;c<cols.length;c+=max){ const part=cols.slice(c,c+max), w=Math.min(110,(R-X-first)/part.length); let top=Math.max(1,...rows.flatMap(r=>cols.map(k=>r.l.filter(x=>(x.l||[]).includes(k)).length))); const line=()=>part.forEach((k,i)=>P.text(X+first+i*w+w/2,y,k,8.5,{c:G,a:'c',max:w-4})); need(60); y+=18; line(); y+=6;
+      for(const r of rows){ if(y+22>P.H-38){ page(); line(); y+=6; } P.text(X,y+14,r.b.name,10,{max:first-8}); part.forEach((k,i)=>{ const v=r.l.filter(x=>(x.l||[]).includes(k)).length, a=v?.14+v/top*.7:0, mix=(z,q)=>Math.round(z*a+q*(1-a)).toString(16).padStart(2,'0'); P.rect(X+first+i*w+1,y,w-2,20,'#'+(v?mix(0x2f,255)+mix(0x6f,255)+mix(0xe4,255):'f3f4f6')); if(v) P.text(X+first+i*w+w/2,y+14,String(v),10,{b:true,a:'c',c:a>.5?'#ffffff':'#15181d'}); }); y+=22; } y+=14; } };
+  const shots=async l=>{ const w=(R-X-24)/2, h=178, iw=h*16/9; for(let i=0;i<l.length;i++){ if(i%2===0) need(h+54); const x=X+(i%2)*(w+24), it=l[i]; let src=null;
+      if(it.an){ const c=document.createElement('canvas'); c.width=1280; c.height=720; clock=.35; paintAnim(c.getContext('2d'),0,0,1280,it.an,0,{ratio:16/9}); src=c.toDataURL('image/jpeg',.85); } else src=await picSrc({...it.spec,key:it.spec.key+'|groot',w:1280});
+      if(src) await P.image(src,x,y,iw,h); else { P.rect(x,y,iw,h,'#e7eaee'); P.text(x+iw/2,y+h/2,'Geen beeld: de video is niet gekoppeld',9,{c:G,a:'c'}); }
+      P.text(x,y+h+14,it.title,10.5,{b:true,max:w}); P.wrap(it.note||it.sub||'',9.5,iw,3).forEach((s,k)=>P.text(x,y+h+27+k*11.5,s,9.5,{c:'#3a404a'})); if(i%2===1||i===l.length-1) y+=h+58; } };
+  page();
+  if(mode==='last'){ const F=lastFive(ms); for(const [rows,name,show] of [[F.phases,'Minuten per fase',mins],[F.taps,'Aantal keer per knop',v=>String(Math.round(v*10)/10).replace('.',',')]]){ if(!rows.length) continue; const top=Math.max(1,...rows.flatMap(r=>r.v)), w=(R-X-30)/2; need(150); head(name); y+=22;
+      rows.forEach((r,i)=>{ if(i%2===0) need(118); const x=X+(i%2)*(w+30); P.text(x,y,r.name,10.5,{max:w-110}); P.text(x+w,y,'gemiddeld '+show(r.v.reduce((a,b)=>a+b,0)/r.v.length),9,{c:G,a:'r'}); mini(x,y+18,w,62,r.v,r.color,top,show); F.short.forEach((s,k)=>P.text(x+(k+.5)*w/F.short.length,y+91,s,7.5,{c:G,a:'c',max:w/F.short.length-4})); if(i%2===1||i===rows.length-1) y+=116; }); y+=6; }
+    need(40+F.l.length*16); head('Wedstrijden'); y+=20; F.l.slice().reverse().forEach(x=>{ P.text(X,y,x.m.name,10.5,{max:420}); P.text(R,y,[dayOf(x.m),x.m.info&&x.m.info.score,many(x.D.list.length,'clip','clips')].filter(Boolean).join(', '),10,{c:G,a:'r'}); y+=16; }); return P; }
+  if(solo){ const w=(R-X-40)/2, row=r=>({name:r.b.name,v:r.l.length,show:r.l.length+' keer',color:r.b.color}), max=Math.floor((P.H-38-y-24)/33); head('Clips per knop'); let e=bars(X,w,D.rows.slice(0,max).map(row)); if(D.labels.length){ head('Labels bij de clips',X+w+40); e=Math.max(e,bars(X+w+40,w,D.labels.slice(0,max).map(l=>({name:l,v:D.seen.get(l),show:D.seen.get(l)+' keer',color:'#2f6fe4'})))); }
+    page(); head('Clips'); y+=14; await shots(D.list.slice().sort((a,b)=>a.s-b.s).map(mo=>{ const x=repSpec(m,{mo:mo.uuid}); return {...x,note:mo.c}; })); return P; }
+  if(mode==='player'){ if(D.players.length){ head('Clips per speler'); table(D.rows,D.players); } return P; }
+  const txt=hasPart('text')&&(repOf(m).text||'').trim(); if(txt){ head('Samenvatting'); y+=18; for(const s of P.wrap(txt,11,R-X)){ need(15); P.text(X,y,s,11); y+=15; } y+=18; }
+  const cmp=repCompare(m), ph=hasPart('phase')&&D.phases.length, qu=hasPart('quarter')&&D.phases.length;
+  if(ph||qu){ const lw=ph&&qu?300:R-X, qx=ph?X+345:X, qw=R-qx, hA=ph?24+D.phases.length*(cmp?42:33)+(cmp?16:0):0, hB=qu?30+Math.ceil(D.phases.length/2)*96:0; need(Math.min(420,Math.max(hA,hB))+10); const y0=y; let end=y;
+    if(ph){ head('Minuten per fase'); end=bars(X,lw,D.phases.map(r=>({b:r.b,name:r.b.name,v:r.secs,show:mins(r.secs)+' min',extra:r.l.length+' keer',color:r.b.color})),cmp); if(cmp){ P.rect(X,end-5,10,4,'#a3a9b4'); P.text(X+15,end,cmp.name,8.5,{c:G,max:lw-15}); end+=16; } }
+    if(qu){ head('Minuten per kwartier',qx); const top=Math.max(1,...D.phases.flatMap(r=>r.q)), w=(qw-24)/2; D.phases.forEach((r,i)=>{ const x=qx+(i%2)*(w+24), yy=y0+24+Math.floor(i/2)*96; P.text(x,yy,r.b.name,10,{max:w}); mini(x,yy+15,w,50,r.q,r.b.color,top,mins); [[0,'0','l'],[3/D.Q,'45','c'],[6/D.Q,'90',D.Q===6?'r':'c'],...(D.Q>6?[[1,'120','r']]:[])].forEach(([a,s,al])=>P.text(x+a*w,yy+75,s,7.5,{c:G,a:al})); end=Math.max(end,yy+92); }); if(D.hint){ P.text(qx,end,D.hint,7.5,{c:G,max:qw}); end+=14; } } y=end+14; }
+  if(hasPart('taps')&&D.taps.length){ const l=D.taps.slice(0,12); need(34+l.length*33); head('Aantal keer per knop'); y=bars(X,R-X,l.map(r=>({name:r.b.name,v:r.l.length,show:r.l.length+' keer',color:r.b.color})))+14; }
+  for(const [k,cols,name] of [['labels',D.labels,'Clips per knop en label'],['players',D.players,'Clips per speler']]) if(hasPart(k)&&cols.length){ need(Math.min(420,60+D.rows.length*22)); head(name); table(D.rows,cols); y+=6; }
+  const l=hasPart('clips')?repItems(m):[]; if(l.length){ page(); head('Belangrijkste clips'); y+=14; await shots(l.map(x=>({...x,note:repNote(x)}))); }
+  return P; }
 
 /* ---------- Live coderen zonder beeld ---------- */
 // m.live.halves = [{start, end}] in echte tijd, dus de klok loopt door als de app even dicht is.
@@ -928,7 +1076,7 @@ function renderMatch(){
   document.querySelectorAll('#app [data-code]').forEach(b=>b.onclick=()=>go('code',b.dataset.code)); document.querySelectorAll('#app [data-pl]').forEach(c=>c.onclick=()=>go('playlist',c.dataset.pl)); document.querySelectorAll('#app [data-tl]').forEach(b=>b.onclick=()=>{ pickedTl[m.id]=b.dataset.tl; render(); });
   document.querySelectorAll('#app [data-rowp]').forEach(b=>b.onclick=()=>playMoments(m,t,t.moments.filter(x=>x.b===b.dataset.rowp),null,rows.find(x=>x.id===b.dataset.rowp).name));
   if($('#lvLink')) $('#lvLink').onclick=()=>linkVideo(m); if($('#toMyVA')) $('#toMyVA').onclick=e=>pls.length?popMenu(e.currentTarget,[['ex-tl','Tijdlijn',()=>exportTl(t)],...pls.map((p,i)=>['ex-'+i,'Playlist '+p.name,()=>exportPl(p)])]):exportTl(t);
-  $('#mMore').onclick=e=>popMenu(e.currentTarget,[t&&['mi-filter','Clips filteren',()=>go('clips',t.id)],m.live&&!unlinked(m)&&['mi-relink','Aftrap opnieuw aanwijzen',()=>linkVideo(m)],['rename','Naam wijzigen',async()=>{ const x=await prompt2('Naam van de wedstrijd',m.name); if(x){ m.name=x; await saveMatch(m); render(); } }],['mi-info','Wedstrijdgegevens',()=>matchInfo(m)],t&&['mi-padedit','Codeblad aanpassen',()=>go('sheet','tl:'+t.id)],t&&['mi-pad','Ander codeblad',async()=>{ if(await padFor(t)) render(); }],['mi-newtl','Nieuwe tijdlijn',make],['impTl','MyVA-tijdlijn openen',async()=>{ const x=await importMyVA(m); if(x){ pickedTl[m.id]=x.id; render(); } }],
+  $('#mMore').onclick=e=>popMenu(e.currentTarget,[n&&['mi-report','Rapport',()=>{ Object.assign(RP,{m:m.id,mode:'match'}); go('reports'); }],t&&['mi-filter','Clips filteren',()=>go('clips',t.id)],m.live&&!unlinked(m)&&['mi-relink','Aftrap opnieuw aanwijzen',()=>linkVideo(m)],['rename','Naam wijzigen',async()=>{ const x=await prompt2('Naam van de wedstrijd',m.name); if(x){ m.name=x; await saveMatch(m); render(); } }],['mi-info','Wedstrijdgegevens',()=>matchInfo(m)],t&&['mi-padedit','Codeblad aanpassen',()=>go('sheet','tl:'+t.id)],t&&['mi-pad','Ander codeblad',async()=>{ if(await padFor(t)) render(); }],['mi-newtl','Nieuwe tijdlijn',make],['impTl','MyVA-tijdlijn openen',async()=>{ const x=await importMyVA(m); if(x){ pickedTl[m.id]=x.id; render(); } }],
     tplsOf().some(tp=>!pls.some(pl=>pl.name===tp.name))&&['addTpl','Vaste playlists toevoegen',async()=>{ const x=await applyTemplates(m); toast(x+' vaste playlist'+(x===1?'':'s')+' toegevoegd'); render(); }],['backup','Back-up van deze wedstrijd',()=>backupMatch(m)],
     t&&['mi-deltl','Tijdlijn verwijderen',async()=>{ if(!await ask('Tijdlijn verwijderen?',`${esc(tlName(t,m))} met ${t.moments.length} momenten wordt verwijderd.`,'Verwijder',true)) return; delete S.tls[t.id]; await DB.del('tl:'+t.id); render(); },true],
     ['delM','Wedstrijd verwijderen',async()=>{ if(!await ask('Wedstrijd verwijderen?',`Alle tijdlijnen en playlists van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`,'Verwijder',true)) return;
@@ -1138,9 +1286,9 @@ function buildExport(t, m){
     version:Object.assign({}, top.version||{}, { creationDate:new Date().toISOString().replace(/\.\d+Z$/,'Z'), platform:{name:'iPadOS',version:'Analyse '+APP_VERSION}, application:app }),
     name: tlName(t,m), rows, sortingMode: top.sortingMode||'By colour ascending' });
 }
-async function shareOrDownload(name, text){
-  const blob = new Blob([text], {type:'application/json'});
-  const file = new File([blob], name, {type:'application/json'});
+async function shareOrDownload(name, text, type='application/json'){
+  const blob = new Blob([text], {type});
+  const file = new File([blob], name, {type});
   if (navigator.canShare && navigator.canShare({files:[file]})) {
     try { await navigator.share({files:[file]}); return true; } catch(e){ if(e.name==='AbortError') return false; }
   }

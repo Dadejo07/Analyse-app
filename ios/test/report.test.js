@@ -1,0 +1,42 @@
+// Test het tabblad Rapporten: cijfers uit de codering, kwartieren vanaf de aftrap, labels en spelers, vergelijken, laatste 5, en de pdf.
+// node ios/test/report.test.js <video.webm> [map voor schermafbeeldingen]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.slice(2);
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true })).newPage(), errors = [];
+  page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errors.push(m.text()));
+  await page.goto(`http://localhost:${srv.address().port}/`);
+  const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
+  const pics = () => page.waitForFunction(() => { const a = document.querySelector('#app').getBoundingClientRect(), l = [...document.querySelectorAll('#app [data-th]')].filter(x => { const r = x.getBoundingClientRect(); return r.top < a.bottom && r.left < a.right; }); return l.length && l.every(x => x.style.backgroundImage); });
+  await page.waitForSelector('#newMatch'); await page.click('#toReports'); assert.match(await page.textContent('#app'), /Zodra je een wedstrijd/);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#toHome').then(() => page.click('#newMatch'))]); await fc.setFiles(video); await page.waitForSelector('#coder:not(.hidden)'); await wait(400); await ev(() => vid.pause());
+  // een hele wedstrijd: aftrap op 100 s, tweede helft op 3900 s
+  await ev(async () => {
+    S.squads.push({ id: 'q', name: 'FC Twente', players: [{ nr: '9', name: 'Lammers' }, { nr: '6', name: 'Zerrouki' }] }); await saveSquads();
+    const m = S.matches[0], fill = (t, seed) => { const b = t.sheet.buttons; t.moments.push({ uuid: uuid(), b: '__start', s: 99, e: 101, c: '', l: [] }, { uuid: uuid(), b: '__start', s: 3899, e: 3901, c: '', l: [] });
+      let s = 100, i = 0; while (s < 6700) { const len = 20 + (i * 37 + seed * 13) % 90; if (s < 2900 || s >= 3900) t.moments.push({ uuid: t.id + i, b: b[[0, 1, 2, 3][i % 4]].id, s, e: s + (i % 2 ? len / 3 : len), c: i % 9 ? '' : ['Hoge druk, 6 stapt te laat door', 'Opbouw via de 6 gaat goed (overtal)'][i / 9 % 2 | 0], l: [i % 3 ? 'Goed' : 'Kan beter', i % 5 === 0 && 'Database', i % 6 === 0 && '9 Lammers', i % 7 === 0 && '6 Zerrouki'].filter(Boolean) }); s += len + 12; i++; } };
+    m.name = 'FC Twente - Aarhus'; m.info = { date: '2026-12-20', opp: 'Aarhus', score: '2-1' }; await saveMatch(m); const t = mainTl(m), tap = { ...t.sheet.buttons[0], id: 'corner', uuid: uuid(), name: 'Corner', color: '#B48CFF', mode: 'tap', pre: 5, post: 8 }; t.sheet.buttons.push(tap); t.moments = []; fill(t, 1);
+    for (let i = 0; i < 7; i++) t.moments.push({ uuid: 'c' + i, b: 'corner', s: 300 + i * 500, e: 313 + i * 500, c: '', l: i % 2 ? ['Goed'] : [] });
+    t.drawings = [{ id: 'd', t: t.moments[2].s + .2, hold: 2, strokes: [{ tool: 'arrow', color: '#FFD60A', w: 3, pts: [[.3, .6], [.45, .5], [.6, .6]] }] }]; await saveTl(t);
+    for (const [n, d, k] of [['PSV', 7, 2], ['Ajax', 14, 3], ['AZ', 21, 4], ['FC Utrecht', 28, 5], ['NEC', 35, 6]]) { const x = { id: shortId(), name: 'FC Twente - ' + n, videoName: n + '.mp4', videoSize: 0, duration: 7000, lastPos: 0, created: Date.now() - d * 864e5, info: { opp: n, score: '1-1' } }; S.matches.push(x); await saveMatch(x); const y = newTimeline(x, S.sheets[0]); y.created = x.created; fill(y, k); await saveTl(y); y.changed = y.created; }
+    const an = await newAnim('Opbouw links', [{ pl: [[20, 30, 0, '6'], [60, 34, 1, '9'], [52, 34, 3]], strokes: [] }], {}); repOf(m).items = [{ mo: t.moments[2].uuid }, { an: an.id, note: 'Zo willen we het: 6 zakt in, 9 komt in de bal.' }]; RP.m = m.id; go('reports'); });
+  await wait(500); await shot('43-rapport'); const D = await ev(() => { const m = S.matches.find(x => x.id === RP.m), d = repData(m, mainTl(m)); return { hint: d.hint, r: d.rows.map(r => [r.b.name, r.phase, r.l.length, r.secs, r.q]) }; });
+  assert.equal(D.hint, ''); for (const r of D.r) assert(Math.abs(r[4].reduce((a, b) => a + b, 0) - r[3]) < 1, r[0]); assert.equal(D.r.find(r => r[0] === 'Corner')[1], false); assert.equal(D.r.filter(r => r[1]).length, 4);
+  assert.deepEqual(await ev(() => [100, 100 + 14 * 60, 100 + 47 * 60, 3900, 3900 + 48 * 60].map(s => Math.floor(minuteAt([100, 3900], s) / 15))), [0, 0, 2, 3, 5]); assert.match(await page.textContent('#rpBody'), /Corner.*7 keer/s); ok('minuten, kwartieren en aantallen kloppen');
+
+  const n = +(await page.textContent('[data-hr="aanvallen"][data-hl="Goed"]')); await page.click('[data-hr="aanvallen"][data-hl="Goed"]'); assert.match(await page.textContent('#acN'), new RegExp('^' + n + ' van')); await page.click('#toReports'); ok('getal aantikken toont de clips');
+  await page.click('#rpCmp'); await page.click('#rc-avg'); await wait(300); await shot('43-vergelijken'); assert.match(await page.textContent('#rpBody'), /Gemiddelde van 5 andere/);
+  await page.fill('#rpText', 'Goede eerste helft.\nNa rust te veel ruimte tussen de linies, zie clip 1. Yıldız en Šimić: €’“ok”.'); await page.click('#rpPick'); await wait(150); await shot('43-kiezen'); await page.click('.modal input[data-k="mo"] >> nth=1'); await page.click('#rkOk'); await wait(400); assert.equal(await page.locator('[data-ri]').count(), 3);
+  await page.click('[data-ri="2"]'); await page.click('#ri-note'); await page.fill('#riT', 'Eigen notitie'); await page.click('#riOk'); await wait(200); assert.match(await page.textContent('[data-ri="2"]'), /Eigen notitie/); await page.click('[data-ri="2"]'); await page.click('#ri-up'); await wait(200); assert.match(await page.textContent('[data-ri="1"]'), /Eigen notitie/); ok('vergelijken, clips kiezen, notitie, volgorde');
+  await page.evaluate(() => document.querySelector('#app').scrollTo(0, 9999)); await wait(900); await shot('43-rapport-onder');
+
+  const out = shots || require('os').tmpdir(), pdf = async f => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#rpPdf')]); const p = path.join(out, f); await d.saveAs(p); const s = fs.readFileSync(p, 'latin1'); assert(s.startsWith('%PDF-1.4') && s.endsWith('%%EOF')); const x = +s.match(/startxref\n(\d+)/)[1]; assert.equal(s.slice(x, x + 4), 'xref'); s.slice(x).match(/^\d{10} 00000 n/gm).forEach((l, i) => assert(s.startsWith(`${i + 1} 0 obj`, +l.slice(0, 10)))); return [d.suggestedFilename(), s]; };
+  await ev(() => { navigator.canShare = undefined; }); const [name, s] = await pdf('43-rapport.pdf'); assert.equal(name, 'FC Twente - Aarhus - rapport.pdf'); assert.match(s, /Yildiz/); assert.equal((s.match(/DCTDecode/g) || []).length, 3); ok('pdf van de wedstrijd');
+  await page.click('[data-rm="player"]'); await wait(200); await shot('43-spelers'); await pdf('43-spelers.pdf'); await page.click('[data-rpl="9 Lammers"]'); await wait(700); await shot('43-speler'); const [pn, ps] = await pdf('43-speler.pdf'); assert.match(pn, /9 Lammers/); assert((ps.match(/DCTDecode/g) || []).length > 5); ok('per speler, met pdf');
+  await page.click('[data-rm="last"]'); await wait(200); await shot('43-laatste-5'); await pdf('43-laatste-5.pdf'); ok('laatste 5');
+  await page.click('[data-rm="match"]'); await page.click('#rpParts'); await page.click('[data-part="quarter"]'); await page.click('#rpOk'); await wait(200); assert.doesNotMatch(await page.textContent('#rpBody'), /per kwartier/); await page.setViewportSize({ width: 820, height: 1180 }); await wait(300); await shot('43-staand'); ok('onderdelen uitzetten');
+  assert.deepEqual(errors, []); console.log('Alles goed'); await browser.close(); srv.close();
+})().catch(e => { console.error('MISLUKT', e); process.exit(1); });
