@@ -47,6 +47,7 @@ final class ScreenViewController: UIViewController, WKNavigationDelegate {
     private var webView: WKWebView!
     private weak var player: VideoPlayer?
     private var size = CGSize(width: 16, height: 9)
+    private var askedAgain = Date.distantPast
     private var zoom: [CGFloat] = [1, 0.5, 0.5]     // vergroting en het midden van het beeld (0..1)
 
     override func viewDidLoad() {
@@ -95,7 +96,12 @@ final class ScreenViewController: UIViewController, WKNavigationDelegate {
         if let size, size.width > 0, size.height > 0 { self.size = size }
         if let zoom, zoom.count == 3 { self.zoom = zoom }
         place()
-        webView.evaluateJavaScript("bigOn(\(message))", completionHandler: nil)
+        webView.evaluateJavaScript("bigOn(\(message))") { [weak self] result, _ in
+            // onwaar = het grote scherm mist de clip bij dit bericht: de iPad stuurt dan alles opnieuw
+            guard let self, result as? Bool == false, Date().timeIntervalSince(self.askedAgain) > 0.5 else { return }
+            self.askedAgain = Date()
+            self.onReady?()
+        }
     }
 
     // zelfde som als bigRect in index.html

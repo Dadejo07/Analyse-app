@@ -18,6 +18,7 @@ final class VideoPlayer {
     private var observers: [NSKeyValueObservation] = []
     private var ticker: Any?
     private weak var big: PlayerView?       // het beeld op het grote scherm
+    private var here: AVPlayer?             // laat het beeld op de iPad zien terwijl AirPlay de video afspeelt
     private var seq = 0
     private var rate: Float = 1
     private var closed = false
@@ -32,7 +33,7 @@ final class VideoPlayer {
         self.emit = emit
         asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         view.playerLayer.videoGravity = .resizeAspect
-        player.allowsExternalPlayback = false   // anders neemt AirPlay de kale video over, zonder tekeningen
+        allowAirPlay(Self.airPlay)
         Task { await load() }
     }
 
@@ -63,6 +64,14 @@ final class VideoPlayer {
         view.playerLayer.player = player
         observers = [
             player.observe(\.timeControlStatus) { [weak self] _, _ in Task { @MainActor in self?.report() } },
+            player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] player, _ in
+                let on = player.isExternalPlaybackActive
+                Task { @MainActor in
+                    guard let self, !self.closed else { return }
+                    self.watchHere(on)
+                    self.emit(["type": "airplay", "id": self.id, "on": on])
+                }
+            },
             player.observe(\.rate) { [weak self] _, _ in Task { @MainActor in self?.report() } },
             item.observe(\.status) { [weak self] item, _ in
                 guard item.status == .failed else { return }
@@ -76,6 +85,39 @@ final class VideoPlayer {
         ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.report() }
         }
+    }
+
+    /// Standaard uit: anders neemt AirPlay de kale video over, zonder tekeningen. Aan als je kiest voor alleen de video.
+    static var airPlay = false
+
+    func allowAirPlay(_ on: Bool) {
+        player.allowsExternalPlayback = on
+        player.usesExternalPlaybackWhileExternalScreenIsActive = on
+    }
+
+    /// Bij AirPlay van alleen de video wordt het beeld op de iPad zelf zwart. Een tweede speler zonder geluid laat het hier toch zien.
+    private func watchHere(_ on: Bool) {
+        if on, here == nil {
+            let copy = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            copy.isMuted = true
+            copy.allowsExternalPlayback = false
+            here = copy
+            view.playerLayer.player = copy
+            follow()
+        } else if !on, here != nil {
+            here?.pause()
+            here = nil
+            view.playerLayer.player = player
+        }
+    }
+
+    private func follow() {
+        guard let here else { return }
+        let running = player.timeControlStatus == .playing && !seeking
+        let goal = player.currentTime(), drift = abs(goal.seconds - here.currentTime().seconds)
+        if drift > (running ? 0.3 : 0.01) { here.seek(to: goal, toleranceBefore: .zero, toleranceAfter: .zero) }
+        let wanted = running ? player.rate : 0
+        if here.rate != wanted { here.rate = wanted }
     }
 
     /// Toont hetzelfde beeld ook op het grote scherm; nil haalt het daar weg.
@@ -132,6 +174,7 @@ final class VideoPlayer {
 
     private func report() {
         guard !closed, let item = player.currentItem else { return }
+        follow()
         let running = player.timeControlStatus == .playing && !seeking
         var time = item.currentTime().seconds
         if !time.isFinite { time = 0 }
@@ -165,6 +208,8 @@ final class VideoPlayer {
         if let ticker { player.removeTimeObserver(ticker) }
         ticker = nil
         observers = []
+        here?.pause()
+        here = nil
         view.playerLayer.player = nil
         big?.playerLayer.player = nil
         player.replaceCurrentItem(with: nil)

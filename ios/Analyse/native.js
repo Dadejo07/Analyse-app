@@ -82,6 +82,11 @@
   function on(m) {
     if (m.type === 'import') return importing && importing(m.part);
     if (m.type === 'screen') return Beam.linked(m.on);
+    if (m.type === 'airplay') {               // alleen de speler van de clip telt
+      const s = byEl.get(document.getElementById('cpVid'));
+      if (!s || s.id !== m.id || Beam.air === m.on) return;
+      Beam.air = m.on; if (Beam.change) Beam.change(); return;
+    }
     if (m.type === 'incoming') return ready && takeSolo(incoming);
     const s = els.get(m.id); if (!s) return;
     if (m.type === 'loaded') {
@@ -148,6 +153,7 @@
     let film = false;
     Beam.open = () => send({ cmd: 'screen', on: true });
     Beam.close = () => send({ cmd: 'screen', on: false });
+    window.airplay = (on, r) => send({ cmd: 'airplay', on, rect: r ? [r.left, r.top, r.width, r.height] : null });
     Beam.post = msg => {
       const s = byEl.get(document.getElementById('cpVid')), out = { cmd: 'beam', msg: JSON.stringify(msg) };
       if (msg.k === 'clip') { film = !!msg.film; out.size = [msg.vw, msg.vh]; } else out.zoom = msg.zoom;

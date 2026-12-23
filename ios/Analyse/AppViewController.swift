@@ -1,3 +1,4 @@
+import AVKit
 import UIKit
 import WebKit
 import UniformTypeIdentifiers
@@ -13,6 +14,7 @@ final class AppViewController: UIViewController {
     private var pickReply: ((Any?, String?) -> Void)?
     private var pickingPlaylist = false
     private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
+    private var routePicker: AVRoutePickerView?
     private static var incoming: URL?          // een playlist die van buiten de app is geopend
     private static weak var current: AppViewController?
 
@@ -100,6 +102,24 @@ final class AppViewController: UIViewController {
             registration.isEnabled = true
             bigScreen = registration
         }
+    }
+
+    /// Alleen de video naar een scherm, met de schermkiezer van Apple.
+    private func airPlay(_ on: Bool, at rect: [Double]?) {
+        VideoPlayer.airPlay = on
+        players.values.forEach { $0.allowAirPlay(on) }
+        routePicker?.removeFromSuperview()
+        routePicker = nil
+        guard on else { return }
+        let frame = rect.flatMap { $0.count == 4 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil }
+        let picker = AVRoutePickerView(frame: frame ?? CGRect(x: view.bounds.midX, y: 40, width: 44, height: 44))
+        picker.prioritizesVideoDevices = true
+        picker.tintColor = .clear
+        picker.activeTintColor = .clear
+        picker.isUserInteractionEnabled = false     // de knop in de webapp blijft de knop
+        view.addSubview(picker)
+        routePicker = picker
+        picker.subviews.compactMap { $0 as? UIButton }.first?.sendActions(for: .touchUpInside)
     }
 
     // MARK: Video kiezen en delen
@@ -254,6 +274,9 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             let size = (body["size"] as? [NSNumber]).map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
             let zoom = (body["zoom"] as? [NSNumber])?.map { CGFloat($0.doubleValue) }
             ScreenShow.shared.screen?.show(body["msg"] as? String ?? "null", player: player, size: size, zoom: zoom)
+            reply(nil, nil)
+        case "airplay":
+            airPlay(body["on"] as? Bool ?? false, at: (body["rect"] as? [NSNumber])?.map(\.doubleValue))
             reply(nil, nil)
         case "awake":
             UIApplication.shared.isIdleTimerDisabled = body["on"] as? Bool ?? false

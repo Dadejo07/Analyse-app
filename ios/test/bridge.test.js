@@ -26,7 +26,7 @@ function fakeNative() {
     pause: (m, p) => { p.t = now(p); p.playing = false; p.seq = m.seq; report(p); },
     rate: (m, p) => { p.t = now(p); p.at = Date.now(); p.rate = m.rate; p.seq = m.seq; report(p); },
     seek: (m, p) => { p.seq = m.seq; p.goal = m.t; p.seeking = (p.seeking || 0) + 1; setTimeout(() => { p.seeking--; p.t = p.goal; p.at = Date.now(); report(p); }, 40); },
-    layout: () => {}, screen: () => {}, beam: () => {}, awake: () => {},
+    layout: () => {}, screen: () => {}, beam: () => {}, awake: () => {}, airplay: () => {},
     bind: m => { binds[m.key] = m.token; localStorage.binds = JSON.stringify(binds); return true; },
     resolve: m => binds[m.key] ? video : null,
     unbind: m => { delete binds[m.key]; return true; },
