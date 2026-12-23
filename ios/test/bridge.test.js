@@ -106,12 +106,12 @@ function fakeNative() {
   assert.equal(await ev(() => __app.vid.duration), 300); ok('na herstart opent de video vanzelf');
 
   // standalone playlist: kiezen, afspelen, van buiten openen (app dicht en app open), verwijderen
-  await ev(() => go('home')); page.setDefaultTimeout(6000); await page.click('#openSolo'); await page.waitForSelector('.dbusy.film', { timeout: 5000 }); await page.waitForSelector('#plAll'); assert.equal(await page.$('.dbusy.film'), null);
+  await ev(() => go('lists')); page.setDefaultTimeout(6000); await page.click('#openSolo'); await page.waitForSelector('.dbusy.film', { timeout: 5000 }); await page.waitForSelector('#plAll'); assert.equal(await page.$('.dbusy.film'), null);
   assert.match(await page.textContent('.toast, #toast'), /1 clip ontbreekt/); await page.click('#plAll'); await wait(500);
   assert.equal(await ev(() => __log.filter(m => m.cmd === 'load').pop().token), 'sa~sol1~part 1.mov'); assert(await ev(() => document.querySelector('#cpVid').currentTime) > .1); ok('standalone playlist gekozen en speelt uit de app');
   await ev(() => { localStorage.incoming = 'Uit AirDrop'; __ana.on({ type: 'incoming' }); }); await wait(300); assert(await page.isVisible('#cpVid')); assert.equal(await ev(() => __app.S && Object.values(__app.S.pls).filter(p => p.solo).length), 2); await page.click('#cpClose'); ok('van buiten geopend tijdens het kijken: je blijft waar je was');
   await ev(() => { localStorage.incoming = 'Koude start'; }); await page.reload(); await page.waitForSelector('#plAll'); assert.match(await page.textContent('#app'), /Koude start/); ok('van buiten geopend terwijl de app dicht was');
-  await page.click('#del'); await page.click('.modal [data-a="1"]'); await wait(200); assert.equal(await ev(() => __log.filter(m => m.cmd === 'dropPlaylist').pop().key), 'sol2'); ok('verwijderen ruimt ook de filmpjes op');
+  await page.click('#plMore'); await page.click('#del'); await page.click('.modal [data-a="1"]'); await wait(200); assert.equal(await ev(() => __log.filter(m => m.cmd === 'dropPlaylist').pop().key), 'sol2'); ok('verwijderen ruimt ook de filmpjes op');
 
   assert.deepEqual(errors, []); console.log('Alles goed');
   await browser.close(); srv.close();
