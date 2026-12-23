@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
   page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errors.push(m.text()));
   await page.goto(`http://localhost:${srv.address().port}/`);
   const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
-  await page.waitForSelector('#newMatch'); const sh = () => ev(() => S.sheets[0]), by = n => ev(n => S.sheets[0].buttons.find(b => b.name === n), n), at = async n => page.locator(`[data-gb="${(await by(n)).id}"]`).boundingBox();
+  await page.waitForSelector('#newMatch'); const sh = () => ev(() => S.sheets[0]), by = n => ev(n => S.sheets[0].buttons.find(b => b.name === n), n), at = async n => { const l = page.locator(`[data-gb="${(await by(n)).id}"]`); await l.scrollIntoViewIfNeeded(); return l.boundingBox(); };
   const drag = async (x, y, dx, dy) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await wait(80); };
 
   await page.click('#toSheets'); await page.click('#newQ'); await page.keyboard.press('Control+A'); await page.keyboard.type('FC Twente'); await page.keyboard.press('Enter'); await page.fill('#qT', '1 Unnerstall\n#10. Vlap\n9 - Lammers\nPröpper\n\n1 Unnerstall'); assert.deepEqual(await ev(() => S.squads[0].players.map(playerName)), ['1 Unnerstall', '10 Vlap', '9 Lammers', 'Pröpper']); await shot('41-selectie'); ok('selectie plakken');
