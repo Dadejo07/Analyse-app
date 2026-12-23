@@ -395,7 +395,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #live .mid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
 #lvPad{position:relative;min-height:0}
 #lvPad .code{position:absolute;container-type:size;display:block;text-align:left;padding:0;border-width:5px}
-#lvPad .nm{display:block;padding:7px 11px 0;font-size:clamp(13px,min(10cqw,26cqh),27px)}
+#lvPad .nm{display:block;padding:7px 11px 0;font-size:calc(clamp(13px,min(10cqw,26cqh),27px)*var(--fz,1))}
 #lvPad .cnt{position:absolute;left:11px;bottom:6px;font-size:clamp(11px,min(6cqw,16cqh),16px);font-weight:600;opacity:.8}
 #lvPad.off .code{opacity:.35}
 #lvList{background:var(--panel);border-radius:16px;padding:14px;overflow:auto}
@@ -406,7 +406,30 @@ body.big{background:transparent;margin:0;overflow:hidden}
 /* codeblad met eigen indeling */
 #coder.own #pad{display:block!important;padding:0!important;overflow:visible}
 #coder.own #pad .code{position:absolute!important;width:auto;height:auto;min-height:0;border-radius:14px;container-type:size;padding:0}
-#coder.own #pad .nm{font-size:clamp(11px,min(12.5cqw,34cqh),23px);padding:0 6px}
+#coder.own #pad .nm{font-size:calc(clamp(11px,min(12.5cqw,34cqh),23px)*var(--fz,1));padding:0 6px}
+.code.ev,#coder.own #pad .code.ev{border-radius:999px}
+#lvPad .code.ev .nm,#lvPad .code.deco .nm{padding-top:0;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center}
+#lvPad .code.ev .cnt{left:0;right:0;text-align:center;bottom:2px}
+.code.deco,#coder.float.own #pad .code.deco{pointer-events:none;box-shadow:none;animation:none}
+.code.deco .nm{font-variant-numeric:tabular-nums}
+#coder:not(.own) #pad .code.deco{display:none}
+#lvPad .code.deco .nm{text-align:left;font-size:calc(clamp(14px,48cqh,22px)*var(--fz,1))}
+#lvPad .code.ev .nm{font-size:calc(clamp(13px,min(11cqw,40cqh),22px)*var(--fz,1))}
+#lvPad .code.ev .cnt{font-size:10px}
+#coder.own #pad .code.deco .nm{width:100%;text-align:left;font-size:calc(clamp(12px,min(16cqw,42cqh),20px)*var(--fz,1));text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.gbtn.ev>div{border-radius:999px;padding-left:17px}
+.gbtn.ev>div,.gbtn.deco>div{display:flex;align-items:center;font-variant-numeric:tabular-nums}
+.gbtn.bare>div{border:1.5px dashed rgba(255,255,255,.22)}
+.gbtn.bare.try>div{border-color:transparent}
+.addbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.addbar button{display:inline-flex;align-items:center;gap:8px}
+.addbar i{width:13px;height:13px;border-radius:4px;flex:none}
+.trig{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr 1fr 36px;gap:7px}
+.trig select{width:100%;min-width:0;max-width:none!important}
+.trig .to{grid-column:1/3}
+.pick{display:grid;gap:9px;margin-top:12px}
+.pick button{height:auto;padding:12px 14px;text-align:left;line-height:1.35}
+.pick .muted{display:block;font-weight:400}
 #coder.own.float #pad{pointer-events:none;width:min(44vw,500px);height:min(var(--padh),58vh);right:calc(var(--safe-r) + 8px);bottom:calc(var(--safe-b) + 44px)}
 #coder.own.float.lefty #pad{right:auto;left:calc(var(--safe-l) + 8px)}
 #coder.own.float.drawer-open #pad{bottom:calc(42% + 8px);height:min(var(--padh),40vh)}
@@ -487,7 +510,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.4.0';
+const APP_VERSION = '4.5.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -573,14 +596,16 @@ const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.c
 const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
-const rowsOf = t => [startRow(t), ...t.sheet.buttons, ...(t.extraRows||[])];
+// soorten knoppen: tap = clip, toggle = fase (beide een rij in MyVA); event = label op een clip; text en clock staan er alleen voor het overzicht
+const isDeco = b => b.mode==='text'||b.mode==='clock', isRow = b => !isDeco(b)&&b.mode!=='event';
+const rowsOf = t => [startRow(t), ...t.sheet.buttons.filter(isRow), ...(t.extraRows||[])];
 const tlName = (t,m) => t.title ? t.title+' iPad V'+t.version : baseName(m.videoName||m.name)+' V'+t.version;
 // alle labels van een tijdlijn: die van het codeblad plus wat er op de clips staat (bijv. uit MyVA)
 // labels die je later bij het codeblad toevoegt, gelden ook voor tijdlijnen die al bestaan;
 // een tijdlijn uit MyVA (geen eigen codeblad) krijgt de labels van alle codebladen erbij
 function labelsOf(t){
   const out=[]; const add=l=>{ if(l && !out.includes(l)) out.push(l); };
-  (t.sheet.labels||[]).forEach(add);
+  (t.sheet.labels||[]).forEach(add); t.sheet.buttons.filter(b=>b.mode==='event').forEach(b=>add(b.name));
   const linked=S.sheets.find(s=>s.id===t.sheet.id);
   (linked ? [linked] : t.src ? S.sheets : []).forEach(s=>(s.labels||[]).forEach(add));
   t.moments.forEach(x=>(x.l||[]).forEach(add));
@@ -611,7 +636,7 @@ function timelineFromMyVA(d, m, sheet){
     let bid;
     if(isStart){ t.startUuid=r.uuid||uuid(); t.startX=omit(r,R_KNOWN); t.startKeep=true; bid='__start'; }
     else {
-      const hit = buttons.find(b=>!b.fromMyVA && norm(b.name)===norm(r.name));
+      const hit = buttons.find(b=>isRow(b) && !b.fromMyVA && norm(b.name)===norm(r.name));
       if(hit){ hit.uuid=r.uuid||hit.uuid; hit.color=col; hit.x=omit(r,R_KNOWN); hit.fromMyVA=true; bid=hit.id; }
       else { const b={id:shortId(), uuid:r.uuid||uuid(), name:String(r.name||'Rij'), color:col, mode:'tap', pre:5, post:5, key:'', x:omit(r,R_KNOWN), fromMyVA:true};
         extra.push(b); bid=b.id; } }
@@ -630,11 +655,11 @@ function setSheet(t, sheet){
   const norm=x=>String(x||'').trim().toLowerCase(), used=[...t.sheet.buttons,...(t.extraRows||[])].filter(b=>b.fromMyVA||b.x||t.moments.some(m=>m.b===b.id)), labels=t.sheet.labels||[];
   if(sheet==='all'){ t.sheet={id:shortId(),name:'Alle rijen',buttons:used,labels}; t.extraRows=[]; t.open={}; return; }
   const sh=sheet?JSON.parse(JSON.stringify(sheet)):{id:shortId(),name:'Geen codeblad',buttons:[],labels:[]}; freshIds(sh);
-  const extra=used.filter(o=>{ const b=sh.buttons.find(q=>!q.was&&norm(q.name)===norm(o.name)); if(!b) return true; b.was=o.id; b.uuid=o.uuid||b.uuid; b.color=o.color; if(o.x) b.x=o.x; if(o.fromMyVA) b.fromMyVA=true; t.moments.forEach(m=>{ if(m.b===o.id) m.b=b.id; }); return false; });
+  const extra=used.filter(o=>{ const b=sh.buttons.find(q=>isRow(q)&&!q.was&&norm(q.name)===norm(o.name)); if(!b) return true; b.was=o.id; b.uuid=o.uuid||b.uuid; b.color=o.color; if(o.x) b.x=o.x; if(o.fromMyVA) b.fromMyVA=true; t.moments.forEach(m=>{ if(m.b===o.id) m.b=b.id; }); return false; });
   sh.buttons.forEach(b=>{ delete b.was; }); sh.labels=[...new Set([...(sh.labels||[]),...labels])]; t.sheet=sh; t.extraRows=extra; t.open={}; }
 async function padFor(t){ const c=await chooseSheet('Welk codeblad bij deze tijdlijn?','Geen codeblad (alleen bewerken)','Alle rijen van deze tijdlijn als knop'); if(c===null) return false; setSheet(t, c||null); await saveTl(t); return true; }
 // nieuwe ids voor alle knoppen; 'zet ook aan' blijft naar de goede knop wijzen
-function freshIds(sh,uuids){ const to={}; sh.buttons.forEach(b=>{ const n=shortId(); to[b.id]=n; b.id=n; if(uuids) b.uuid=uuid(); }); sh.buttons.forEach(b=>{ if(b.also) b.also=to[b.also]||''; }); return sh; }
+function freshIds(sh,uuids){ const to={}; sh.buttons.forEach(b=>{ const n=shortId(); to[b.id]=n; b.id=n; if(uuids) b.uuid=uuid(); }); sh.buttons.forEach(b=>{ if(b.also) b.also=to[b.also]||''; if(b.trig) b.trig=b.trig.filter(x=>to[x.id]).map(x=>({...x,id:to[x.id]})); }); return sh; }
 const rowCount=t=>t.sheet.buttons.filter(b=>b.fromMyVA||b.x).length+(t.extraRows||[]).length+(t.startKeep?1:0);
 // welk codeblad bij een tijdlijn uit MyVA
 async function sheetForImport(){
@@ -995,26 +1020,26 @@ const timeIn=(m,mo)=>unlinked(m)&&mo.h!==undefined&&m.live.halves[mo.h]?playTime
 let liveTick=0, wakeLock=null;
 async function keepAwake(on){ try{ if(!on){ if(wakeLock) await wakeLock.release(); wakeLock=null; } else if(navigator.wakeLock) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} } // de iPad-app vervangt dit
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&C&&C.live) keepAwake(true); });
-async function newLive(){ const n=await prompt2('Welke wedstrijd ga je live coderen?','FC Twente - '); if(!n) return; const sheet=S.sheets.length===1?S.sheets[0]:await chooseSheet('Welk codeblad?'); if(!sheet) return;
+async function newLive(own){ const n=await prompt2('Welke wedstrijd ga je live coderen?','FC Twente - '); if(!n) return; const sheet=own&&own.buttons?own:S.sheets.length===1?S.sheets[0]:await chooseSheet('Welk codeblad?'); if(!sheet) return;
   const m={id:shortId(),name:n,videoName:'',videoSize:0,duration:0,created:Date.now(),lastPos:0,live:{halves:[]}}; S.matches.unshift(m); await saveMatch(m); await applyTemplates(m); const t=newTimeline(m,sheet); await saveTl(t); go('live',t.id); }
 function renderLive(){ const t=S.tls[view.arg], m=t&&S.matches.find(x=>x.id===t.matchId); if(!t||!unlinked(m)) return go(m?'match':'home',m&&m.id);
   C={t,m,live:true,selected:null,hidePad:false}; keepAwake(true); const L=m.live.halves, at=gridOf(t.sheet), high=Math.max(1,...[...at.values()].map(p=>p.y+p.h)), n=L.length, runs=liveRuns(m), h=Math.max(0,n-1), next=n<4?HALVES[n]:null;
   $('#app').innerHTML=`<div id="live"><div class="row"><button class="glass" id="back">‹ Stoppen</button><span class="spacer"></span>${n?`<button class="glass" id="lvUndo">↶ Ongedaan</button><button class="glass" id="lvMore" aria-label="Meer">···</button>`:''}${n&&!runs?'<button class="glass" id="lvLink">Video koppelen</button>':''}</div>
     <div class="clk"><div><span class="muted">${esc(m.name)}${n?', '+(runs?HALVES[h][0]:n===1?'rust':n===2?'afgelopen':'na '+HALVES[h][0]):''}</span><b id="lvClock">00:00</b></div><div class="bar"><div id="lvBar"></div><span><i id="lvFrom" style="position:static;font-style:normal"></i><i id="lvTo" style="position:static;font-style:normal"></i></span></div><span class="spacer2"></span>
       ${runs?`<button class="white big" id="lvStop">${n===1?'Rust':'Einde'}</button>`:next&&n<2?`<button class="white big" id="lvGo">${n?'Aftrap 2e helft':'Aftrap'}</button>`:''}</div>
-    <div class="mid"><div id="lvPad" class="${runs?'':'off'}">${t.sheet.buttons.map(b=>`<div class="code" data-b="${b.id}" style="background:${b.color};color:${textColor(b.color)};${gridCss(at.get(b.id),high)}"><span class="nm">${esc(b.name)}</span><span class="cnt"></span></div>`).join('')}</div><div id="lvList"></div></div></div>`;
+    <div class="mid"><div id="lvPad" class="${runs?'':'off'}">${t.sheet.buttons.map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)};${gridCss(at.get(b.id),high)}"><span class="nm${b.mode==='clock'?' shclk':''}">${b.mode==='clock'?'00:00':esc(b.name)}</span><span class="cnt"></span></div>`).join('')}</div><div id="lvList"></div></div></div>`;
   $('#live').appendChild(quick);
-  const kick=async()=>{ L.push({start:Date.now(),end:null}); await saveMatch(m); t.openL={}; const s=liveNow(m), mo={uuid:uuid(),b:'__start',s:+Math.max(0,s-1).toFixed(3),e:+(s+1).toFixed(3),c:'',l:[],made:0,h:L.length-1}; t.moments.push(mo); await saveTl(t); render(); };
+  const kick=async()=>{ L.push({start:Date.now(),end:null}); await saveMatch(m); t.openL={}; t.openC={}; const s=liveNow(m), mo={uuid:uuid(),b:'__start',s:+Math.max(0,s-1).toFixed(3),e:+(s+1).toFixed(3),c:'',l:[],made:0,h:L.length-1}; t.moments.push(mo); await saveTl(t); render(); };
   const stop=async()=>{ const now=liveNow(m); for(const b of t.sheet.buttons) if(t.open[b.id]!==undefined){ const o=t.open[b.id]; delete t.open[b.id]; addMoment(b,Math.max(0,o-b.pre),now,true); } L[L.length-1].end=Date.now(); await saveMatch(m); await saveTl(t); render(); };
   $('#back').onclick=async()=>{ if(liveRuns(m)&&!await ask('Even stoppen?','De klok loopt gewoon door. Je komt terug via Verder live op het beginscherm.','Stoppen')) return; go('match',m.id); };
   if($('#lvGo')) $('#lvGo').onclick=kick; if($('#lvStop')) $('#lvStop').onclick=stop; if($('#lvLink')) $('#lvLink').onclick=()=>linkVideo(m); if($('#lvUndo')) $('#lvUndo').onclick=()=>undo();
   const shift=async s=>{ const q=L[L.length-1]; if(L.length>1){ q.start=Math.max(L[L.length-2].end||0,q.start-s*1000); } else { const d=s; q.start-=d*1000; t.moments.forEach(x=>{ if(x.b!=='__start'){ x.s+=d; x.e+=d; syncClips(x); } }); for(const k in t.open) t.open[k]+=d; await saveTl(t); } await saveMatch(m); draw(true); };
   if($('#lvMore')) $('#lvMore').onclick=e=>popMenu(e.currentTarget,[['lv-p1','Klok 1 seconde vooruit',()=>shift(1)],['lv-m1','Klok 1 seconde terug',()=>shift(-1)],['lv-p10','Klok 10 seconden vooruit',()=>shift(10)],['lv-m10','Klok 10 seconden terug',()=>shift(-10)],
     !runs&&['lv-on',(n===1?'Toch nog geen rust':'Toch nog niet afgelopen'),async()=>{ L[L.length-1].end=null; await saveMatch(m); render(); }],!runs&&n>=2&&next&&['lv-et','Aftrap '+next[0],kick]]);
-  const root=$('#lvPad'); root.querySelectorAll('.code').forEach(el=>el.addEventListener('pointerdown',e=>{ e.preventDefault(); codeTap(el.dataset.b); draw(true); }));
-  let sig=''; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00';
+  const root=$('#lvPad'); root.querySelectorAll('.code').forEach(el=>el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!el.dataset.b) return; codeTap(el.dataset.b); draw(true); }));
+  const evs=new Map(t.sheet.buttons.filter(b=>b.mode==='event').map(b=>[b.id,b.name])); let sig=''; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00'; root.querySelectorAll('.shclk').forEach(x=>x.textContent=$('#lvClock').textContent);
     const names=new Map(rowsOf(t).map(b=>[b.id,b])), list=t.moments.filter(x=>x.b!=='__start'), k=list.length+'|'+Object.keys(t.open).join()+'|'+list.slice(-9).map(x=>x.c+x.l).join()+'|'+Math.floor(end/2);
-    root.querySelectorAll('.code').forEach(el=>{ const o=t.open[el.dataset.b], c=list.filter(x=>x.b===el.dataset.b).length; el.classList.toggle('active',o!==undefined); $('.cnt',el).textContent=o!==undefined?'Loopt nu, '+mmss(now-o):c?c+' keer':''; });
+    root.querySelectorAll('[data-b]').forEach(el=>{ const id=el.dataset.b, o=t.open[id], ev=evs.get(id), c=list.filter(x=>ev?(x.l||[]).includes(ev):x.b===id).length; el.classList.toggle('active',o!==undefined); $('.cnt',el).textContent=o!==undefined?'Loopt nu, '+mmss(now-o):c?c+' keer':''; });
     if(k===sig&&!force) return; sig=k; const here=list.filter(x=>x.h===h).map(x=>[x.s,x.e,names.get(x.b)]).concat(Object.entries(t.open).map(([id,o])=>[o,end,names.get(id)])).filter(x=>x[2]);
     $('#lvBar').innerHTML=here.map(([a,b,c])=>`<i style="left:${(a-from)/span*100}%;width:${(b-a)/span*100}%;background:${c.color}"></i>`).join(''); $('#lvFrom').textContent=q?HALVES[h][1]:'0'; $('#lvTo').textContent=q?HALVES[h][1]+Math.round(span/60):'';
     const item=(b,when,sub,id)=>`<button class="it" style="--c:${b.color}" ${id?`data-mo="${id}"`:''}><span>${when}</span><b>${esc(b.name)}</b><br><small class="muted">${esc(sub)}</small></button>`;
@@ -1054,10 +1079,10 @@ function chooseSheet(title, noneLabel, allLabel){
         const a=$('[data-all]',m); if(a) a.onclick=()=>{close();res('all')}; const n=$('[data-none]',m); if(n) n.onclick=()=>{close();res(false)}; });
   });
 }
-async function newMatch(){
+async function newMatch(own){ // own: het codeblad als je vanuit een codeblad begint
   const file = await pickFile($('#fileVideo')); if(!file) return;
   let meta; try{ meta=await videoMeta(file); }catch(e){ return toast(e.message); }
-  const sheet = S.sheets.length===1 ? S.sheets[0] : await chooseSheet('Welk codeblad?'); if(!sheet) return;
+  const sheet = own&&own.buttons ? own : S.sheets.length===1 ? S.sheets[0] : await chooseSheet('Welk codeblad?'); if(!sheet) return;
   const m = { id:shortId(), name:baseName(file.name), videoName:file.name, videoSize:file.size, duration:meta.duration, created:Date.now(), lastPos:0 };
   videoFiles[m.id] = {url:meta.url, name:file.name, size:file.size, file};
   S.matches.unshift(m); await saveMatch(m); await applyTemplates(m);
@@ -1143,7 +1168,7 @@ function renderSheets(){
   $('#app').innerHTML = `<h1>Codebladen</h1>
     <div class="row" style="margin-bottom:14px"><button class="primary" id="newS">＋ Nieuw codeblad</button><button id="openS">Codeblad uit bestand</button></div>
     <div class="list">${S.sheets.map(s=>`<div class="card"><div class="row"><div><div class="title">${esc(s.name)}</div>
-      <div class="row" style="gap:6px;margin-top:6px">${s.buttons.map(b=>`<span class="chip small" style="background:${b.color};color:${textColor(b.color)};border:0;padding:4px 10px">${esc(b.name)}</span>`).join('')}</div></div>
+      <div class="row" style="gap:6px;margin-top:6px">${s.buttons.filter(b=>!isDeco(b)).map(b=>`<span class="chip small" style="${lookOf({...b,bare:false})};border:0;padding:4px 10px${b.mode==='event'?'':';border-radius:7px'}">${esc(b.name)}</span>`).join('')}</div></div>
       <span class="spacer"></span><button data-e="${s.id}">Bewerken</button><button data-c="${s.id}">Kopie</button>${S.sheets.length>1?`<button class="small danger" data-d="${s.id}">Verwijder</button>`:''}</div></div>`).join('')}</div>
     <p class="muted small">Een tijdlijn bewaart zijn eigen kopie van het codeblad. Wijzigingen hier gelden voor nieuwe tijdlijnen.</p>
     <h1 style="margin-top:28px">Vaste playlists</h1>
@@ -1164,11 +1189,22 @@ function renderSheets(){
   document.querySelectorAll('[data-td]').forEach(b=>b.onclick=async()=>{ const tp=tplsOf().find(x=>x.id===b.dataset.td); if(!await ask('Vaste playlist verwijderen?', esc(tp.name)+'<br><span class="muted small">Playlists die al bij wedstrijden staan blijven bestaan.</span>','Verwijder',true)) return;
     S.settings.plTemplates=tplsOf().filter(x=>x!==tp); await saveSettings(); render(); });
   
-  $('#newS').onclick=async()=>{ const s={id:shortId(),name:'Nieuw codeblad',buttons:[],labels:[]}; S.sheets.push(s); await saveSheets(); go('sheet', s.id); };
+  $('#newS').onclick=newSheet;
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>go('sheet', b.dataset.e));
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{ const o=S.sheets.find(s=>s.id===b.dataset.c); const s=JSON.parse(JSON.stringify(o)); s.id=shortId(); s.name+=' (kopie)'; freshIds(s,true); S.sheets.push(s); await saveSheets(); render(); });
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{ const s=S.sheets.find(x=>x.id===b.dataset.d); if(!await ask('Codeblad verwijderen?', esc(s.name), 'Verwijder', true)) return; S.sheets=S.sheets.filter(x=>x!==s); await saveSheets(); render(); });
 }
+// een nieuw codeblad: leeg, met een voorbeeld of als kopie
+function newSheet(){ const opts=[['leeg','Leeg blad','Je bouwt alles zelf op, zoals in MyVA.'],['fases','Vier fases','Verdedigen, aanvallen en de twee omschakelingen.'],['vol','Uitgebreid voorbeeld','Klok, fases, clips en events, met een paar acties ertussen.'],...S.sheets.map(s=>['c:'+s.id,'Kopie van '+s.name,many(s.buttons.length,'knop','knoppen')])];
+  modal(`<h3>Nieuw codeblad</h3><input type="text" id="nsName" value="" placeholder="Naam, bijvoorbeeld Wedstrijd of Training" aria-label="Naam van het codeblad" style="width:100%"><div class="pick">${opts.map(o=>`<button data-k="${esc(o[0])}">${esc(o[1])}<span class="muted small">${esc(o[2])}</span></button>`).join('')}</div><div class="actions"><button class="ghost" data-x>Annuleren</button></div>`,(m,close)=>{
+    $('[data-x]',m).onclick=close; m.querySelectorAll('[data-k]').forEach(x=>x.onclick=async()=>{ const k=x.dataset.k, name=$('#nsName',m).value.trim(); let s={buttons:[],labels:[],grid:true};
+      if(k==='fases') s=defaultSheet(); else if(k==='vol') s=bigSheet(); else if(k.startsWith('c:')){ const o=S.sheets.find(y=>y.id===k.slice(2)); s=freshIds(JSON.parse(JSON.stringify(o)),true); s.name=o.name+' (kopie)'; }
+      s.id=shortId(); s.name=name||(k.startsWith('c:')?s.name:'Nieuw codeblad'); S.sheets.push(s); close(); await saveSheets(); shSel=''; shTry=null; go('sheet',s.id); }); }); }
+function bigSheet(){ const mk=(name,color,mode,x,y,w,h,o)=>({id:shortId(),uuid:uuid(),name,color,mode,pre:mode==='tap'?8:mode==='toggle'?3:0,post:mode==='tap'?4:0,key:'',pos:{x,y,w,h},...o});
+  const l=[mk('Klok','#FFFFFF','clock',0,0,4,1,{bare:true,fs:'L'}),mk('Fases','#FFFFFF','text',4,0,8,1,{bare:true}),mk('Verdedigen','#F52400','toggle',0,1,6,2,{key:'1'}),mk('Aanvallen','#71F44A','toggle',6,1,6,2,{key:'3'}),mk('Omschakeling V-A','#FDFA53','toggle',0,3,6,2,{key:'2'}),mk('Omschakeling A-V','#73F8FC','toggle',6,3,6,2,{key:'4'}),
+    mk('Clips','#FFFFFF','text',0,5,12,1,{bare:true}),mk('Kans','#FFA57D','tap',0,6,3,2),mk('Doelpunt','#FFFFFF','tap',3,6,3,2,{cmt:'start'}),mk('Corner','#008CB4','tap',6,6,3,2),mk('Vrije trap','#B07AFF','tap',9,6,3,2),
+    mk('Events op de clip','#FFFFFF','text',0,8,12,1,{bare:true}),...['Goed','Kan beter','Voor','Tegen'].map((n,i)=>mk(n,['#96D35F','#D6AB36','#A8C5FE','#888888'][i],'event',i*3,9,3,1))];
+  l.find(b=>b.name==='Doelpunt').trig=[{w:'on',do:'off',id:l[2].id},{w:'on',do:'off',id:l[3].id},{w:'on',do:'off',id:l[4].id},{w:'on',do:'off',id:l[5].id}]; return {buttons:l,labels:['Nabespreking','Rustbespreking'],exclusive:true,grid:true}; }
 const SWATCHES=['#F52400','#FDFA53','#71F44A','#73F8FC','#FF6251','#E32400','#FFA57D','#D6AB36','#96D35F','#016D8E','#008CB4','#00A3D7','#A8C5FE','#B07AFF','#FF7AD9','#FFFFFF','#888888','#000000'];
 function learnKey(cb){
   const close = modal(`<h3>Druk op een toets</h3><p class="muted">Druk nu op de toets of het pedaal. Esc of Wissen haalt de toets weg.</p><div class="actions"><button class="ghost" data-clear>Wissen</button><button class="ghost" data-x>Annuleren</button></div>`, (m,c)=>{
@@ -1182,49 +1218,82 @@ function learnKey(cb){
 const COLS=12, hits=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
 function gridOf(s){ const out=new Map(), used=[]; if(s.grid) s.buttons.forEach(b=>{ if(b.pos){ out.set(b.id,b.pos); used.push(b.pos); } });
   const put=(l,w,h)=>l.forEach(b=>{ if(out.has(b.id)) return; for(let y=0;;y++) for(let x=0;x+w<=COLS;x+=w){ const p={x,y,w,h}; if(!used.some(u=>hits(u,p))){ used.push(p); out.set(b.id,p); return; } } });
-  const big=s.buttons.filter(b=>b.mode==='toggle'), few=big.length<=6; put(big,few?6:4,few?3:2); put(s.buttons.filter(b=>b.mode!=='toggle'),4,2); return out; }
+  const big=s.buttons.filter(b=>b.mode==='toggle'), few=big.length<=6; put(big,few?6:4,few?3:2); put(s.buttons.filter(isDeco),6,1); put(s.buttons.filter(b=>b.mode!=='toggle'&&isRow(b)),4,2); put(s.buttons.filter(b=>b.mode==='event'),3,1); return out; }
+// eerste vrije plek van deze maat
+function freeSpot(s,w,h){ const used=[...gridOf(s).values()]; for(let y=0;;y++) for(let x=0;x+w<=COLS;x++){ const p={x,y,w,h}; if(!used.some(u=>hits(u,p))) return p; } }
 const gridCss=(p,rows)=>`left:calc(${p.x/COLS*100}% + 4px);top:calc(${p.y/rows*100}% + 4px);width:calc(${p.w/COLS*100}% - 8px);height:calc(${p.h/rows*100}% - 8px)`;
+// acties van een knop: w = bij aan ('on') of uit ('off'), do = 'on', 'off' of 'sw' (wisselen). 'also' is de oude vorm.
+const trigs=b=>[...(b.also?[{w:'on',do:'on',id:b.also}]:[]),...(b.trig||[])];
+// Eén tik op een knop, met alles wat daaruit volgt. Gebruikt bij het coderen en bij uitproberen; io doet het echte werk.
+// seen: knoppen die door deze tik al aan de beurt waren, zodat acties niet rond blijven gaan.
+function press(sh,b,io,seen=[],act){ const main=!seen.length, run=b.mode==='toggle'&&io.on(b); if(b.mode==='toggle'&&(act==='on'&&run||act==='off'&&!run)) return; seen.push(b.id);
+  const fire=(x,w)=>trigs(x).forEach(q=>{ if(q.w!==w||seen.includes(q.id)) return; const o=sh.buttons.find(y=>y.id===q.id); if(o&&!isDeco(o)) press(sh,o,io,seen,q.do); });
+  if(run){ io.close(b,main); return fire(b,'off'); }
+  if(b.mode==='toggle'){ if(stops(b,sh)){ const keep=trigs(b).filter(q=>q.w==='on'&&q.do==='on').map(q=>q.id); // de vorige fase stopt op dit moment
+      sh.buttons.filter(o=>o!==b&&o.mode==='toggle'&&stops(o,sh)&&io.on(o)&&!seen.includes(o.id)&&!keep.includes(o.id)).forEach(o=>{ if(!io.on(o)) return; seen.push(o.id); io.close(o,false); fire(o,'off'); }); }
+    io.open(b,main); }
+  else io[b.mode==='event'?'event':'tap'](b,main);
+  fire(b,'on'); }
+const FS={S:.75,L:1.35,XL:1.8}, lookOf=b=>`background:${b.bare?'transparent':b.color};color:${b.tc||(b.bare?'#FFFFFF':textColor(b.color))}${FS[b.fs]?';--fz:'+FS[b.fs]:''}`, kindOf=b=>isDeco(b)?' deco':b.mode==='event'?' ev':'';
 const stops=(b,sh)=>b.ex===undefined?isExclusive(sh):b.ex; // stopt deze fase de andere fases?
 async function openSheetFile(){ const f=await pickFile($('#fileJson')); if(!f) return; let d; try{ d=JSON.parse(await f.text()); }catch(e){} if(!d||d.type!=='analyse-codeblad'||!d.sheet||!Array.isArray(d.sheet.buttons)) return toast('Dit is geen codeblad uit deze app');
-  const s=freshIds(d.sheet,true); s.id=shortId(); s.name=String(s.name||'Codeblad'); s.labels=Array.isArray(s.labels)?s.labels:[]; s.buttons.forEach(b=>{ b.name=String(b.name||'Knop'); b.color=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#888888'; b.mode=b.mode==='toggle'?'toggle':'tap'; b.pre=+b.pre||0; b.post=+b.post||0; const p=b.pos; if(p&&!['x','y','w','h'].every(k=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<100)) delete b.pos; });
+  d.sheet.buttons=d.sheet.buttons.filter(b=>b&&typeof b==='object'); d.sheet.buttons.forEach(b=>{ if(!Array.isArray(b.trig)) delete b.trig; }); const s=freshIds(d.sheet,true); s.id=shortId(); s.name=String(s.name||'Codeblad'); s.labels=Array.isArray(s.labels)?s.labels:[]; s.buttons.forEach(b=>{ b.name=String(b.name||'Knop'); b.color=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#888888'; b.mode=['toggle','event','text','clock'].includes(b.mode)?b.mode:'tap'; if(!/^#[0-9a-f]{6}$/i.test(b.tc||'')) delete b.tc; if(b.trig) b.trig=b.trig.filter(x=>x.id!==b.id); b.pre=+b.pre||0; b.post=+b.post||0; const p=b.pos; if(p&&!['x','y','w','h'].every(k=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<100)) delete b.pos; });
   S.sheets.push(s); await saveSheets(); toast('Codeblad '+s.name+' toegevoegd'); go('sheet',s.id); }
-let shSel='', shTry=null; // gekozen knop, en de stand bij uitproberen
+let shSel='', shTry=null, shTab='knop'; // gekozen knop, en de stand bij uitproberen
 function renderSheetEdit(){
   const tl=String(view.arg).startsWith('tl:')?S.tls[view.arg.slice(3)]:null, s=tl?tl.sheet:S.sheets.find(x=>x.id===view.arg); if(!s) return go(tl===undefined||String(view.arg).startsWith('tl:')?'home':'sheets');
   const save=()=>tl?saveTl(tl):saveSheets(), m=tl&&S.matches.find(x=>x.id===tl.matchId), again=()=>{ save(); render(); }; s.labels=s.labels||[]; let at=gridOf(s); const need=()=>Math.max(...[...at.values()].map(p=>p.y+p.h),0);
   const b=shTry?null:s.buttons.find(x=>x.id===shSel)||null, rows=Math.max(need()+(shTry?0:1),6), RH=46;
   const pls=tplsOf().flatMap(tp=>[[tp.name,''],...tp.folders.map(f=>[tp.name,f.name])]), plVal=x=>x?JSON.stringify([x.n,x.f||'']):'', plOpts=b?[...pls.map(p=>[JSON.stringify(p),p[1]?p[0]+' › '+p[1]:p[0]]),...(pls.some(p=>p[0]===b.name&&!p[1])?[]:[[JSON.stringify([b.name,'']),'Playlist '+b.name]])]:[]; if(b&&b.pl&&!plOpts.some(o=>o[0]===plVal(b.pl))) plOpts.unshift([plVal(b.pl),b.pl.n+(b.pl.f?' › '+b.pl.f:'')]);
-  $('#app').innerHTML=`<div class="phead"><button id="back" aria-label="Terug">‹</button><div style="flex:1;min-width:200px"><input type="text" id="sname" value="${esc(s.name)}" aria-label="Naam van het codeblad" style="font-size:24px;font-weight:700;width:100%;background:none;border-color:transparent;padding:2px 6px"><div class="muted small" style="padding-left:7px">${many(s.buttons.length,'knop','knoppen')}, ${many(s.labels.length,'label','labels')}${tl?' · alleen bij '+esc(m?m.name:'deze tijdlijn'):''}</div></div>
-      <button id="shTry" class="${shTry?'white':''}">${shTry?'Klaar met proberen':'Uitproberen'}</button><button id="shShare">Delen</button><button class="primary" id="addB">＋ Knop</button></div>
-    <div class="shed"><div><div id="grid" style="height:${rows*RH}px">${s.buttons.map(x=>{ const p=at.get(x.id); return `<div class="gbtn${b===x?' sel':''}" data-gb="${x.id}" style="left:${p.x/COLS*100}%;top:${p.y*RH}px;width:${p.w/COLS*100}%;height:${p.h*RH}px"><div style="background:${x.color};color:${textColor(x.color)};font-size:${Math.min(21,9+p.w*1.6)}px">${esc(x.name)}${x.key?`<small>${esc(keyName(x.key))}</small>`:''}</div><i></i></div>`; }).join('')}</div>
-      <label class="row small" style="margin-top:12px;gap:8px"><input type="checkbox" id="shGrid" ${s.grid?'checked':''}> Deze indeling gebruiken bij het coderen</label><p class="muted small" style="margin:6px 0 0">${shTry?'Tik op de knoppen, zoals tijdens een wedstrijd. Er wordt niets bewaard.':'Sleep een knop naar zijn plek. Tik erop en sleep het rondje om hem groter of kleiner te maken.'}</p>
-      <h2>Labels</h2><div class="chips" id="llist">${s.labels.map((l,i)=>`<span class="chip small">${esc(l)} <button class="small" data-lrm="${i}" aria-label="Label weg" style="padding:0 4px;background:none">✕</button></span>`).join('')}<input type="text" id="newL" placeholder="Nieuw label" style="width:150px"><button class="small" id="addL">＋ Label</button></div><p class="muted small">In MyVA komen labels als event op de clip.</p></div>
-    <div class="card props">${shTry?`<b>Uitproberen</b><div id="tryLog" class="small" style="margin-top:10px;line-height:1.7"></div>`:b?`<input type="text" id="pName" value="${esc(b.name)}" aria-label="Naam van de knop" style="width:100%;font-size:19px;font-weight:700"><div class="swatches">${SWATCHES.map(c=>`<button class="swatch${c===b.color?' on':''}" data-sw="${c}" style="background:${c}" aria-label="Kleur"></button>`).join('')}<input type="color" id="pCol" value="${b.color}" aria-label="Eigen kleur" style="width:33px;height:33px;padding:0;border:0;background:none"></div>
-      <div class="dseg" style="display:flex;margin-bottom:12px"><button data-mode="tap" class="${b.mode==='tap'?'on':''}">Tik</button><button data-mode="toggle" class="${b.mode==='toggle'?'on':''}">Aan en uit</button></div>
-      <div class="p"><span>Seconden ervoor</span><input type="number" min="0" step="0.5" id="pPre" value="${b.pre}"></div><div class="p"><span>Seconden erna</span><input type="number" min="0" step="0.5" id="pPost" value="${b.post}"></div>
-      ${b.mode==='toggle'?`<label class="p"><span>Stopt andere fases</span><input type="checkbox" id="pEx" ${stops(b,s)?'checked':''}></label>`:''}
-      <div class="p"><span>Zet ook aan</span><select id="pAlso"><option value="">Geen</option>${s.buttons.filter(x=>x!==b).map(x=>`<option value="${x.id}"${b.also===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+  const opt=(v,n,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(n)}</option>`, targets=b?s.buttons.filter(x=>x!==b&&!isDeco(x)):[], bare=x=>x.fromMyVA||x.x||tl&&tl.moments.some(y=>y.b===x.id);
+  const panel=b=>{ const deco=isDeco(b), row=isRow(b), tabs=[['knop','Knop'],['kleur','Uiterlijk'],...(deco?[]:[['acties','Acties']])], tab=deco?'kleur':shTab;
+    const look=()=>`<div class="muted small" style="margin-top:4px">${deco?'Achtergrond':'Kleur'}</div><div class="swatches">${SWATCHES.map(c=>`<button class="swatch${c===b.color?' on':''}" data-sw="${c}" style="background:${c}" aria-label="Kleur"></button>`).join('')}<input type="color" id="pCol" value="${b.color}" aria-label="Eigen kleur" style="width:33px;height:33px;padding:0;border:0;background:none"></div>
+      ${deco?`<label class="p"><span>Zonder achtergrond</span><input type="checkbox" id="pBare" ${b.bare?'checked':''}></label>`:''}
+      <div class="p"><span>Tekstkleur</span><select id="pTc">${opt('','Automatisch',b.tc||'')}${opt('#FFFFFF','Wit',b.tc)}${opt('#000000','Zwart',b.tc)}${opt('#FDFA53','Geel',b.tc)}${opt('#F52400','Rood',b.tc)}</select></div>
+      <div class="p"><span>Lettergrootte</span><select id="pFs">${opt('S','Klein',b.fs)}${opt('','Normaal',b.fs||'')}${opt('L','Groot',b.fs)}${opt('XL','Extra groot',b.fs)}</select></div>`;
+    const gen=()=>`<div class="dseg" style="display:flex;margin:12px 0"><button data-mode="tap" class="${b.mode==='tap'?'on':''}">Clip</button><button data-mode="toggle" class="${b.mode==='toggle'?'on':''}">Fase</button><button data-mode="event" class="${b.mode==='event'?'on':''}">Event</button></div>
+      ${row?`<div class="p"><span>Seconden ervoor</span><input type="number" min="0" step="0.5" id="pPre" value="${b.pre}"></div><div class="p"><span>Seconden erna</span><input type="number" min="0" step="0.5" id="pPost" value="${b.post}"></div>
+      ${b.mode==='toggle'?`<label class="p"><span>Stopt andere fases</span><input type="checkbox" id="pEx" ${stops(b,s)?'checked':''}></label>`:''}`
+      :`<p class="muted small" style="margin:0 0 10px">Een tik zet <b>${esc(b.name)}</b> als label op een clip. In MyVA is dat een event.</p><div class="p"><span>Komt op</span><select id="pTo">${opt('','Alles wat nu loopt',b.to||'')}${opt('last','Alleen de laatste clip',b.to)}</select></div>`}
       <div class="p"><span>Sneltoets</span><button class="small" id="pKey">${esc(keyName(b.key))}</button></div>
-      <div class="p"><span>Meteen in playlist</span><select id="pPl"><option value="">Nee</option>${plOpts.map(o=>`<option value="${esc(o[0])}"${plVal(b.pl)===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select></div>
+      ${row?`<div class="p"><span>Vraag om comment</span><select id="pCmt">${opt('','Nooit',b.cmt||'')}${b.mode==='toggle'?opt('start','Bij het begin',b.cmt)+opt('stop','Bij het einde',b.cmt):opt('start','Na de tik',b.cmt?'start':'')}</select></div>
+      <div class="p"><span>Meteen in playlist</span><select id="pPl"><option value="">Nee</option>${plOpts.map(o=>opt(o[0],o[1],plVal(b.pl))).join('')}</select></div>
       <label class="p"><span>Vraag om speler</span><input type="checkbox" id="pAsk" ${b.ask?'checked':''}></label>
-      <div class="muted small" style="border-top:1px solid var(--line);padding-top:11px">Labels na een tik</div><div class="chips">${s.labels.map(l=>`<button class="small flt-chip${(b.labels||[]).includes(l)?' on':''}" data-pl1="${esc(l)}" style="background:${(b.labels||[]).includes(l)?'':'var(--panel2)'}">${esc(l)}</button>`).join('')||'<span class="muted small">Maak eerst een label.</span>'}</div>
-      <button class="small danger" id="pRm" style="margin-top:10px">Knop verwijderen</button>`:'<p class="muted" style="margin:4px 0">Tik op een knop om hem aan te passen.</p>'}</div></div>`;
+      <div class="muted small" style="border-top:1px solid var(--line);padding-top:11px">Labels na een tik</div><div class="chips">${s.labels.map(l=>`<button class="small flt-chip${(b.labels||[]).includes(l)?' on':''}" data-pl1="${esc(l)}" style="background:${(b.labels||[]).includes(l)?'':'var(--panel2)'}">${esc(l)}</button>`).join('')||'<span class="muted small">Maak eerst een label.</span>'}</div>`:''}`;
+    const acts=()=>`<p class="muted small" style="margin:12px 0">Laat deze knop ook andere knoppen bedienen.</p>${trigs(b).map((q,i)=>{ const o=targets.find(x=>x.id===q.id); return `<div class="trig">${b.mode==='toggle'?`<select data-tw="${i}" aria-label="Wanneer">${opt('on','Als hij aangaat',q.w)}${opt('off','Als hij uitgaat',q.w)}</select>`:'<span class="small" style="align-self:center">Na een tik</span>'}${o&&o.mode==='toggle'?`<select data-td="${i}" aria-label="Actie">${opt('on','zet aan',q.do)}${opt('off','zet uit',q.do)}${opt('sw','wissel',q.do)}</select>`:'<span class="small" style="align-self:center">tik ook op</span>'}<button class="small" data-tx="${i}" aria-label="Actie weg" style="padding:0">✕</button><select class="to" data-ti="${i}" aria-label="Knop">${targets.map(x=>opt(x.id,x.name,q.id)).join('')}</select></div>`; }).join('')}${targets.length?'<button class="small" id="addTr">＋ Actie</button>':'<p class="muted small">Er is nog geen andere knop.</p>'}`;
+    return `${deco?'':`<div class="dseg" style="display:flex;margin-top:12px">${tabs.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div>`}${tab==='kleur'?look():tab==='acties'?acts():gen()}`; };
+  $('#app').innerHTML=`<div class="phead"><button id="back" aria-label="Terug">‹</button><div style="flex:1;min-width:200px"><input type="text" id="sname" value="${esc(s.name)}" aria-label="Naam van het codeblad" style="font-size:24px;font-weight:700;width:100%;background:none;border-color:transparent;padding:2px 6px"><div class="muted small" style="padding-left:7px">${many(s.buttons.length,'knop','knoppen')}, ${many(s.labels.length,'label','labels')}${tl?' · alleen bij '+esc(m?m.name:'deze tijdlijn'):''}</div></div>
+      <button id="shTry" class="${shTry?'white':''}">${shTry?'Klaar met proberen':'Uitproberen'}</button><button id="shShare">Delen</button>${tl?'':'<button class="primary" id="shUse">Coderen</button>'}</div>
+    <div class="shed"><div>${shTry?'':`<div class="addbar"><span class="muted small">Toevoegen</span>${[['tap','addB','Clip','#FFFFFF'],['toggle','addF','Fase','#FF6251'],['event','addE','Event','#71F44A'],['text','addT','Tekst','#73A7FC'],['clock','addC','Klok','#8A93A3']].map(([k,id,n,c])=>`<button class="small" id="${id}" data-add="${k}"><i style="background:${c}${k==='event'?';border-radius:50%':''}"></i>${n}</button>`).join('')}</div>`}<div id="grid" style="height:${rows*RH}px">${s.buttons.map(x=>{ const p=at.get(x.id); return `<div class="gbtn${b===x?' sel':''}${kindOf(x)}${x.bare?' bare':''}${shTry?' try':''}" data-gb="${x.id}" style="left:${p.x/COLS*100}%;top:${p.y*RH}px;width:${p.w/COLS*100}%;height:${p.h*RH}px"><div style="${lookOf(x)};font-size:${Math.min(21,9+p.w*1.6)*(FS[x.fs]||1)}px">${x.mode==='clock'?'23:14':esc(x.name)}${x.key?`<small>${esc(keyName(x.key))}</small>`:''}</div><i></i></div>`; }).join('')}</div>
+      <label class="row small" style="margin-top:12px;gap:8px"><input type="checkbox" id="shGrid" ${s.grid?'checked':''}> Deze indeling gebruiken bij het coderen</label><p class="muted small" style="margin:6px 0 0">${shTry?'Tik op de knoppen, zoals tijdens een wedstrijd. Er wordt niets bewaard.':s.buttons.length?'Sleep een knop naar zijn plek. Tik erop en sleep het rondje om hem groter of kleiner te maken.':'Dit blad is nog leeg. Kies hierboven wat je wilt toevoegen.'}</p>
+      <h2>Labels</h2><div class="chips" id="llist">${s.labels.map((l,i)=>`<span class="chip small">${esc(l)} <button class="small" data-lrm="${i}" aria-label="Label weg" style="padding:0 4px;background:none">✕</button></span>`).join('')}<input type="text" id="newL" placeholder="Nieuw label" style="width:150px"><button class="small" id="addL">＋ Label</button></div><p class="muted small">In MyVA komen labels als event op de clip.</p></div>
+    <div class="card props">${shTry?`<b>Uitproberen</b><div id="tryLog" class="small" style="margin-top:10px;line-height:1.7"></div>`:b?`<input type="text" id="pName" value="${esc(b.name)}" aria-label="Naam van de knop" style="width:100%;font-size:19px;font-weight:700">
+      ${panel(b)}
+      <div class="row" style="margin-top:14px;gap:8px"><button class="small" id="pDup">Dupliceren</button><button class="small danger" id="pRm">Verwijderen</button></div>`:`<p class="muted" style="margin:4px 0">${s.buttons.length?'Tik op een knop om hem aan te passen.':'Voeg eerst iets toe.'}</p><p class="muted small" style="line-height:1.6"><b>Clip</b>: één tik maakt een clip.<br><b>Fase</b>: loopt tot je hem uitzet.<br><b>Event</b>: zet een label op de clip die loopt.<br><b>Tekst</b> en <b>Klok</b>: voor het overzicht op het blad.</p>`}</div></div>`;
   $('#back').onclick=()=>{ shTry=null; tl?go('match',tl.matchId):go('sheets'); }; $('#sname').onchange=e=>{ s.name=e.target.value.trim()||'Codeblad'; save(); };
   $('#shTry').onclick=()=>{ shTry=shTry?null:{on:{},log:[]}; render(); }; $('#shShare').onclick=()=>shareOrDownload('Codeblad '+s.name.replace(/[\/\\:*?"<>|]/g,'-')+'.json',JSON.stringify({type:'analyse-codeblad',v:1,app:APP_VERSION,sheet:{...s,buttons:s.buttons.map(({x,fromMyVA,...o})=>o)}}));
   const fix=()=>{ if(!s.grid){ s.grid=true; s.buttons.forEach(x=>{ x.pos={...at.get(x.id)}; }); } else s.buttons.forEach(x=>{ if(!x.pos) x.pos={...at.get(x.id)}; }); };
   $('#shGrid').onchange=e=>{ if(e.target.checked) fix(); else s.grid=false; again(); };
-  $('#addB').onclick=()=>{ shTry=null; const x={id:shortId(),uuid:uuid(),name:'Nieuwe knop',color:SWATCHES[s.buttons.length%SWATCHES.length],mode:'tap',pre:5,post:5,key:''}; s.buttons.push(x); shSel=x.id; again(); };
+  const place=(x,w,h)=>{ if(!s.grid&&isDeco(x)) fix(); if(s.grid) x.pos=freeSpot(s,w,h); s.buttons.push(x); shSel=x.id; again(); }, fresh=n=>{ let q=n, i=2; while(s.buttons.some(x=>x.name===q)) q=n+' '+i++; return q; };
+  document.querySelectorAll('[data-add]').forEach(e=>e.onclick=()=>{ const k=e.dataset.add, deco=k==='text'||k==='clock', x={id:shortId(),uuid:uuid(),name:fresh({tap:'Nieuwe clip',toggle:'Nieuwe fase',event:'Nieuw event',text:'Kop',clock:'Klok'}[k]),color:deco?'#FFFFFF':SWATCHES[s.buttons.length%SWATCHES.length],mode:k,pre:k==='tap'?5:k==='toggle'?3:0,post:k==='tap'?5:0,key:''}; if(deco) x.bare=true; shTab='knop'; place(x,...{tap:[4,2],toggle:[6,2],event:[3,1],text:[6,1],clock:[4,1]}[k]); });
+  if($('#shUse')) $('#shUse').onclick=e=>popMenu(e.currentTarget,[['us-v','Nieuwe wedstrijd met video',()=>newMatch(s)],['us-l','Live zonder beeld',()=>newLive(s)],...byUse().slice(0,5).map((x,i)=>{ const t=mainTl(x); return t&&['us-m'+i,'Bij '+x.name,async()=>{ if(!await ask('Dit codeblad gebruiken?',`De knoppen bij <b>${esc(x.name)}</b> worden die van <b>${esc(s.name)}</b>. Je clips blijven staan.`,'Gebruiken')) return; setSheet(t,s); S.settings.padOff=false; await saveTl(t); go(unlinked(x)?'live':'code',t.id); }]; })]);
   const addL=()=>{ const v=$('#newL').value.trim(); if(v&&!s.labels.includes(v)){ s.labels.push(v); again(); } }; $('#addL').onclick=addL; $('#newL').onkeydown=e=>{ if(e.key==='Enter') addL(); };
   document.querySelectorAll('[data-lrm]').forEach(x=>x.onclick=()=>{ const [l]=s.labels.splice(+x.dataset.lrm,1); s.buttons.forEach(k=>{ if(k.labels) k.labels=k.labels.filter(q=>q!==l); }); again(); });
   if(b){ const num=e=>Math.max(0,parseFloat(String(e.target.value).replace(',','.'))||0);
-    $('#pName').onchange=e=>{ b.name=e.target.value.trim()||'Knop'; again(); }; document.querySelectorAll('[data-sw]').forEach(x=>x.onclick=()=>{ b.color=x.dataset.sw; again(); }); $('#pCol').onchange=e=>{ b.color=e.target.value.toUpperCase(); again(); }; document.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>{ if(b.mode===x.dataset.mode) return; b.mode=x.dataset.mode; if(tl) delete tl.open[b.id]; again(); });
-    $('#pPre').onchange=e=>{ b.pre=num(e); again(); }; $('#pPost').onchange=e=>{ b.post=num(e); again(); }; if($('#pEx')) $('#pEx').onchange=e=>{ b.ex=e.target.checked; save(); }; $('#pAlso').onchange=e=>{ b.also=e.target.value; save(); }; $('#pKey').onclick=()=>learnKey(k=>{ if(k) s.buttons.forEach(x=>{ if(x.key===k) x.key=''; }); b.key=k; again(); });
-    $('#pPl').onchange=e=>{ const v=e.target.value; if(v){ const [n,f]=JSON.parse(v); b.pl={n,f}; } else delete b.pl; save(); }; $('#pAsk').onchange=e=>{ b.ask=e.target.checked; save(); if(b.ask&&!S.squads.length) toast('Maak onder Codebladen ook een selectie met je spelers'); };
+    $('#pName').onchange=e=>{ b.name=e.target.value.trim()||'Knop'; again(); }; document.querySelectorAll('[data-sw]').forEach(x=>x.onclick=()=>{ b.color=x.dataset.sw; again(); }); if($('#pCol')) $('#pCol').onchange=e=>{ b.color=e.target.value.toUpperCase(); again(); }; document.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>{ const k=x.dataset.mode; if(b.mode===k) return; if(k==='event'&&bare(b)) return toast('Deze knop heeft al clips en blijft daarom een rij'); b.mode=k; if(tl) delete tl.open[b.id]; again(); });
+    const on=(id,f)=>{ const e=$(id); if(e) e.onchange=()=>{ f(e); again(); }; }, set=(k,v)=>{ if(v) b[k]=v; else delete b[k]; };
+    document.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{ shTab=x.dataset.tab; render(); }); on('#pTc',e=>set('tc',e.value)); on('#pFs',e=>set('fs',e.value)); on('#pBare',e=>set('bare',e.checked)); on('#pTo',e=>set('to',e.value)); on('#pCmt',e=>set('cmt',e.value));
+    const tr=f=>{ const l=trigs(b).map(q=>({...q})); f(l); b.trig=l; delete b.also; again(); }; if($('#addTr')) $('#addTr').onclick=()=>tr(l=>l.push({w:'on',do:'on',id:(targets.find(x=>!l.some(q=>q.id===x.id))||targets[0]).id}));
+    [['tw','w'],['td','do']].forEach(([d,k])=>document.querySelectorAll(`select[data-${d}]`).forEach(x=>x.onchange=()=>tr(l=>{ l[+x.dataset[d]][k]=x.value; }))); document.querySelectorAll('[data-ti]').forEach(x=>x.onchange=()=>tr(l=>{ const q=l[+x.dataset.ti], o=targets.find(y=>y.id===x.value); q.id=x.value; if(o.mode!=='toggle') q.do='on'; })); document.querySelectorAll('[data-tx]').forEach(x=>x.onclick=()=>tr(l=>l.splice(+x.dataset.tx,1)));
+    $('#pDup').onclick=()=>{ const {x:_,fromMyVA,...o}=JSON.parse(JSON.stringify(b)), p=at.get(b.id); place({...o,id:shortId(),uuid:uuid(),name:isDeco(b)?b.name:fresh(b.name),key:''},p.w,p.h); };
+    if($('#pPre')) $('#pPre').onchange=e=>{ b.pre=num(e); again(); }; if($('#pPost')) $('#pPost').onchange=e=>{ b.post=num(e); again(); }; if($('#pEx')) $('#pEx').onchange=e=>{ b.ex=e.target.checked; save(); }; if($('#pKey')) $('#pKey').onclick=()=>learnKey(k=>{ if(k) s.buttons.forEach(x=>{ if(x.key===k) x.key=''; }); b.key=k; again(); });
+    if($('#pPl')) $('#pPl').onchange=e=>{ const v=e.target.value; if(v){ const [n,f]=JSON.parse(v); b.pl={n,f}; } else delete b.pl; save(); }; if($('#pAsk')) $('#pAsk').onchange=e=>{ b.ask=e.target.checked; save(); if(b.ask&&!S.squads.length) toast('Maak onder Codebladen ook een selectie met je spelers'); };
     document.querySelectorAll('[data-pl1]').forEach(x=>x.onclick=()=>{ const l=b.labels||(b.labels=[]), v=x.dataset.pl1; l.includes(v)?l.splice(l.indexOf(v),1):l.push(v); again(); });
-    $('#pRm').onclick=async()=>{ const n=tl?tl.moments.filter(x=>x.b===b.id).length:0; if(!await ask('Knop verwijderen?',`<b>${esc(b.name)}</b> gaat van het codeblad.${n?` De ${many(n,'clip','clips')} van deze knop blijven op de tijdlijn staan.`:''}`,'Verwijder',true)) return; s.buttons.splice(s.buttons.indexOf(b),1); s.buttons.forEach(x=>{ if(x.also===b.id) x.also=''; }); if(tl){ delete tl.open[b.id]; if(n||b.x||b.fromMyVA) (tl.extraRows=tl.extraRows||[]).push(b); } shSel=''; again(); }; }
+    $('#pRm').onclick=async()=>{ const n=tl?tl.moments.filter(x=>x.b===b.id).length:0; if(!await ask('Knop verwijderen?',`<b>${esc(b.name)}</b> gaat van het codeblad.${n?` De ${many(n,'clip','clips')} van deze knop blijven op de tijdlijn staan.`:''}`,'Verwijder',true)) return; s.buttons.splice(s.buttons.indexOf(b),1); s.buttons.forEach(x=>{ if(x.also===b.id) x.also=''; if(x.trig) x.trig=x.trig.filter(q=>q.id!==b.id); }); if(tl){ delete tl.open[b.id]; if(n||b.x||b.fromMyVA) (tl.extraRows=tl.extraRows||[]).push(b); } shSel=''; again(); }; }
   const g=$('#grid');
   if(shTry){ const say=x=>{ shTry.log.unshift(x); shTry.log.length=Math.min(shTry.log.length,12); draw(); }, draw=()=>{ g.querySelectorAll('.gbtn').forEach(x=>x.classList.toggle('on',!!shTry.on[x.dataset.gb])); $('#tryLog').innerHTML=shTry.log.map(esc).join('<br>')||'<span class="muted">Nog niets getikt.</span>'; };
-    const clip=x=>say(`Clip ${x.name}${x.pl?', in playlist '+x.pl.n+(x.pl.f?' › '+x.pl.f:''):''}`), tap=(x,seen=[])=>{ seen.push(x.id); if(x.mode==='toggle'){ if(shTry.on[x.id]){ if(seen.length>1) return; delete shTry.on[x.id]; return clip(x); } if(stops(x,s)) s.buttons.forEach(o=>{ if(shTry.on[o.id]&&stops(o,s)&&!seen.includes(o.id)){ delete shTry.on[o.id]; clip(o); } }); shTry.on[x.id]=true; say(x.name+' loopt'); } else clip(x); const o=s.buttons.find(y=>y.id===x.also); if(o&&!seen.includes(o.id)) tap(o,seen); };
+    const last=()=>shTry.log.find(x=>x.startsWith('Clip ')), clip=x=>say(`Clip ${x.name}${x.pl?', in playlist '+x.pl.n+(x.pl.f?' › '+x.pl.f:''):''}${x.cmt==='stop'||x.cmt&&x.mode!=='toggle'?', vraagt om comment':''}`);
+    const io={on:x=>!!shTry.on[x.id],open:x=>{ shTry.on[x.id]=Date.now(); say(x.name+' loopt'+(x.cmt==='start'?', vraagt om comment':'')); },close:x=>{ delete shTry.on[x.id]; clip(x); },tap:clip,event:x=>{ const l=s.buttons.filter(y=>shTry.on[y.id]).map(y=>y.name), c=last(); say(l.length&&x.to!=='last'?`Event ${x.name} op ${l.join(' en ')}`:l.length||c?`Event ${x.name} op de laatste clip`:`Event ${x.name}: er is nog geen clip`); }}, tap=x=>{ if(!isDeco(x)) press(s,x,io); };
     g.querySelectorAll('.gbtn').forEach(x=>x.onpointerdown=()=>tap(s.buttons.find(y=>y.id===x.dataset.gb))); draw(); return; }
   g.querySelectorAll('.gbtn').forEach(el=>el.onpointerdown=e=>{ if(e.button) return; e.preventDefault(); const x=s.buttons.find(y=>y.id===el.dataset.gb), size=e.target.tagName==='I', p0=at.get(x.id), cw=g.clientWidth/COLS, x0=e.clientX, y0=e.clientY; let p={...p0}, moved=false, okay=true;
     const others=()=>s.buttons.filter(y=>y!==x&&hits(at.get(y.id),p));
@@ -1504,16 +1573,16 @@ $('#opacity').onchange=()=>saveSettings();
 
 function buildPad(){
   const own=C.t.sheet.grid?gridOf(C.t.sheet):null, high=own?Math.max(...[...own.values()].map(p=>p.y+p.h),1):1; coder.classList.toggle('own',!!own); coder.style.setProperty('--padh',high*54+'px'); coder.appendChild(quick);
-  pad.innerHTML = C.t.sheet.buttons.map(b=>`<div class="code" data-b="${b.id}" style="background:${b.color};color:${textColor(b.color)}${own?';'+gridCss(own.get(b.id),high):''}">
-    <span class="nm">${esc(b.name)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('');
+  pad.innerHTML = C.t.sheet.buttons.map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${own?';'+gridCss(own.get(b.id),high):''}">
+    <span class="nm${b.mode==='clock'?' shclk':''}">${b.mode==='clock'?'00:00':esc(b.name)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('');
   pad.querySelectorAll('.code').forEach(el=>{
-    el.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); wake(); codeTap(el.dataset.b); });
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); wake(); if(el.dataset.b) codeTap(el.dataset.b); });
   });
   layoutPad();
 }
 // duimboog rechtsonder (zwevend)
 function layoutPad(){
-  const els=[...pad.querySelectorAll('.code')];
+  const els=[...pad.querySelectorAll('.code:not(.deco)')];
   if(coder.classList.contains('own')) return;
   if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.left=el.style.bottom='';}); return; }
   const side = coder.classList.contains('lefty') ? 'left' : 'right';
@@ -1542,37 +1611,41 @@ $('#padBtn').onclick=()=>showPad(C.hidePad);
 function wake(){ if(!C) return; C.idleT=Date.now(); pad.classList.remove('idle'); }
 coder.addEventListener('pointerdown', wake, true);
 
+// de klok op het codeblad: speeltijd vanaf de laatste aftrap, en zonder aftrap de tijd in de video
+function sheetClock(m,t,T){ const K=kicksOf(m,t); let h=-1; while(h+1<K.length&&T>=K[h+1]) h++; return h<0?fmt(T):mmss(HALVES[Math.min(h,3)][1]*60+T-K[h]); }
 /* knoppen */
 function flash(id){ const el=(C&&C.live?$('#lvPad'):pad).querySelector(`[data-b="${id}"]`); if(el){ el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),180); } }
 function codeTap(id){
   if(!C) return;
   if(document.querySelector('.modalbg')) return;
-  const b=rowsOf(C.t).find(x=>x.id===id); if(!b) return;
+  const b=rowsOf(C.t).find(x=>x.id===id)||C.t.sheet.buttons.find(x=>x.id===id); if(!b||isDeco(b)) return;
   if(C.live&&!liveRuns(C.m)) return toast('Tik eerst op Aftrap');
   const now=C.live?liveNow(C.m):vid.currentTime, dur=C.live?1e9:vid.duration||C.m.duration;
   flash(id);
-  startCode(b, now, dur, []);
+  startCode(b, now, dur);
 }
-// seen: knoppen die door deze ene tik al zijn aangezet ('zet ook aan'), zodat ze elkaar niet stoppen
-function startCode(b, now, dur, seen){
-  const id=b.id, again=seen.length>0; seen.push(id);
-  if(b.mode==='toggle'){
-    if(C.t.open[id]!==undefined){
-      if(again) return; // loopt al
-      let t0=C.t.open[id], t1=now; if(t1<t0) [t0,t1]=[t1,t0];
-      delete C.t.open[id]; updateActive();
-      const mo=addMoment(b, Math.max(0,t0-b.pre), Math.min(dur,t1+b.post)); showQuick(b,mo); return;
-    }
-    if(stops(b,C.t.sheet)) // vorige fase stopt op dit moment
-      C.t.sheet.buttons.filter(o=>!seen.includes(o.id) && o.mode==='toggle' && stops(o,C.t.sheet) && C.t.open[o.id]!==undefined).forEach(o=>{
-        const t0=Math.min(C.t.open[o.id],now), t1=Math.max(C.t.open[o.id],now); delete C.t.open[o.id];
-        addMoment(o, Math.max(0,t0-o.pre), Math.min(dur,t1+o.post), true); });
-    C.t.open[id]=now; saveTl(C.t); updateActive(); if(!again) showQuick(b,null);
-  } else { const mo=addMoment(b, Math.max(0,now-b.pre), Math.min(dur,now+b.post), again); if(!again) showQuick(b,mo); }
-  const o=b.also&&C.t.sheet.buttons.find(x=>x.id===b.also); if(o&&!seen.includes(o.id)) startCode(o, now, dur, seen);
+function startCode(b, now, dur){
+  const t=C.t, notes=[], busy=()=>!C.live&&S.settings.pauseAfterTap; // dan komt het commentvenster al vanzelf
+  const io={ on:o=>t.open[o.id]!==undefined,
+    open:(o,main)=>{ t.open[o.id]=now; (C.at=C.at||{})[o.id]=Date.now(); saveTl(t); updateActive(); if(main) showQuick(o,null); if(o.cmt==='start') notes.push([o,null]); },
+    close:(o,main)=>{ const t0=Math.min(t.open[o.id],now), t1=Math.max(t.open[o.id],now); delete t.open[o.id]; updateActive(); const mo=addMoment(o, Math.max(0,t0-o.pre), Math.min(dur,t1+o.post), !main); if(main) showQuick(o,mo); if(o.cmt==='stop'&&!(main&&busy())) notes.push([o,mo]); },
+    tap:(o,main)=>{ const mo=addMoment(o, Math.max(0,now-o.pre), Math.min(dur,now+o.post), !main); if(main) showQuick(o,mo); if(o.cmt&&!(main&&busy())) notes.push([o,mo]); },
+    event:o=>addEvent(o,now) };
+  press(t.sheet, b, io); askNotes(notes);
 }
+// 'Vraag om comment': één voor één; bij een lopende fase komt het comment op de clip zodra die stopt
+function askNotes(l){ if(!l.length||!C) return; const [o,mo]=l.shift(), t=C.t, on=t.open[o.id], fake=mo||{b:o.id,s:on,e:on,c:(t.openC||{})[o.id]||'',l:[...((t.openL||{})[o.id]||[])],run:true}; hideQuick();
+  if(C.live&&!mo) fake.h=C.m.live.halves.length-1;
+  editMoment(fake, true, ok=>{ if(!mo&&ok){ (t.openC=t.openC||{})[o.id]=fake.c; (t.openL=t.openL||{})[o.id]=fake.l; saveTl(t); } askNotes(l); }); }
+// een event is een label op een clip: alles wat nu loopt, of alleen de laatste
+function addEvent(b, now){ const t=C.t, n=b.name, mos=t.moments.filter(x=>x.b!=='__start'), newest=mos.reduce((a,x)=>!a||(x.made||0)>=(a.made||0)?x:a,null), open=Object.keys(t.open), at=id=>(C.at||{})[id]||0; let ids=[], hit=[];
+  if(b.to==='last'){ const o=open.sort((x,y)=>at(y)-at(x))[0]; if(o&&(!newest||at(o)>=(newest.made||0))) ids=[o]; else if(newest) hit=[newest]; else if(o) ids=[o]; }
+  else { ids=open; hit=mos.filter(x=>x.s<=now+.05&&x.e>=now-.05); if(!ids.length&&!hit.length&&newest&&Date.now()-(newest.made||0)<60000) hit=[newest]; }
+  if(!ids.length&&!hit.length) return toast('Er loopt geen clip voor '+n);
+  t.openL=t.openL||{}; const lists=[...ids.map(id=>t.openL[id]=t.openL[id]||[]),...hit.map(x=>x.l=x.l||[])], add=lists.filter(l=>!l.includes(n)); add.forEach(l=>l.push(n)); if(add.length) C.lastEv={n,lists:add,at:Date.now()};
+  const names=[...new Set([...ids,...hit.map(x=>x.b)])].map(id=>(rowsOf(t).find(x=>x.id===id)||{}).name).filter(Boolean); saveTl(t); updateSel(); if(quickOn) showQuick(quickOn.b,quickOn.mo); toast(n+' op '+names.join(' en ')); }
 function addMoment(b, s, e, quiet){
-  const wait=C.t.openL||{}, mo={uuid:uuid(), b:b.id, s:+s.toFixed(3), e:+Math.max(e,s+0.1).toFixed(3), c:'', l:wait[b.id]||[], made:Date.now()}; delete wait[b.id]; if(C.live) mo.h=C.m.live.halves.length-1;
+  const wait=C.t.openL||{}, mo={uuid:uuid(), b:b.id, s:+s.toFixed(3), e:+Math.max(e,s+0.1).toFixed(3), c:(C.t.openC||{})[b.id]||'', l:wait[b.id]||[], made:Date.now()}; delete wait[b.id]; if(C.t.openC) delete C.t.openC[b.id]; if(C.live) mo.h=C.m.live.halves.length-1;
   C.t.moments.push(mo); saveTl(C.t); if(b.pl) autoPlaylist(b,mo);
   if(!C.live) toast(`${b.name} · ${fmt(mo.s)}–${fmt(mo.e)}`);
   if(!quiet && !C.live && S.settings.pauseAfterTap && b.id!=='__start') editMoment(mo, true);
@@ -1589,13 +1662,13 @@ function showQuick(b, mo){ hideQuick(); const labels=b.labels||[], teams=b.ask?s
   const q=quickOn={b,mo,timer:0}, list=()=>mo?(mo.l=mo.l||[]):((C.t.openL=C.t.openL||{})[b.id]=C.t.openL[b.id]||[]), wait=()=>{ clearTimeout(q.timer); if(mo) q.timer=setTimeout(()=>{ if(quickOn===q) hideQuick(); },8000); }, chip=l=>`<button data-l="${esc(l)}" class="${list().includes(l)?'on':''}">${esc(l)}</button>`;
   quick.innerHTML=`<div><span class="dot" style="border-radius:50%;background:${b.color}"></span><b>${esc(b.name)}</b>${labels.map(chip).join('')}<button data-x aria-label="Sluiten" style="margin-left:auto;background:none">✕</button></div>${teams.map(t=>`<div>${teams.length>1?`<span class="muted small" style="width:100%">${esc(t.name)}</span>`:''}${t.players.map(p=>chip(playerName(p))).join('')}</div>`).join('')}`; quick.classList.remove('hidden');
   quick.querySelectorAll('[data-l]').forEach(x=>x.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); const l=list(), v=x.dataset.l; l.includes(v)?l.splice(l.indexOf(v),1):l.push(v); x.classList.toggle('on'); saveTl(C.t); updateSel(); wait(); }); $('[data-x]',quick).onclick=hideQuick; wait(); }
-function editMoment(mo, fresh){
+function editMoment(mo, fresh, then){
   const wasPlaying=!vid.paused||!!mainSurf.hold; vid.pause(); mainSurf.hold=null;
   const b=rowsOf(C.t).find(x=>x.id===mo.b)||{name:'?',color:'#888'};
   const labels=labelsOf(C.t);
   const sel=new Set(mo.l||[]);
   const hasSR=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
-  modal(`<h3><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b.color};margin-right:8px"></span>${esc(b.name)} <span class="muted small">${C.live?timeIn(C.m,mo):fmt(mo.s)+'–'+fmt(mo.e)}</span></h3>
+  modal(`<h3><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b.color};margin-right:8px"></span>${esc(b.name)} <span class="muted small">${mo.run?'loopt nu':C.live?timeIn(C.m,mo):fmt(mo.s)+'–'+fmt(mo.e)}</span></h3>
     <div class="row" style="align-items:flex-start"><textarea id="cmt" placeholder="Comment (typen of dicteren met de microfoon op het toetsenbord)" style="flex:1">${esc(mo.c||'')}</textarea>
     ${hasSR?'<button id="mic" title="Inspreken">🎙</button>':''}</div>
     ${labels.length?`<div class="row" style="margin-top:12px">${labels.map(l=>`<button class="chip${sel.has(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}
@@ -1606,7 +1679,7 @@ function editMoment(mo, fresh){
     let rec=null;
     const done=(ok)=>{ if(rec) try{rec.stop()}catch(e){}
       if(ok){ mo.c=ta.value.trim(); mo.l=[...sel]; saveTl(C.t); }
-      close(); window.removeEventListener('keydown',kh,true); if(wasPlaying) vid.play().catch(()=>{}); updateSel(); };
+      close(); window.removeEventListener('keydown',kh,true); if(wasPlaying) vid.play().catch(()=>{}); updateSel(); if(then) then(ok); };
     m.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>done(x.dataset.a==='ok'));
     const kh=e=>{ if(e.key==='Escape'){e.preventDefault();done(false)} else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();done(true)} };
     window.addEventListener('keydown',kh,true);
@@ -1624,6 +1697,7 @@ function updateActive(){
   pad.querySelectorAll('.code').forEach(el=>el.classList.toggle('active', C.t.open[el.dataset.b]!==undefined));
 }
 async function undo(){
+  const ev=C&&C.lastEv; if(ev&&!C.t.moments.some(x=>(x.made||0)>ev.at)){ ev.lists.forEach(l=>{ const i=l.indexOf(ev.n); if(i>=0) l.splice(i,1); }); C.lastEv=null; saveTl(C.t); updateSel(); if(quickOn) showQuick(quickOn.b,quickOn.mo); return toast('Event weg: '+ev.n); }
   if(!C||!C.t.moments.length) return toast('Niets om ongedaan te maken');
   const last=C.t.moments.reduce((a,x)=>(x.made||0)>=(a.made||0)?x:a);
   const b=rowsOf(C.t).find(x=>x.id===last.b);
@@ -2721,6 +2795,7 @@ function loop(){
   const step=()=>{ if(!C||C.live) return;
     const T=vid.currentTime||0; $('#timecode').textContent=fmt(T)+' / '+fmt(vid.duration||C.m.duration);
     pad.querySelectorAll('.code').forEach(el=>{ const o=C.t.open[el.dataset.b]; $('.run',el).textContent = o!==undefined ? fmt(Math.abs(T-o)) : ''; });
+    pad.querySelectorAll('.shclk').forEach(el=>{ const x=sheetClock(C.m,C.t,T); if(el.textContent!==x) el.textContent=x; });
     if(coder.classList.contains('float') && Date.now()-C.idleT>3000) pad.classList.add('idle');
     if(C.clipEnd!=null && T>=C.clipEnd){ vid.pause(); C.clipEnd=null; }
     if(S.settings.stopInCoder && !C.pedal && !document.body.classList.contains('playing') && stopTick(mainSurf)) $('#playBtn').textContent='❚❚';
