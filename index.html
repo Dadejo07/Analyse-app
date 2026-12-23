@@ -341,7 +341,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -446,7 +446,7 @@ const H_KNOWN=['uuid','start','end','events','comment'], R_KNOWN=['uuid','name',
 const omit=(o,keys)=>{ const r={}; Object.keys(o||{}).forEach(k=>{ if(!keys.includes(k)) r[k]=o[k]; }); return r; };
 function parseMyVA(text){
   let d; try{ d=JSON.parse(text); }catch(e){ throw new Error('Dit bestand is geen geldige JSON'); }
-  if(d && d.type==='analyse-app-backup') throw new Error('Dit is een back-up van de app: zet hem terug via Instellingen');
+  if(d && /^analyse-app-(backup|alles)$/.test(d.type)) throw new Error('Dit is een back-up van de app: zet hem terug via Instellingen');
   if(!d || !Array.isArray(d.rows)) throw new Error('Dit is geen MyVA-tijdlijn (geen rijen gevonden)');
   return d;
 }
@@ -494,7 +494,7 @@ async function sheetForImport(){
 // een back-up gekozen waar een MyVA-tijdlijn werd verwacht: aanbieden om hem terug te zetten
 async function maybeBackup(text){
   let d; try{ d=JSON.parse(text); }catch(e){ return false; }
-  if(!d || d.type!=='analyse-app-backup') return false;
+  if(!d || !/^analyse-app-(backup|alles)$/.test(d.type)) return false;
   if(await ask('Dit is een back-up', 'Dit bestand is een back-up van de app, geen tijdlijn uit MyVA. Wil je de back-up terugzetten?', 'Terugzetten')) await restoreBackupData(d);
   return true;
 }
@@ -806,7 +806,7 @@ function renderSettings(){
     <div class="card row"><select id="layout"><option value="float"${st.landscapeLayout==='float'?' selected':''}>Zwevend (video schermvullend)</option><option value="strip"${st.landscapeLayout==='strip'?' selected':''}>Strook (kolom aan de zijkant)</option></select>
       <select id="hand"><option value="right"${st.hand!=='left'?' selected':''}>Codeknoppen rechts (rechtshandig)</option><option value="left"${st.hand==='left'?' selected':''}>Codeknoppen links (linkshandig)</option></select></div>
     <h2>Back-up</h2>
-    <div class="card row"><button id="restore">Back-up terugzetten</button><span class="muted small">Zet een back-upbestand van een wedstrijd terug.</span></div>
+    <div class="card"><div class="row"><button class="primary" id="bkAll">Back-up van alles maken</button><button id="restore">Back-up terugzetten</button></div><p class="muted small" style="margin:10px 0 0">In de back-up zitten je wedstrijden, playlists, 2D-animaties, codebladen en instellingen. Video's zitten er niet in. ${st.backupAt?'Laatste back-up van alles: '+new Date(st.backupAt).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'})+'.':'Je hebt nog geen back-up van alles gemaakt.'}</p></div>
     <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
   $('#back').onclick=()=>go('home');
   $('#pause').onchange=e=>{st.pauseAfterTap=e.target.checked;saveSettings()};
@@ -817,7 +817,7 @@ function renderSettings(){
   $('#layout').onchange=e=>{st.landscapeLayout=e.target.value;saveSettings()};
   $('#hand').onchange=e=>{st.hand=e.target.value;saveSettings()};
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>learnKey(k=>{keys[+b.dataset.k].set(k);saveSettings();render()}));
-  $('#restore').onclick=restoreBackup;
+  $('#restore').onclick=restoreBackup; $('#bkAll').onclick=backupAll;
   if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${gb(e.usage)} van ${gb(e.quota)} beschikbaar. Bewaarde video's tellen hierin mee. App-versie ${APP_VERSION}.`; });
 }
 
@@ -860,6 +860,24 @@ async function backupMatch(m){
   if(await shareOrDownload(baseName(m.videoName)+' back-up '+stamp+'.json', JSON.stringify(data))){
     m.backupAt=Date.now(); await saveMatch(m); toast('Back-up gemaakt. Terugzetten doe je op het beginscherm met Back-up terugzetten.'); if(view.name==='match') render(); }
 }
+// Alles in één bestand: wedstrijden, tijdlijnen, playlists, 2D-animaties, codebladen en instellingen. Video's zitten er niet in.
+const allData=()=>({type:'analyse-app-alles', v:1, app:APP_VERSION, made:new Date().toISOString(), matches:S.matches, timelines:Object.values(S.tls), playlists:Object.values(S.pls), anims:Object.values(S.anims), sheets:S.sheets, settings:S.settings});
+async function backupAll(){
+  const d=new Date(), stamp=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
+  if(!await shareOrDownload('Analyse back-up '+stamp+'.json', JSON.stringify(allData()))) return;
+  const now=Date.now(); S.settings.backupAt=now; await saveSettings(); for(const m of S.matches){ m.backupAt=now; await saveMatch(m); }
+  toast('Back-up gemaakt, met alles erin'); if(['home','settings','match'].includes(view.name)) render(); }
+async function restoreAll(d){
+  const l=k=>Array.isArray(d[k])?d[k].filter(x=>x&&x.id):[], n={}; ['matches','timelines','playlists','anims','sheets'].forEach(k=>n[k]=l(k)); const has=(x,own)=>own.some(y=>y.id===x.id);
+  const same=n.matches.filter(x=>has(x,S.matches)).length+n.playlists.filter(x=>S.pls[x.id]).length+n.anims.filter(x=>S.anims[x.id]).length, word=(c,a,b)=>c+' '+(c===1?a:b);
+  if(!await ask('Volledige back-up terugzetten?',`Van ${new Date(d.made).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'})}: ${word(n.matches.length,'wedstrijd','wedstrijden')}, ${word(n.playlists.length,'playlist','playlists')}, ${word(n.anims.length,'animatie','animaties')} en ${word(n.sheets.length,'codeblad','codebladen')}, met je instellingen.${same?` <b>${word(same,'onderdeel dat','onderdelen die')} al in de app ${same===1?'staat, wordt':'staan, worden'} vervangen.</b>`:''} Wat alleen in de app staat, blijft staan. Video's kies je daarna opnieuw.`,'Terugzetten',same>0)) return;
+  for(const m of n.matches){ const old=S.matches.find(x=>x.id===m.id); if(old){ m.stored=old.stored; m.storedSize=old.storedSize; } else { m.stored=false; m.storedSize=0; } m.storing=m.storeFailed=false; S.matches=S.matches.filter(x=>x.id!==m.id); S.matches.push(m); }
+  S.matches.sort((a,b)=>b.created-a.created);
+  for(const t of n.timelines){ S.tls[t.id]=t; await DB.set('tl:'+t.id,t); } for(const p of n.playlists){ S.pls[p.id]=p; await savePl(p); } for(const a of n.anims){ S.anims[a.id]=a; await DB.set('anim:'+a.id,a); }
+  if(n.sheets.length){ S.sheets=[...n.sheets,...S.sheets.filter(x=>!has(x,n.sheets))]; await saveSheets(); }
+  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
+  for(const m of n.matches){ m.backupAt=Date.now(); await saveMatch(m); }
+  go('home'); toast('Alles is teruggezet'); }
 async function restoreBackup(){
   const f=await pickFile($('#fileJson')); if(!f) return;
   let d; try{ d=JSON.parse(await f.text()); }catch(e){ return toast('Dit bestand is geen geldige back-up'); }
@@ -867,6 +885,7 @@ async function restoreBackup(){
   return restoreBackupData(d);
 }
 async function restoreBackupData(d){
+  if(d&&d.type==='analyse-app-alles') return restoreAll(d);
   if(!d || d.type!=='analyse-app-backup'||!d.match) return toast('Dit bestand is geen back-up van deze app');
   const exists=S.matches.find(x=>x.id===d.match.id);
   if(exists && !await ask('Wedstrijd bestaat al', `${esc(exists.name)} staat al in de app. Vervangen door de back-up?`, 'Vervangen', true)) return;
