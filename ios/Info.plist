@@ -17,6 +17,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Alleen als je zelf een foto maakt voor een knop op je codeblad.</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UTImportedTypeDeclarations</key>
