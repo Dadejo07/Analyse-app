@@ -428,7 +428,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #lvTl .ln{position:relative;height:38px;border-top:1px solid var(--line);min-width:100%}#lvTl .ln>b{position:sticky;left:0;z-index:2;display:flex;align-items:center;gap:7px;width:150px;height:37px;padding:0 9px;background:var(--panel2);font-size:13px;font-weight:600;overflow:hidden;white-space:nowrap}
 #lvTl .ln>button{position:absolute;top:5px;height:28px;min-width:12px;padding:0;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 #lvTl .axis{position:sticky;top:0;z-index:3;height:26px;background:var(--panel);border:0}#lvTl .axis i{position:absolute;top:6px;font-style:normal;font-size:12px;color:var(--muted)}
-#lvList .seg{display:flex;margin-bottom:4px}#lvList .seg button{flex:1}
+#lvList .seg{display:flex;margin-bottom:4px}#lvList .seg button{flex:1 1 auto;white-space:nowrap;padding-left:8px;padding-right:8px;font-size:14px}
 #lvList .pc{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}#lvList .pc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lvList .pc button{padding:4px 9px}
 #topbar button{white-space:nowrap;flex:none}#title{min-width:0;flex:0 1 auto}@media (max-width:1250px){#topbar{gap:6px}#topbar button{padding-left:11px;padding-right:11px}#opacity{width:52px!important}}@media (max-width:900px){#topbar #padEdit,#topbar #opacityWrap{display:none}#topbar button{font-size:14px;padding-left:9px;padding-right:9px}}#title{cursor:pointer}#title::after{content:" ▾";opacity:.7}
 .multi{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 15px}
@@ -473,10 +473,10 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #coder.own.px.float #pad{width:var(--fw,50vw);bottom:var(--fb,62px);height:auto;aspect-ratio:var(--ar)}
 #coder.own.px #pad .code,#lvPad.px .code{border-radius:5px;border-width:1px;font-size:calc(var(--n,12)*100cqw/var(--vw))}
 #coder.own.px #pad .code.ev,#lvPad.px .code.ev{border-radius:999px}
-#coder.own.px #pad .code .nm,#lvPad.px .code .nm{position:absolute;inset:0;transform:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 3%;width:auto;font-size:max(6px,1em)!important;line-height:1.1;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
+#coder.own.px #pad .code .nm,#lvPad.px .code .nm{position:absolute;inset:0;transform:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 3%;width:auto;font-size:1em!important;line-height:1.1;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
 #coder.own.px #pad .code.active{box-shadow:inset 0 0 0 2px #fff,0 0 8px #fff}
 .px .code .kbd{top:auto;bottom:1px;right:4px;font-size:.62em}.px .code.sw::after{font-size:.7em;right:4px;bottom:1px}#lvPad.px .cnt{font-size:.75em!important;left:4px;bottom:1px}
-.px .code.active .nm,#lvPad.px .code:has(.cnt:not(:empty)) .nm{bottom:.72em!important;font-size:max(6px,.88em)!important}.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
+#coder.own.px #pad .code.active .nm,#lvPad.px .code:has(.cnt:not(:empty)) .nm{bottom:calc(.72em*var(--n)/var(--na))!important;font-size:calc(1em*var(--na)/var(--n))!important}.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
 #padBar{position:absolute;bottom:calc(100% + 5px);right:0;display:flex;gap:6px;pointer-events:auto}#coder.float.nosize #padSm,#coder.float.nosize #padLg{display:none}
 #padBar button{padding:7px 12px;font-size:14px;background:rgba(20,23,29,.88);border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}#padBar button.run{box-shadow:inset 0 0 0 1.5px #fff}
 #coder.lefty.float #padBar{right:auto;left:0}
@@ -484,6 +484,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #coder.dock #padBar{position:static;flex:none;flex-wrap:wrap;justify-content:flex-end;padding:2px 8px 8px}#coder.dock #padBar button{background:var(--panel2);max-width:min(210px,100%)}
 #grid.px{container-type:inline-size;background:#12161c!important}#grid.px .gbtn{padding:0}#grid.px .gbtn>div{border-radius:5px;padding:0 3%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-size:max(5px,calc(var(--n)*100cqw/var(--vw)))!important}#grid.px .gbtn.ev>div{border-radius:999px}#grid.px .gbtn small{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sw>div::after{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sel{z-index:5}
 #quick{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);max-width:min(760px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:rgba(20,23,29,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:9px 12px;display:flex;flex-direction:column;gap:8px}
+#coder.strip:not(.nopad) #quick{left:calc(50% - var(--stripw,250px)/2);max-width:min(760px,calc(100vw - var(--stripw,250px) - 24px))}#coder.lefty.strip:not(.nopad) #quick{left:calc(50% + var(--stripw,250px)/2)}
 #quick>div{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 #quick button{padding:10px 14px;border-radius:999px;font-size:15px}
 #quick button.on{background:#fff;color:#111}
@@ -1109,7 +1110,7 @@ function renderLive(){ const t=S.tls[view.arg], m=t&&S.matches.find(x=>x.id===t.
   $('#app').innerHTML=`<div id="live"><div class="row"><button class="glass" id="back">‹ Stoppen</button><span class="spacer"></span>${n?'<button class="glass" id="lvUndo">↶ Ongedaan</button>':''}<button class="glass${LV.tl?' on':''}" id="lvTlBtn">Tijdlijn</button>${sheetBtn(t,'lvSheet','glass')}${P&&P.parts.length>1?`<button class="glass" id="lvPart">${esc(P.name)} ▾</button>`:''}<button class="glass" id="lvPad2">✎ Knoppen</button><button class="glass" id="lvMore" aria-label="Meer">···</button>${n&&!runs?'<button class="glass" id="lvLink">Video koppelen</button>':''}</div>
     <div class="clk"><div><span class="muted">${esc(m.name)}${n?', '+(runs?HALVES[h][0]:n===1?'rust':n===2?'afgelopen':'na '+HALVES[h][0]):''}</span><b id="lvClock">00:00</b></div><div class="bar"><div id="lvBar"></div><span><i id="lvFrom" style="position:static;font-style:normal"></i><i id="lvTo" style="position:static;font-style:normal"></i></span></div><span class="spacer2"></span>
       ${runs?`<button class="white big" id="lvStop">${n===1?'Rust':'Einde'}</button>`:next&&n<2?`<button class="white big" id="lvGo">${n?'Aftrap 2e helft':'Aftrap'}</button>`:''}</div>
-    <div class="mid"><div class="left${LV.tl?' tl':''}"><div id="lvPad" class="${runs?'':'off'}${P?' px':''}"${P?` style="--vw:${P.w}"`:''}>${layered(t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)};${P?`--n:${fitN(b.name,at.get(b.id),b)};`+pxCss(at.get(b.id),P):gridCss(at.get(b.id),high,isVis(b)?0:colsOf(t.sheet)>12?2:4,colsOf(t.sheet))}"><span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span><span class="cnt"></span></div>`).join('')}</div>${LV.tl?'<div id="lvTl"></div>':''}</div><div id="lvList"></div></div></div>`;
+    <div class="mid"><div class="left${LV.tl?' tl':''}"><div id="lvPad" class="${runs?'':'off'}${P?' px':''}"${P?` style="--vw:${P.w}"`:''}>${layered(t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)};${P?fitCss(b.name,at.get(b.id),b)+';'+pxCss(at.get(b.id),P):gridCss(at.get(b.id),high,isVis(b)?0:colsOf(t.sheet)>12?2:4,colsOf(t.sheet))}"><span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span><span class="cnt"></span></div>`).join('')}</div>${LV.tl?'<div id="lvTl"></div>':''}</div><div id="lvList"></div></div></div>`;
   $('#live').appendChild(quick);
   const kick=async()=>{ L.push({start:Date.now(),end:null}); await saveMatch(m); t.openL={}; t.openC={}; const s=liveNow(m), mo={uuid:uuid(),b:'__start',s:+Math.max(0,s-1).toFixed(3),e:+(s+1).toFixed(3),c:'',l:[],made:0,h:L.length-1}; t.moments.push(mo); await saveTl(t); for(const x of tlsOf(m.id)) if(x!==t){ x.moments.push({...mo,uuid:uuid(),l:[]}); await saveTl(x); } render(); };
   const stop=async()=>{ const now=liveNow(m); rowsOf(t).forEach(b=>stopRun(t,b,now)); L[L.length-1].end=Date.now(); await saveMatch(m); await saveTl(t); render(); };
@@ -1334,7 +1335,9 @@ function partView(s){ const l=partsOf(s), all=s.part==='*'&&l.length>1, q=all?nu
 const partMenu=(btn,s,then)=>{ const V=partView(s); popMenu(btn,[['pt-all',(s.part==='*'?'✓ ':'')+'Hele blad',()=>{ s.part='*'; then(); }],...V.parts.map((q,i)=>['pt-'+i,(V.name===q.name?'✓ ':'')+q.name+' ('+q.ids.length+')',()=>{ s.part=i?q.name:''; then(); }])]); };
 const pxCss=(p,V)=>`left:${(p.x-V.x)/V.w*100}%;top:${(p.y-V.y)/V.h*100}%;width:${p.w/V.w*100}%;height:${p.h/V.h*100}%`;
 // letters zo groot als in MyVA, en kleiner als een lange naam anders niet past
-function fitN(name,p,b){ const t=String(name||''), long=Math.max(1,...t.split(/\s+/).map(x=>x.length)), n=b.fz||12*(FS[b.fs]||1); return +Math.max(5,Math.min(n,Math.sqrt(Math.max(1,(p.w-12)*(p.h-3))/(Math.max(t.length,3)*.72)),(p.w-12)/(long*.62))).toFixed(2); }
+// met een regeltje tijd eronder is er minder hoogte voor de naam (--na)
+const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.72},b))}`; };
+function fitN(name,p,b){ const w=String(name||'').split(/\s+/), W=p.w*.92, top=b.fz||12*(FS[b.fs]||1); for(let n=top;n>5;n-=.25){ let l=1, x=0, ok=true; for(const k of w){ const m=k.length*n*.6; if(m>W){ ok=false; break; } if(x&&x+n*.3+m>W){ l++; x=m; } else x+=(x?n*.3:0)+m; } if(ok&&l*n*1.1<=p.h-1) return +n.toFixed(2); } return 5; }
 /* ---------- Naam en kleur die wisselen (MyVA: alternate states) ---------- */
 // b.alt = [{n,c,if:[{id,on}],or}]: de eerste die klopt telt. Een lege naam betekent: deze knop doet op dat moment niets.
 function altOf(b,on){ return (b.alt||[]).find(a=>{ const l=a.if||[], ok=k=>!!on(k.id)===!!k.on; return l.length&&(a.or?l.some(ok):l.every(ok)); })||null; }
@@ -1815,7 +1818,7 @@ function savePos(force){
 }
 
 /* indeling */
-const isPortrait=()=>window.innerHeight>window.innerWidth;
+const coderW=()=>coder.clientWidth||innerWidth, coderH=()=>coder.clientHeight||innerHeight, isPortrait=()=>coderH()>coderW();
 function applyLayout(){
   if(!C) return;
   const l = isPortrait() ? 'portrait' : S.settings.landscapeLayout;
@@ -1826,14 +1829,17 @@ function applyLayout(){
   coder.classList.toggle('nopad', C.hidePad); $('#padBtn').classList.toggle('on', !C.hidePad); $('#layoutBtn').classList.toggle('hidden', l==='portrait'||C.hidePad);
   layoutPad(); resizeCanvas();
 }
-window.addEventListener('resize', ()=>{ if(C&&!C.live){ applyLayout(); } });
+// bij het draaien komt 'resize' op de iPad soms vóór de nieuwe indeling, dus ook opnieuw rekenen zodra scherm of afspeelknoppen echt een andere maat hebben
+const relayout=()=>{ if(C&&!C.live) applyLayout(); }; let relayT=0;
+window.addEventListener('resize', ()=>{ relayout(); clearTimeout(relayT); relayT=setTimeout(relayout,400); });
+{ const ro=new ResizeObserver(()=>requestAnimationFrame(relayout)); ro.observe(coder); ro.observe($('#transport')); }
 $('#layoutBtn').onclick=()=>{ S.settings.landscapeLayout = S.settings.landscapeLayout==='float'?'strip':'float'; saveSettings(); applyLayout(); };
 $('#opacity').oninput=e=>{ S.settings.padOpacity=parseFloat(e.target.value); document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity); };
 $('#opacity').onchange=()=>saveSettings();
 
 function buildPad(){
   const own=C.t.sheet.grid?gridOf(C.t.sheet):null, high=own?Math.max(...[...own.values()].map(p=>p.y+p.h),1):1; coder.classList.toggle('own',!!own); coder.style.setProperty('--padh',high*54+'px'); coder.appendChild(quick); const P=own&&C.t.sheet.px?partView(C.t.sheet):null; coder.classList.toggle('px',!!P); if(P){ coder.style.setProperty('--vw',P.w); coder.style.setProperty('--ar',(P.w/P.h).toFixed(4)); } padTap=null;
-  pad.innerHTML = `<div id="padBar">${sheetBtn(C.t,'padSheet')}${P&&P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button></div><div id="padScroll"><div id="padIn">`+layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?`;--n:${fitN(b.name,own.get(b.id),b)};`+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
+  pad.innerHTML = `<div id="padBar">${sheetBtn(C.t,'padSheet')}${P&&P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button></div><div id="padScroll"><div id="padIn">`+layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?';'+fitCss(b.name,own.get(b.id),b)+';'+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
     <span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('')+'</div></div><div id="padGrip"></div>'; coder.classList.toggle('nosize',!P);
   $('#padBar').onpointerdown=e=>e.stopPropagation(); if($('#padSheet')) $('#padSheet').onclick=e=>sheetMenu(e.currentTarget,C.t);
   const size=d=>{ if(!docked()&&P){ S.settings.padW=clamp((S.settings.padW||53)+d*8,30,98); saveSettings(); layoutPad(); resizeCanvas(); return; } const z=padZoom(), n=z*(d>0?1.25:.8); setPadZoom((z-1)*(n-1)<-.001?1:n); saveSettings(); };
@@ -1859,13 +1865,13 @@ function setPadZoom(z,cx,cy){ const sc=$('#padScroll'), was=+coder.style.getProp
   ['touchend','touchcancel'].forEach(k=>pad.addEventListener(k,e=>{ if(p&&e.touches.length<2){ p=null; saveSettings(); } if(!e.touches.length) padTap=null; }));
   pad.addEventListener('gesturestart',e=>e.preventDefault()); let w=0; pad.addEventListener('wheel',e=>{ if(!e.ctrlKey||!inPad(e)) return; e.preventDefault(); setPadZoom(padZoom()*Math.exp(-e.deltaY/200),e.clientX,e.clientY); clearTimeout(w); w=setTimeout(saveSettings,300); },{passive:false}); })();
 // de rand van het codeblad verslepen: meer of minder ruimte naast het beeld
-const stripW=()=>clamp(S.settings.stripW?S.settings.stripW*innerWidth/100:C.t.sheet.px?innerWidth*.44:C.t.sheet.grid?innerWidth*.36:250,170,innerWidth*.75);
-function gripPad(){ const g=$('#padGrip'); g.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); wake(); const left=coder.classList.contains('lefty'), x0=e.clientX, w0=stripW(); g.setPointerCapture(e.pointerId); g.onpointermove=v=>{ S.settings.stripW=+(clamp(w0+(left?1:-1)*(v.clientX-x0),170,innerWidth*.75)/innerWidth*100).toFixed(2); coder.style.setProperty('--stripw',stripW()+'px'); }; g.onpointerup=g.onpointercancel=()=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; saveSettings(); applyLayout(); }; }; }
+const stripW=()=>clamp(S.settings.stripW?S.settings.stripW*coderW()/100:C.t.sheet.px?coderW()*.44:C.t.sheet.grid?coderW()*.36:250,170,coderW()*.75);
+function gripPad(){ const g=$('#padGrip'); g.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); wake(); const left=coder.classList.contains('lefty'), x0=e.clientX, w0=stripW(); g.setPointerCapture(e.pointerId); g.onpointermove=v=>{ S.settings.stripW=+(clamp(w0+(left?1:-1)*(v.clientX-x0),170,coderW()*.75)/coderW()*100).toFixed(2); coder.style.setProperty('--stripw',stripW()+'px'); }; g.onpointerup=g.onpointercancel=()=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; saveSettings(); applyLayout(); }; }; }
 // duimboog rechtsonder (zwevend)
 function layoutPad(){
-  const els=[...pad.querySelectorAll('.code:not(.deco)')]; if(!C) return; const tr=$('#transport').getBoundingClientRect(), H=innerHeight, W=innerWidth; coder.style.setProperty('--stripw',stripW()+'px'); coder.style.setProperty('--ptop',Math.round(tr.bottom+6)+'px');
+  const els=[...pad.querySelectorAll('.code:not(.deco)')]; if(!C) return; const tr=$('#transport').getBoundingClientRect(), H=coderH(), W=coderW(); coder.style.setProperty('--stripw',stripW()+'px'); coder.style.setProperty('--ptop',Math.round(tr.bottom+6)+'px');
   // een groot zwevend blad mag niet achter de afspeelknoppen of op het greepje liggen: ernaast als dat past, en anders erboven
-  if(coder.classList.contains('px')&&coder.classList.contains('float')){ const ar=+coder.style.getPropertyValue('--ar')||1, sb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b'))||0, low=drawer.classList.contains('open')?H*.42+8:sb+62, high=H-tr.top+6, want=W*(S.settings.padW||53)/100, fit=b=>Math.max(120,Math.min(want,(H-b-104)*ar)), side=Math.min(fit(low),W-24-(coder.classList.contains('lefty')?W-tr.left:tr.right)), over=fit(high), up=over>side; coder.style.setProperty('--fw',Math.round(up?over:side)+'px'); coder.style.setProperty('--fb',Math.round(up?high:low)+'px'); }
+  if(coder.classList.contains('px')&&coder.classList.contains('float')){ const ar=+coder.style.getPropertyValue('--ar')||1, sb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b'))||0, low=drawer.classList.contains('open')?H*.42+8:sb+62, high=Math.max(low,H-tr.top+6), want=W*(S.settings.padW||53)/100, fit=b=>Math.max(120,Math.min(want,(H-b-104)*ar)), side=Math.min(fit(low),W-24-(coder.classList.contains('lefty')?W-tr.left:tr.right)), over=fit(high), up=over>side; coder.style.setProperty('--fw',Math.round(up?over:side)+'px'); coder.style.setProperty('--fb',Math.round(up?high:low)+'px'); }
   if(coder.classList.contains('own')) return;
   if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.left=el.style.bottom='';}); return; }
   const side = coder.classList.contains('lefty') ? 'left' : 'right';
@@ -1992,7 +1998,7 @@ function updateActive(){
 }
 // een lopende knop houdt de naam waarmee hij begon
 function paintAlts(root){ const t=C.t, hot=C.hot||{}, now=C.live?liveNow(C.m):vid.currentTime||0, hotOn=id=>!!hot[id]&&now>=hot[id].from-.05&&now<hot[id].until, on=id=>t.open[id]!==undefined||!!(t.sw||{})[id]||hotOn(id), at=t.sheet.px?gridOf(t.sheet):null; if(!root) return;
-  t.sheet.buttons.filter(b=>(b.alt||[]).length||b.mode==='tap').forEach(b=>{ const el=root.querySelector(`[data-b="${b.id}"]`); if(!el) return; if(hotOn(b.id)!==el.classList.contains('hot')){ el.classList.toggle('hot'); } if(!(b.alt||[]).length||hotOn(b.id)) return; const a=t.open[b.id]!==undefined?(t.openA||{})[b.id]:altOf(b,on), f=faceOf(b,a), key=f.name+f.color; if(el.dataset.face===key||el.dataset.face===undefined&&!a) return; el.dataset.face=key; el.setAttribute('style',el.getAttribute('style').replace(/^.*?;color:[^;]*/,lookOf(f).replace(/;--fz.*/,''))); $('.nm',el).textContent=f.name; el.classList.toggle('mute',!f.name); if(at) el.style.setProperty('--n',fitN(f.name,at.get(b.id),b)); }); }
+  t.sheet.buttons.filter(b=>(b.alt||[]).length||b.mode==='tap').forEach(b=>{ const el=root.querySelector(`[data-b="${b.id}"]`); if(!el) return; if(hotOn(b.id)!==el.classList.contains('hot')){ el.classList.toggle('hot'); } if(!(b.alt||[]).length||hotOn(b.id)) return; const a=t.open[b.id]!==undefined?(t.openA||{})[b.id]:altOf(b,on), f=faceOf(b,a), key=f.name+f.color; if(el.dataset.face===key||el.dataset.face===undefined&&!a) return; el.dataset.face=key; el.setAttribute('style',el.getAttribute('style').replace(/^.*?;color:[^;]*/,lookOf(f).replace(/;--fz.*/,''))); $('.nm',el).textContent=f.name; el.classList.toggle('mute',!f.name); if(at) fitCss(f.name,at.get(b.id),b).split(';').forEach(x=>el.style.setProperty(...x.split(':'))); }); }
 async function undo(){
   // eerst de laatste tik, met alles wat andere knoppen daardoor deden
   while(C&&(C.hist||[]).length){ const x=C.hist[C.hist.length-1], t=C.t, find=id=>t.moments.find(m=>m.uuid===id), said=[], nm=id=>(rowsOf(t).concat(t.sheet.buttons).find(r=>r.id===id)||{}).name||''; if(t.moments.some(m=>(m.made||0)>x.at)) break; C.hist.pop();
