@@ -1,5 +1,5 @@
 // Offline: de app zelf wordt bewaard op de iPad. Video's en codering gaan hier niet doorheen.
-const VERSION = 'analyse-4.12.0';
+const VERSION = 'analyse-4.12.1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './store-worker.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
