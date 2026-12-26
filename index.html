@@ -261,13 +261,14 @@ body:has(#field) #toast{top:calc(var(--safe-t) + 66px)}
 #drawerHandle{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 34px);width:180px;height:24px;z-index:7;display:flex;align-items:flex-start;justify-content:center;padding-top:9px}
 #drawerHandle::after{content:"";width:60px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
 #scrub{position:absolute;left:calc(var(--safe-l) + 14px);right:calc(var(--safe-r) + 14px);bottom:calc(var(--safe-b) + 2px);width:auto;height:34px;margin:0;z-index:5;accent-color:var(--accent)}
-#coder.strip #scrub{right:264px}
-#coder.lefty.strip #scrub{left:264px;right:14px}
+#coder.strip #scrub{right:calc(var(--stripw,250px) + 14px)}
+#coder.lefty.strip #scrub{left:calc(var(--stripw,250px) + 14px);right:14px}
 #coder.drawing #scrub{display:none}
 #drawer{position:absolute;left:0;right:0;bottom:0;height:42%;background:var(--panel);border-top:1px solid var(--line);z-index:8;transform:translateY(100%);transition:transform .25s;display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
 #drawer.open{transform:none}
 #coder.drawer-open.float #transport,#coder.drawer-open.strip #transport{bottom:calc(42% + 8px)}
 #coder.drawer-open.portrait #pad{bottom:42%}
+#coder.portrait:not(.nopad):not(:has(#momentPanel:not(.hidden))) #drawer{height:28%}#coder.portrait.drawer-open:not(:has(#momentPanel:not(.hidden))) #pad{bottom:28%!important}
 #coder.strip #drawer{right:var(--stripw,250px)}
 #coder.drawer-open #drawerHandle{display:none}
 #drawerTop{height:30px;display:flex;align-items:center;justify-content:center;flex:none}
@@ -321,18 +322,33 @@ body.playing #app,body.playing #coder{visibility:hidden}
 #coder.portrait #topbar{top:var(--safe-t);left:0;right:0}
 #coder.portrait #vwrap{top:calc(var(--safe-t) + 56px);left:0;right:0;height:56.25vw}
 #coder.portrait #transport{top:calc(var(--safe-t) + 56px + 56.25vw);left:0;right:0;justify-content:center;flex-wrap:wrap}
-#coder.portrait #pad{top:calc(var(--safe-t) + 56px + 56.25vw + 112px);left:0;right:0;bottom:66px;padding:10px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:120px;gap:12px;overflow:auto;opacity:1}
+#coder.portrait #pad{top:var(--ptop,calc(var(--safe-t) + 56px + 56.25vw + 112px));left:0;right:0;bottom:calc(var(--safe-b) + 66px)}
+#coder.portrait #padIn{padding:4px 14px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(150px*var(--z,1)),1fr));grid-auto-rows:calc(120px*var(--z,1));gap:12px}
 /* liggend, strook */
-#coder.strip #topbar{top:var(--safe-t);left:var(--safe-l);right:var(--stripw,250px)}
+#coder.strip #topbar{top:var(--safe-t);left:var(--safe-l);right:var(--safe-r)}
 #coder.strip #vwrap{top:0;left:0;right:var(--stripw,250px);bottom:0}
-#coder.strip #transport{bottom:calc(var(--safe-b) + 40px);left:calc(var(--safe-l) + 4px)}
-#coder.strip #pad{top:0;right:0;bottom:0;width:var(--stripw,250px);background:var(--panel);padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) 30px 10px;display:flex;flex-direction:column;gap:10px;overflow:auto;opacity:1}
-#coder.strip .code{min-height:72px;flex:none}
+#coder.strip #transport{bottom:calc(var(--safe-b) + 40px);left:calc(var(--safe-l) + 4px);flex-wrap:wrap;max-width:calc(100vw - var(--stripw,250px) - 16px)}
+#coder.strip.nopad #transport{max-width:none}
+#coder.strip #drawerHandle{left:calc(50% - var(--stripw,250px)/2)}#coder.strip.lefty #drawerHandle{left:calc(50% + var(--stripw,250px)/2)}#coder.strip.nopad #drawerHandle{left:50%}
+#coder.strip #pad{top:calc(var(--safe-t) + 54px);right:0;bottom:0;width:var(--stripw,250px)}
+/* naast of onder het beeld (.dock): een balkje met daaronder het blad, dat je kunt inzoomen en schuiven. --z = zoom */
+#padScroll,#padIn{display:contents}#padGrip{display:none}
+#coder.dock #pad{display:flex!important;flex-direction:column;padding:0!important;overflow:visible;opacity:1}
+#coder.dock #padScroll{display:block;flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 8px}
+#coder.strip #padScroll{padding-bottom:calc(var(--safe-b) + 8px);margin-right:calc(var(--safe-r) + 8px)}
+#coder.dock #padIn{position:relative;width:100%}
+#coder.strip #padIn{display:flex;flex-direction:column;gap:10px}
+#coder.dock:not(.own) .code{font-size:calc(15px*var(--z,1))}
+#coder.dock.own #padIn{display:block;padding:0;width:calc(100%*var(--z,1));height:calc(100%*var(--z,1));min-height:calc(var(--padh)*.6*var(--z,1))}
+#coder.dock.own.px #padIn{height:auto;min-height:0;aspect-ratio:var(--ar);container-type:inline-size}
+#coder.strip #padGrip{display:block;position:absolute;left:-18px;top:22%;height:42%;width:28px;touch-action:none;cursor:col-resize;z-index:3}
+#coder.strip #padGrip::after{content:"";position:absolute;left:11px;top:50%;width:6px;height:64px;margin-top:-32px;border-radius:3px;background:rgba(255,255,255,.55)}
+#coder.lefty.strip #padGrip{left:auto;right:-18px}
+#coder.strip .code{min-height:calc(72px*var(--z,1));flex:none}
 #coder.nopad #pad,#coder.nopad #opacityWrap{display:none}
-#coder.strip.nopad #topbar{right:var(--safe-r)}
 #coder.strip.nopad #vwrap,#coder.strip.nopad #drawer{right:0}
 #coder.strip.nopad #scrub{right:calc(var(--safe-r) + 14px)}
-#coder.lefty.strip.nopad #topbar,#coder.lefty.strip.nopad #vwrap,#coder.lefty.strip.nopad #drawer{left:0}
+#coder.lefty.strip.nopad #vwrap,#coder.lefty.strip.nopad #drawer{left:0}
 #coder.lefty.strip.nopad #scrub{left:14px}
 #coder.lefty.strip.nopad #transport{left:4px!important}
 #coder.float.atstop #pad{opacity:0}
@@ -418,7 +434,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 .multi{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 15px}
 @media (max-width:900px){#live .mid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 150px}#live .clk{flex-wrap:wrap;gap:12px}#live .clk b{font-size:64px;min-width:190px}#live .bar{order:3;flex:0 0 100%}#live .clk .spacer2{flex:1}}
 /* codeblad met eigen indeling */
-#coder.own #pad{display:block!important;padding:0!important;overflow:visible}
+#coder.own.float #pad{display:block!important;padding:0!important;overflow:visible}
 #coder.own #pad .code{position:absolute!important;width:auto;height:auto;min-height:0;border-radius:14px;container-type:size;padding:0}
 #coder.own #pad .nm{font-size:calc(clamp(11px,min(12.5cqw,34cqh),23px)*var(--fz,1));padding:0 6px}
 .code.ev,#coder.own #pad .code.ev{border-radius:999px}
@@ -449,30 +465,23 @@ body.big{background:transparent;margin:0;overflow:hidden}
 .pick{display:grid;gap:9px;margin-top:12px}
 .pick button{height:auto;padding:12px 14px;text-align:left;line-height:1.35}
 .pick .muted{display:block;font-weight:400}
-#coder.own.float #pad{pointer-events:none;width:min(44vw,500px);height:min(var(--padh),58vh);right:calc(var(--safe-r) + 8px);bottom:calc(var(--safe-b) + 44px)}
+#coder.own.float #pad{pointer-events:none;width:min(44vw,500px);height:min(var(--padh),58vh);right:calc(var(--safe-r) + 8px);bottom:calc(var(--safe-b) + 62px)}
 #coder.own.float.lefty #pad{right:auto;left:calc(var(--safe-l) + 8px)}
 #coder.own.float.drawer-open #pad{bottom:calc(42% + 8px);height:min(var(--padh),40vh)}
-#coder.own.strip #pad{top:calc(var(--safe-t) + 6px);bottom:calc(var(--safe-b) + 6px);background:none}
-#coder.own.portrait #pad{left:10px;right:10px;bottom:70px}
-#coder.own.portrait.drawer-open #pad{bottom:42%}
 /* codeblad uit MyVA: dezelfde plekken en verhoudingen. --vw = breedte van het getoonde deel, --ar = breedte gedeeld door hoogte, --pw = hoe breed op het scherm */
-#coder.own.px{--stripw:calc(var(--pw)*1vw + 16px)}
-#coder.own.px #pad,#lvPad.px{container-type:inline-size}
-#coder.own.px.float #pad{width:min(calc(var(--pw)*1vw),calc((100vh - 150px)*var(--ar)));height:auto;aspect-ratio:var(--ar)}
-#coder.own.px.float.drawer-open #pad{width:min(calc(var(--pw)*1vw),calc((58vh - 108px)*var(--ar)));height:auto}
-#coder.own.px.strip #pad{top:auto;bottom:auto;top:calc(var(--safe-t) + 46px);width:calc(var(--pw)*1vw);right:8px;height:auto;aspect-ratio:var(--ar);max-height:calc(100vh - 60px)}
-#coder.own.px.strip.lefty #pad{right:auto;left:8px}
-#coder.own.px.portrait #pad{bottom:auto;height:auto;aspect-ratio:var(--ar);max-height:calc(100vh - 56.25vw - 250px);top:calc(var(--safe-t) + 56px + 56.25vw + 156px)}
+#coder.own.px.float #pad,#lvPad.px{container-type:inline-size}
+#coder.own.px.float #pad{width:var(--fw,50vw);bottom:var(--fb,62px);height:auto;aspect-ratio:var(--ar)}
 #coder.own.px #pad .code,#lvPad.px .code{border-radius:5px;border-width:1px;font-size:calc(var(--n,12)*100cqw/var(--vw))}
 #coder.own.px #pad .code.ev,#lvPad.px .code.ev{border-radius:999px}
 #coder.own.px #pad .code .nm,#lvPad.px .code .nm{position:absolute;inset:0;transform:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 3%;width:auto;font-size:max(6px,1em)!important;line-height:1.1;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
 #coder.own.px #pad .code.active{box-shadow:inset 0 0 0 2px #fff,0 0 8px #fff}
 .px .code .kbd{top:auto;bottom:1px;right:4px;font-size:.62em}.px .code.sw::after{font-size:.7em;right:4px;bottom:1px}#lvPad.px .cnt{font-size:.75em!important;left:4px;bottom:1px}
-.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
-#padBar{display:none}.own.px #padBar,#lvBarP{position:absolute;bottom:calc(100% + 5px);right:0;display:flex;gap:6px;pointer-events:auto}
-#padBar button,#lvBarP button{padding:6px 12px;font-size:14px;background:rgba(20,23,29,.88);border-radius:999px;white-space:nowrap}
-#lvBarP{position:static;justify-content:flex-end}
-#coder.lefty.own.px #padBar{right:auto;left:0}
+.px .code.active .nm,#lvPad.px .code:has(.cnt:not(:empty)) .nm{bottom:.72em!important;font-size:max(6px,.88em)!important}.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
+#padBar{position:absolute;bottom:calc(100% + 5px);right:0;display:flex;gap:6px;pointer-events:auto}#coder.float.nosize #padSm,#coder.float.nosize #padLg{display:none}
+#padBar button{padding:7px 12px;font-size:14px;background:rgba(20,23,29,.88);border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}#padBar button.run{box-shadow:inset 0 0 0 1.5px #fff}
+#coder.lefty.float #padBar{right:auto;left:0}
+#coder.float:not(.own) #padBar{position:fixed;bottom:auto;top:calc(var(--safe-t) + 60px);right:calc(var(--safe-r) + 12px)}#coder.lefty.float:not(.own) #padBar{right:auto;left:calc(var(--safe-l) + 12px)}
+#coder.dock #padBar{position:static;flex:none;flex-wrap:wrap;justify-content:flex-end;padding:2px 8px 8px}#coder.dock #padBar button{background:var(--panel2);max-width:min(210px,100%)}
 #grid.px{container-type:inline-size;background:#12161c!important}#grid.px .gbtn{padding:0}#grid.px .gbtn>div{border-radius:5px;padding:0 3%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-size:max(5px,calc(var(--n)*100cqw/var(--vw)))!important}#grid.px .gbtn.ev>div{border-radius:999px}#grid.px .gbtn small{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sw>div::after{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sel{z-index:5}
 #quick{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);max-width:min(760px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:rgba(20,23,29,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:9px 12px;display:flex;flex-direction:column;gap:8px}
 #quick>div{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
@@ -482,10 +491,9 @@ body.big{background:transparent;margin:0;overflow:hidden}
 /* linkshandig: codeblad links, bediening rechts */
 #coder.lefty.float #pad{right:auto;left:0}
 #coder.lefty.float #transport{left:auto!important;right:calc(var(--safe-r) + 4px);justify-content:flex-end}
-#coder.lefty.strip #topbar{left:var(--stripw,250px);right:var(--safe-r)}
 #coder.lefty.strip #vwrap{left:var(--stripw,250px);right:0}
 #coder.lefty.strip #transport{left:calc(var(--stripw,250px) + 4px)!important}
-#coder.lefty.strip #pad{right:auto;left:0;padding:calc(var(--safe-t) + 10px) 10px 30px calc(var(--safe-l) + 10px)}
+#coder.lefty.strip #pad{right:auto;left:0}
 #coder.lefty.strip #drawer{right:0;left:var(--stripw,250px)}
 .bkwarn{background:#4a3a12;border:1px solid #d6ab36;border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:100;transition:opacity .3s;pointer-events:none}
@@ -692,20 +700,40 @@ function timelineFromMyVA(d, m, sheet){
   return t;
 }
 // een ander codeblad bij een bestaande tijdlijn: momenten en rijen blijven, alleen de knoppen veranderen. sheet null = geen knoppen, 'all' = alle rijen
+// wat loopt, loopt door: staat de knop op het nieuwe blad dan gaat hij daar verder, en anders op de achtergrond (net als in MyVA). Geeft terug welke knop welke is geworden.
 function setSheet(t, sheet){
-  const norm=x=>String(x||'').trim().toLowerCase(), used=[...t.sheet.buttons,...(t.extraRows||[])].filter(b=>isRow(b)&&(b.fromMyVA||b.x||t.open[b.id]!==undefined||t.moments.some(m=>m.b===b.id))), labels=t.sheet.labels||[], open={}, openL={}, openC={}, sw={}, wasSw=t.sheet.buttons.filter(b=>(t.sw||{})[b.id]);
-  if(sheet==='all'){ t.sheet={id:shortId(),name:'Alle rijen',buttons:used,labels}; t.extraRows=[]; t.open={}; return; }
-  const sh=sheet?JSON.parse(JSON.stringify(sheet)):{id:shortId(),name:'Geen codeblad',buttons:[],labels:[]}; freshIds(sh); if(t.vars) useVars(sh,t.vars); const wasBy=new Map(t.sheet.buttons.map(b=>[b.id,b]));
-  const extra=used.filter(o=>{ if(o.of){ const w=wasBy.get(o.of), n=w&&sh.buttons.find(q=>isRow(q)&&(q.uuid===w.uuid||norm(q.name)===norm(w.name))); if(n) o.of=n.id; return true; } const own=sh.buttons.find(q=>isRow(q)&&!q.was&&q.uuid===o.uuid), b=own||sh.buttons.find(q=>isRow(q)&&!q.was&&norm(q.name)===norm(o.name)&&!used.some(u=>u!==o&&u.uuid===q.uuid)); if(!b) return true; b.was=o.id; b.uuid=o.uuid||b.uuid; if(!own||o.x||o.fromMyVA) b.color=o.color; if(t.open[o.id]!==undefined&&b.mode==='toggle'){ open[b.id]=t.open[o.id]; if((t.openL||{})[o.id]) openL[b.id]=t.openL[o.id]; if((t.openC||{})[o.id]) openC[b.id]=t.openC[o.id]; } if(o.x) b.x=o.x; if(o.fromMyVA) b.fromMyVA=true; t.moments.forEach(m=>{ if(m.b===o.id) m.b=b.id; }); return false; });
-  sh.buttons.forEach(b=>{ delete b.was; }); sh.labels=[...new Set([...(sh.labels||[]),...labels])]; t.sheet=sh; t.extraRows=extra; sh.buttons.forEach(b=>{ if(b.mode==='switch'&&wasSw.some(o=>o.uuid===b.uuid||norm(o.name)===norm(b.name))) sw[b.id]=true; }); Object.assign(t,{open,openL,openC,sw}); }
+  const norm=x=>String(x||'').trim().toLowerCase(), used=[...t.sheet.buttons,...(t.extraRows||[])].filter(b=>isRow(b)&&(b.fromMyVA||b.x||t.open[b.id]!==undefined||t.moments.some(m=>m.b===b.id))), labels=t.sheet.labels||[], to=new Map(), nw={open:{},openL:{},openC:{},openA:{}}, sw={};
+  if(sheet==='all'){ t.sheet={id:shortId(),name:'Alle rijen',buttons:used,labels}; t.extraRows=[]; return to; }
+  const sh=sheet?JSON.parse(JSON.stringify(sheet)):{id:shortId(),name:'Geen codeblad',buttons:[],labels:[]}; delete sh.edited; freshIds(sh); if(t.vars) useVars(sh,t.vars); const wasBy=new Map([...t.sheet.buttons,...(t.extraRows||[])].map(b=>[b.id,b])), keep=(a,b)=>{ for(const k in nw) if((t[k]||{})[a]!==undefined) nw[k][b]=t[k][a]; };
+  const extra=used.filter(o=>{
+    if(o.of){ const w=wasBy.get(o.of), u=w?w.uuid:o.ou, nm=w?w.name:o.on, n=sh.buttons.find(q=>isRow(q)&&q.uuid===u)||sh.buttons.find(q=>isRow(q)&&norm(q.name)===norm(nm)); if(n){ o.of=n.id; delete o.ou; delete o.on; } else { o.ou=u; o.on=nm; } return true; }
+    const own=sh.buttons.find(q=>isRow(q)&&!q.was&&q.uuid===o.uuid), b=own||sh.buttons.find(q=>isRow(q)&&!q.was&&norm(q.name)===norm(o.name)&&!used.some(u=>u!==o&&u.uuid===q.uuid)); if(!b){ keep(o.id,o.id); return true; }
+    b.was=o.id; b.uuid=o.uuid||b.uuid; if(!own||o.x||o.fromMyVA) b.color=o.color; to.set(o.id,b.id); if(b.mode==='toggle') keep(o.id,b.id); if(o.x) b.x=o.x; if(o.fromMyVA) b.fromMyVA=true; t.moments.forEach(m=>{ if(m.b===o.id) m.b=b.id; }); return false; });
+  // toggles: elk blad onthoudt zijn eigen stand
+  let on=[...(t.swKept||[]),...t.sheet.buttons.filter(b=>(t.sw||{})[b.id]).map(b=>({u:b.uuid,n:b.name,id:b.id}))]; sh.buttons.forEach(b=>{ delete b.was; if(b.mode!=='switch') return; const l=on.filter(o=>o.u===b.uuid||norm(o.n)===norm(b.name)); if(!l.length) return; sw[b.id]=true; l.forEach(o=>o.id&&to.set(o.id,b.id)); on=on.filter(o=>!l.includes(o)); }); t.swKept=on.map(({u,n})=>({u,n}));
+  sh.labels=[...new Set([...(sh.labels||[]),...labels])]; t.sheet=sh; t.extraRows=extra; Object.assign(t,nw,{sw}); return to; }
+// van codeblad wisselen tijdens het coderen. Knoppen die je alleen bij deze tijdlijn had aangepast, blijven bewaard tot je terugkomt (t.pads).
+function switchSheet(t, sheet){ const old=t.sheet, here=C&&C.t===t, pads=t.pads=t.pads||{}, parts=t.parts=t.parts||{}, mine=sheet&&sheet.buttons&&pads[sheet.id], src=mine||sheet;
+  if(here&&src&&src.buttons){ const q=JSON.parse(JSON.stringify(src)); if(t.vars) useVars(q,t.vars); const now=C.live?liveNow(C.m):vid.currentTime; rowsOf(t).filter(b=>t.open[b.id]!==undefined).forEach(b=>{ const n=q.buttons.find(x=>isRow(x)&&x.uuid===b.uuid)||q.buttons.find(x=>isRow(x)&&x.name===b.name); if(n&&n.mode!=='toggle') stopRun(t,b,now); }); }
+  if(old.buttons.length&&old.name!=='Alle rijen'){ parts[old.id]=old.part||''; if(old.edited||!S.sheets.some(x=>x.id===old.id)) pads[old.id]={...old,buttons:old.buttons.map(({x,fromMyVA,...o})=>o)}; }
+  const to=setSheet(t,src||null), n=t.sheet, m=id=>to.get(id)||id; if(mine){ n.edited=true; delete pads[n.id]; } if(parts[n.id]!==undefined) n.part=parts[n.id];
+  const done=t.varsDone=t.varsDone||{}; if(t.varsAsked) done[old.id]=1; t.varsAsked=!varsOf(n).length||!!done[n.id];
+  if(here){ (C.hist||[]).forEach(x=>{ x.opened=x.opened.map(m); x.closed.forEach(c=>{ c.id=m(c.id); }); x.sws.forEach(q=>{ q[0]=m(q[0]); }); x.evs.forEach(e=>e.to.forEach(o=>{ if(o.id) o.id=m(o.id); })); }); if(C.acts) C.acts=C.acts.map(m); ['hot','at'].forEach(k=>{ if(C[k]) C[k]=Object.fromEntries(Object.entries(C[k]).map(([id,v])=>[m(id),v])); }); } }
+const relive=()=>{ const {hist,acts,hot,at}=C; render(); Object.assign(C,{hist,acts,hot,at}); };
+async function swapSheet(sheet){ const t=C.t; hideQuick(); switchSheet(t,sheet); saveTl(t); if(C.live) return relive(); C.hidePad=!t.sheet.buttons.length; S.settings.padOff=false; buildPad(); applyLayout(); updateActive(); updateSel(); if(!t.varsAsked) askVars(t,()=>{ if(C&&C.t===t){ buildPad(); drawTimeline(); } }); }
+// wat nog loopt terwijl de knop niet op dit blad staat
+const hiddenRuns=t=>(t.extraRows||[]).filter(b=>t.open[b.id]!==undefined), padsOf=t=>{ const l=[...S.sheets,...Object.values(t.pads||{}).filter(p=>!S.sheets.some(x=>x.id===p.id))]; return t.sheet.buttons.length&&!l.some(x=>x.id===t.sheet.id)?[t.sheet,...l]:l; };
+const sheetBtn=(t,id,cls='')=>{ const n=hiddenRuns(t).length; return padsOf(t).length>1||n?`<button id="${id}" class="${cls}${n?' run':''}">${esc(t.sheet.name)}${n?' · '+n+' loopt nog':''} ▾</button>`:''; };
+const sheetMenu=(btn,t)=>popMenu(btn,[...hiddenRuns(t).map(b=>['sr-'+b.id,'■ '+b.name+' stoppen',()=>{ codeTap(b.id); if(C.live) relive(); else { buildPad(); updateActive(); } }]),...padsOf(t).map(s=>['sw-'+s.id,(s.id===t.sheet.id?'✓ ':'')+s.name,()=>{ if(s.id!==t.sheet.id) swapSheet(s); }])]);
 // tijdlijn wisselen, codeblad en spelers: hetzelfde menu bij de video en bij live
 async function addTl(m){ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return null; const from=mainTl(m), x=newTimeline(m,s); if(from) x.moments=from.moments.filter(q=>q.b==='__start').map(q=>({...JSON.parse(JSON.stringify(q)),uuid:uuid()})); await saveTl(x); pickedTl[m.id]=x.id; return x; } // de aftrap gaat mee
 function matchTools(t,m){ const to=id=>{ closeRuns(t,m); pickedTl[m.id]=id; if(C&&!C.live) savePos(true); go('code',id); };
   return [...tlsOf(m.id).map(x=>['tl-'+x.id,(x===t?'✓ ':'')+'Tijdlijn '+(x.title||'V'+x.version)+' ('+x.sheet.name+')',()=>{ if(x!==t) to(x.id); }]),['mt-new','＋ Nieuwe tijdlijn',async()=>{ const x=await addTl(m); if(x) to(x.id); }],['mt-edit','Codeblad aanpassen',()=>editPad(t)],['mt-pad','Ander codeblad',async()=>{ if(await padFor(t)){ S.settings.padOff=false; go('code',t.id); } }],['mt-sq','Spelers invullen',()=>fillPlayers(m)]]; }
 function editPad(t){ if(C&&!C.live) savePos(true); shFrom=t.id; shTry=null; shSel=''; go('sheet','tl:'+t.id); }
 // bij het wisselen stopt wat er live nog liep, anders blijft het voor altijd open
-function closeRuns(t,m){ if(!C||C.t!==t||!C.live||!liveRuns(m)) return; const now=liveNow(m); for(const b of t.sheet.buttons) if(t.open[b.id]!==undefined){ const o=t.open[b.id], q=altRow(t,b,(t.openA||{})[b.id]); delete t.open[b.id]; if(t.openA) delete t.openA[b.id]; addMoment(b,Math.max(0,o-b.pre),now,true,q); } }
-async function padFor(t){ const c=await chooseSheet('Welk codeblad bij deze tijdlijn?','Geen codeblad (alleen bewerken)','Alle rijen van deze tijdlijn als knop'); if(c===null) return false; setSheet(t, c||null); await saveTl(t); return true; }
+function closeRuns(t,m){ if(!C||C.t!==t||!C.live||!liveRuns(m)) return; const now=liveNow(m); rowsOf(t).forEach(b=>stopRun(t,b,now)); }
+function stopRun(t,b,now){ const o=t.open[b.id]; if(o===undefined) return; const q=altRow(t,b,(t.openA||{})[b.id]); delete t.open[b.id]; if(t.openA) delete t.openA[b.id]; addMoment(b,Math.max(0,Math.min(o,now)-(+b.pre||0)),Math.max(o,now),true,q); }
+async function padFor(t){ const c=await chooseSheet('Welk codeblad bij deze tijdlijn?','Geen codeblad (alleen bewerken)','Alle rijen van deze tijdlijn als knop'); if(c===null) return false; switchSheet(t, c||null); await saveTl(t); return true; }
 // nieuwe ids voor alle knoppen; 'zet ook aan' blijft naar de goede knop wijzen
 function freshIds(sh,uuids){ const to={}; sh.buttons.forEach(b=>{ const n=shortId(); to[b.id]=n; b.id=n; if(uuids) b.uuid=uuid(); }); sh.buttons.forEach(b=>{ if(b.also) b.also=to[b.also]||''; if(b.trig) b.trig=b.trig.filter(x=>to[x.id]).map(x=>({...x,id:to[x.id],...(x.c?{c:x.c.filter(k=>to[k.id]).map(k=>({...k,id:to[k.id]}))}:{})})); if(b.acc) b.acc=b.acc.map(k=>to[k]).filter(Boolean); if(b.on) b.on=b.on.map(k=>to[k]).filter(Boolean); if(b.c) b.c=b.c.filter(k=>to[k.id]).map(k=>({...k,id:to[k.id]})); if(b.alt) b.alt=b.alt.map(a=>({...a,if:(a.if||[]).filter(k=>to[k.id]).map(k=>({...k,id:to[k.id]}))})); }); if(sh.groups) sh.groups=sh.groups.map(g=>({...g,ids:g.ids.map(k=>to[k]).filter(Boolean)})); return sh; }
 const rowCount=t=>t.sheet.buttons.filter(b=>b.fromMyVA||b.x).length+(t.extraRows||[]).length+(t.startKeep?1:0);
@@ -1078,19 +1106,19 @@ async function newLive(own){ const n=await prompt2('Welke wedstrijd ga je live c
   const m={id:shortId(),name:n,videoName:'',videoSize:0,duration:0,created:Date.now(),lastPos:0,live:{halves:[]}}; S.matches.unshift(m); await saveMatch(m); await applyTemplates(m); const t=newTimeline(m,sheet); await saveTl(t); go('live',t.id); }
 function renderLive(){ const t=S.tls[view.arg], m=t&&S.matches.find(x=>x.id===t.matchId); if(!t||!unlinked(m)) return go(m?'match':'home',m&&m.id);
   C={t,m,live:true,selected:null,hidePad:false}; keepAwake(true); const L=m.live.halves, at=gridOf(t.sheet), high=Math.max(1,...[...at.values()].map(p=>p.y+p.h)), n=L.length, runs=liveRuns(m), h=Math.max(0,n-1), next=n<4?HALVES[n]:null, P=t.sheet.px?partView(t.sheet):null;
-  $('#app').innerHTML=`<div id="live"><div class="row"><button class="glass" id="back">‹ Stoppen</button><span class="spacer"></span>${n?'<button class="glass" id="lvUndo">↶ Ongedaan</button>':''}<button class="glass${LV.tl?' on':''}" id="lvTlBtn">Tijdlijn</button>${P&&P.parts.length>1?`<button class="glass" id="lvPart">${esc(P.name)} ▾</button>`:''}<button class="glass" id="lvPad2">✎ Knoppen</button><button class="glass" id="lvMore" aria-label="Meer">···</button>${n&&!runs?'<button class="glass" id="lvLink">Video koppelen</button>':''}</div>
+  $('#app').innerHTML=`<div id="live"><div class="row"><button class="glass" id="back">‹ Stoppen</button><span class="spacer"></span>${n?'<button class="glass" id="lvUndo">↶ Ongedaan</button>':''}<button class="glass${LV.tl?' on':''}" id="lvTlBtn">Tijdlijn</button>${sheetBtn(t,'lvSheet','glass')}${P&&P.parts.length>1?`<button class="glass" id="lvPart">${esc(P.name)} ▾</button>`:''}<button class="glass" id="lvPad2">✎ Knoppen</button><button class="glass" id="lvMore" aria-label="Meer">···</button>${n&&!runs?'<button class="glass" id="lvLink">Video koppelen</button>':''}</div>
     <div class="clk"><div><span class="muted">${esc(m.name)}${n?', '+(runs?HALVES[h][0]:n===1?'rust':n===2?'afgelopen':'na '+HALVES[h][0]):''}</span><b id="lvClock">00:00</b></div><div class="bar"><div id="lvBar"></div><span><i id="lvFrom" style="position:static;font-style:normal"></i><i id="lvTo" style="position:static;font-style:normal"></i></span></div><span class="spacer2"></span>
       ${runs?`<button class="white big" id="lvStop">${n===1?'Rust':'Einde'}</button>`:next&&n<2?`<button class="white big" id="lvGo">${n?'Aftrap 2e helft':'Aftrap'}</button>`:''}</div>
     <div class="mid"><div class="left${LV.tl?' tl':''}"><div id="lvPad" class="${runs?'':'off'}${P?' px':''}"${P?` style="--vw:${P.w}"`:''}>${layered(t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)};${P?`--n:${fitN(b.name,at.get(b.id),b)};`+pxCss(at.get(b.id),P):gridCss(at.get(b.id),high,isVis(b)?0:colsOf(t.sheet)>12?2:4,colsOf(t.sheet))}"><span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span><span class="cnt"></span></div>`).join('')}</div>${LV.tl?'<div id="lvTl"></div>':''}</div><div id="lvList"></div></div></div>`;
   $('#live').appendChild(quick);
   const kick=async()=>{ L.push({start:Date.now(),end:null}); await saveMatch(m); t.openL={}; t.openC={}; const s=liveNow(m), mo={uuid:uuid(),b:'__start',s:+Math.max(0,s-1).toFixed(3),e:+(s+1).toFixed(3),c:'',l:[],made:0,h:L.length-1}; t.moments.push(mo); await saveTl(t); for(const x of tlsOf(m.id)) if(x!==t){ x.moments.push({...mo,uuid:uuid(),l:[]}); await saveTl(x); } render(); };
-  const stop=async()=>{ const now=liveNow(m); for(const b of t.sheet.buttons) if(t.open[b.id]!==undefined){ const o=t.open[b.id], q=altRow(t,b,(t.openA||{})[b.id]); delete t.open[b.id]; if(t.openA) delete t.openA[b.id]; addMoment(b,Math.max(0,o-b.pre),now,true,q); } L[L.length-1].end=Date.now(); await saveMatch(m); await saveTl(t); render(); };
+  const stop=async()=>{ const now=liveNow(m); rowsOf(t).forEach(b=>stopRun(t,b,now)); L[L.length-1].end=Date.now(); await saveMatch(m); await saveTl(t); render(); };
   $('#back').onclick=async()=>{ if(liveRuns(m)&&!await ask('Even stoppen?','De klok loopt gewoon door. Je komt terug via Verder live op het beginscherm.','Stoppen')) return; go('match',m.id); };
   if($('#lvGo')) $('#lvGo').onclick=kick; if($('#lvStop')) $('#lvStop').onclick=stop; if($('#lvLink')) $('#lvLink').onclick=()=>linkVideo(m); if($('#lvUndo')) $('#lvUndo').onclick=()=>undo();
   const shift=async s=>{ const q=L[L.length-1]; if(L.length>1){ q.start=Math.max(L[L.length-2].end||0,q.start-s*1000); } else { const d=s; q.start-=d*1000; for(const y of tlsOf(m.id)){ y.moments.forEach(x=>{ if(x.b!=='__start'){ x.s+=d; x.e+=d; syncClips(x); } }); for(const k in y.open) y.open[k]+=d; await saveTl(y); } } await saveMatch(m); draw(true); };
   if($('#lvMore')) $('#lvMore').onclick=e=>popMenu(e.currentTarget,[...matchTools(t,m),n&&['lv-p1','Klok 1 seconde vooruit',()=>shift(1)],n&&['lv-m1','Klok 1 seconde terug',()=>shift(-1)],n&&['lv-p10','Klok 10 seconden vooruit',()=>shift(10)],n&&['lv-m10','Klok 10 seconden terug',()=>shift(-10)],
     !runs&&['lv-on',(n===1?'Toch nog geen rust':'Toch nog niet afgelopen'),async()=>{ L[L.length-1].end=null; await saveMatch(m); render(); }],!runs&&n>=2&&next&&['lv-et','Aftrap '+next[0],kick]]);
-  $('#lvTlBtn').onclick=()=>{ LV.tl=!LV.tl; render(); }; $('#lvPad2').onclick=()=>editPad(t); if($('#lvPart')) $('#lvPart').onclick=e=>partMenu(e.currentTarget,t.sheet,()=>{ saveTl(t); render(); }); paintAlts($('#lvPad')); if(!t.varsAsked&&varsOf(t.sheet).length) askVars(t,()=>render());
+  $('#lvTlBtn').onclick=()=>{ LV.tl=!LV.tl; render(); }; $('#lvPad2').onclick=()=>editPad(t); if($('#lvSheet')) $('#lvSheet').onclick=e=>sheetMenu(e.currentTarget,t); if($('#lvPart')) $('#lvPart').onclick=e=>partMenu(e.currentTarget,t.sheet,()=>{ saveTl(t); render(); }); paintAlts($('#lvPad')); if(!t.varsAsked&&varsOf(t.sheet).length) askVars(t,()=>render());
   const root=$('#lvPad'); root.querySelectorAll('.code').forEach(el=>el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!el.dataset.b) return; codeTap(el.dataset.b); draw(true); }));
   const evs=new Map(t.sheet.buttons.filter(b=>b.mode==='event').map(b=>[b.id,b.name])); let sig='', barAt=-1; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00'; root.querySelectorAll('.shclk').forEach(x=>x.textContent=$('#lvClock').textContent);
     const names=new Map(rowsOf(t).map(b=>[b.id,b])), list=t.moments.filter(x=>x.b!=='__start'), mine=playlistsOf(m.id), k=[LV.side,LV.open,h,runs,Math.floor(span/60),Object.keys(t.open).join(),list.map(x=>x.uuid+x.s+x.e+x.c+x.l).join(),mine.map(p=>p.name+allClips(p).map(c=>c.uuid+c.name).join()).join()].join('|');
@@ -1297,11 +1325,13 @@ function gridOf(s){ const COLS=colsOf(s), out=new Map(), used=[]; if(s.grid) s.b
   const big=s.buttons.filter(b=>b.mode==='toggle'), few=big.length<=6; put(big,few?6:4,few?3:2); put(s.buttons.filter(isDeco),6,1); put(s.buttons.filter(b=>b.mode!=='toggle'&&isRow(b)),4,2); put(s.buttons.filter(b=>b.mode==='event'||b.mode==='switch'),3,1); return out; }
 // Een codeblad uit MyVA houdt zijn plekken in pixels (s.px, s.cols = breedte). Knoppen die bij elkaar staan vormen een deel, want zo'n blad is vaak groter dan het scherm.
 function partsOf(s){ const at=gridOf(s), left=s.buttons.filter(b=>at.has(b.id)), out=[]; while(left.length){ const ids=[left.shift()], q={...at.get(ids[0].id)}; for(let more=true;more;){ more=false; for(let i=left.length;i--;){ const p=at.get(left[i].id); if(hits({x:q.x-30,y:q.y-30,w:q.w+60,h:q.h+60},p)&&ids.some(b=>{ const a=at.get(b.id); return hits({x:a.x-30,y:a.y-30,w:a.w+60,h:a.h+60},p); })){ const x=Math.min(q.x,p.x), y=Math.min(q.y,p.y); Object.assign(q,{w:Math.max(q.x+q.w,p.x+p.w)-x,h:Math.max(q.y+q.h,p.y+p.h)-y,x,y}); ids.push(...left.splice(i,1)); more=true; } } } out.push({...q,ids}); }
-  out.sort((a,b)=>b.ids.length-a.ids.length); out.forEach((q,i)=>{ q.name=i?(q.ids.slice().sort((a,b)=>at.get(a.id).y-at.get(b.id).y||at.get(a.id).x-at.get(b.id).x)[0].name):'Hoofdblad'; }); return out; }
+  // losse knoppen horen bij het deel ernaast, zolang dat deel daar niet veel breder van wordt
+  const gap=(a,b)=>Math.max(0,a.x-b.x-b.w,b.x-a.x-a.w,a.y-b.y-b.h,b.y-a.y-a.h), wide=(a,b)=>Math.max(a.x+a.w,b.x+b.w)-Math.min(a.x,b.x); for(let more=true;more;){ more=false; for(const q of out.slice().sort((a,b)=>a.ids.length-b.ids.length)){ if(q.ids.length>2) break; const o=out.filter(o=>o!==q&&gap(q,o)<=110&&(o.ids.length<12||wide(q,o)<=o.w*1.1)).sort((a,b)=>gap(q,a)-gap(q,b))[0]; if(!o) continue; const x=Math.min(q.x,o.x), y=Math.min(q.y,o.y); Object.assign(o,{w:wide(q,o),h:Math.max(q.y+q.h,o.y+o.h)-y,x,y}); o.ids.push(...q.ids); out.splice(out.indexOf(q),1); more=true; break; } }
+  const seen={}; out.sort((a,b)=>b.ids.length-a.ids.length); out.forEach((q,i)=>{ q.name=i?(q.ids.slice().sort((a,b)=>at.get(a.id).y-at.get(b.id).y||at.get(a.id).x-at.get(b.id).x)[0].name):'Hoofdblad'; const k=seen[q.name]=(seen[q.name]||0)+1; if(k>1) q.name+=' '+k; }); return out; }
 // het deel dat je ziet, met een randje eromheen
 function partView(s){ const l=partsOf(s), all=s.part==='*'&&l.length>1, q=all?null:l.find(x=>x.name===s.part)||l[0], at=[...gridOf(s).values()], b=q||(at.length?(x=>({x:x[0],y:x[1],w:Math.max(...at.map(p=>p.x+p.w))-x[0],h:Math.max(...at.map(p=>p.y+p.h))-x[1]}))([Math.min(...at.map(p=>p.x)),Math.min(...at.map(p=>p.y))]):{x:0,y:0,w:600,h:300}), w=Math.max(b.w,600);
   return {x:b.x-3,y:b.y-3,w:w+6,h:Math.max(b.h,60)+6,name:all?'Hele blad':q?q.name:'Hoofdblad',parts:l,has:id=>!q||q.ids.some(k=>k.id===id)}; }
-const partMenu=(btn,s,then)=>{ const V=partView(s); popMenu(btn,[...V.parts.map((q,i)=>['pt-'+i,(V.name===q.name?'✓ ':'')+q.name+' ('+q.ids.length+')',()=>{ s.part=i?q.name:''; then(); }]),['pt-all',(s.part==='*'?'✓ ':'')+'Hele blad',()=>{ s.part='*'; then(); }]]); };
+const partMenu=(btn,s,then)=>{ const V=partView(s); popMenu(btn,[['pt-all',(s.part==='*'?'✓ ':'')+'Hele blad',()=>{ s.part='*'; then(); }],...V.parts.map((q,i)=>['pt-'+i,(V.name===q.name?'✓ ':'')+q.name+' ('+q.ids.length+')',()=>{ s.part=i?q.name:''; then(); }])]); };
 const pxCss=(p,V)=>`left:${(p.x-V.x)/V.w*100}%;top:${(p.y-V.y)/V.h*100}%;width:${p.w/V.w*100}%;height:${p.h/V.h*100}%`;
 // letters zo groot als in MyVA, en kleiner als een lange naam anders niet past
 function fitN(name,p,b){ const t=String(name||''), long=Math.max(1,...t.split(/\s+/).map(x=>x.length)), n=b.fz||12*(FS[b.fs]||1); return +Math.max(5,Math.min(n,Math.sqrt(Math.max(1,(p.w-12)*(p.h-3))/(Math.max(t.length,3)*.72)),(p.w-12)/(long*.62))).toFixed(2); }
@@ -1353,7 +1383,7 @@ const selfText=(b,s)=>condText(b.c,s)?`${b.name} werkt alleen als ${condText(b.c
 // regels die elkaar tegenspreken: een tik die dezelfde knop aan én uit wil zetten. Regels met een voorwaarde tellen niet mee.
 function ruleClash(s){ const out=[], by=id=>s.buttons.find(x=>x.id===id); s.buttons.filter(b=>!isDeco(b)).forEach(b=>['on','off'].forEach(w0=>{ if(w0==='off'&&!isTwo(b)) return; const want=new Map([[b.id,new Set([w0])]]), todo=[[b,w0]], done=new Set();
     while(todo.length){ const [x,w]=todo.shift(), key=x.id+w; if(done.has(key)) continue; done.add(key); trigs(x).forEach(q=>{ const o=by(q.id); if(!o||q.w!==w||(q.c||[]).length||(o.c||[]).length||!canRun(o)||q.do==='sw') return; if(!want.has(o.id)) want.set(o.id,new Set()); want.get(o.id).add(q.do); todo.push([o,q.do]); }); }
-    want.forEach((v,id)=>{ if(v.size>1) out.push(id===b.id?`${b.name} zet via een andere knop zichzelf weer ${w0==='on'?'uit':'aan'}.`:`${b.name} zet ${by(id).name} aan én uit.`); }); })); return [...new Set(out)]; }
+    want.forEach((v,id)=>{ if(v.size>1&&(id!==b.id||isTwo(b))) out.push(id===b.id?`${b.name} zet via een andere knop zichzelf weer ${w0==='on'?'uit':'aan'}.`:`${b.name} zet ${by(id).name} aan én uit.`); }); })); return [...new Set(out)]; }
 // welke clips een event aannemen. Hoort het event bij bepaalde highlights (ev.on), dan alleen die. Anders zoals in MyVA: altijd, alleen de laatste 1 tot 5 aangezette, of nooit (lk), en eventueel alleen gekozen events (acc)
 const takes=(b,ev,acts)=>{ const me=b&&(b.of||b.id); if((ev.on||[]).length) return !!b&&ev.on.includes(me); if(!b) return true; if(b.lk==='no'||b.acc&&!b.acc.includes(ev.id)) return false; if(!b.lk) return true; const last=[...new Set([...acts].reverse())], i=last.indexOf(me); return i<0?last.length<b.lk:i<b.lk; };
 const FS={S:.75,L:1.35,XL:1.8}, isImg=x=>/^data:image\/(png|jpeg);base64,[\w+/=]+$/.test(x||''), lookOf=b=>`background:${b.bare?'transparent':b.color}${isImg(b.img)?` url('${b.img}') center/${b.fit==='cover'?'cover':'contain'} no-repeat`:''};color:${b.tc||(b.bare?'#FFFFFF':textColor(b.color))}${FS[b.fs]?';--fz:'+FS[b.fs]:''}`, kindOf=b=>(b.mode==='visual'?' deco vis':isDeco(b)?' deco':b.mode==='event'?' ev':b.mode==='switch'?' sw':'')+(b.img?' img':'');
@@ -1403,7 +1433,7 @@ let shSel='', shTry=null, shTab='knop', shDirty='', shFrom=''; // shFrom: tijdli
 // gekozen knop, en de stand bij uitproberen
 function renderSheetEdit(){
   const tl=String(view.arg).startsWith('tl:')?S.tls[view.arg.slice(3)]:null, s=tl?tl.sheet:S.sheets.find(x=>x.id===view.arg); if(!s) return go(tl===undefined||String(view.arg).startsWith('tl:')?'home':'sheets');
-  const save=()=>{ if(!tl) shDirty=s.id; return tl?saveTl(tl):saveSheets(); }, m=tl&&S.matches.find(x=>x.id===tl.matchId), again=()=>{ save(); render(); }; s.labels=s.labels||[]; let at=gridOf(s); const need=()=>Math.max(...[...at.values()].map(p=>p.y+p.h),0);
+  const save=()=>{ if(tl) s.edited=true; else shDirty=s.id; return tl?saveTl(tl):saveSheets(); }, m=tl&&S.matches.find(x=>x.id===tl.matchId), again=()=>{ save(); render(); }; s.labels=s.labels||[]; let at=gridOf(s); const need=()=>Math.max(...[...at.values()].map(p=>p.y+p.h),0);
   const COLS=colsOf(s), K=COLS/12, groups=ownGroups(s), b=shTry?null:s.buttons.find(x=>x.id===shSel)||null, rows=Math.max(need()+(shTry?0:1),6), RH=46, V=s.px?partView(s):null, gh=V?V.h+(shTry?0:60):0, Vg=V?{...V,h:gh}:null;
   const pls=tplsOf().flatMap(tp=>[[tp.name,''],...tp.folders.map(f=>[tp.name,f.name])]), plVal=x=>x?JSON.stringify([x.n,x.f||'']):'', plOpts=b?[...pls.map(p=>[JSON.stringify(p),p[1]?p[0]+' › '+p[1]:p[0]]),...(pls.some(p=>p[0]===b.name&&!p[1])?[]:[[JSON.stringify([b.name,'']),'Playlist '+b.name]])]:[]; if(b&&b.pl&&!plOpts.some(o=>o[0]===plVal(b.pl))) plOpts.unshift([plVal(b.pl),b.pl.n+(b.pl.f?' › '+b.pl.f:'')]);
   const opt=(v,n,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(n)}</option>`, targets=b?s.buttons.filter(x=>x!==b&&!isDeco(x)):[], bare=x=>x.fromMyVA||x.x||tl&&tl.moments.some(y=>y.b===x.id);
@@ -1451,9 +1481,9 @@ function renderSheetEdit(){
   document.querySelectorAll('[data-vis]').forEach(x=>x.onclick=()=>{ shSel=x.dataset.vis; render(); });
   const users=tl?[]:Object.values(S.tls).filter(x=>x.sheet&&x.sheet.id===s.id);
   $('#back').onclick=()=>{ shTry=null; if(tl) return shFrom===tl.id?(shFrom='',go('code',tl.id)):go('match',tl.matchId); const leave=()=>go('sheets'); if(shDirty!==s.id||!users.length) return leave(); shDirty='';
-    modal(`<h3>Ook in je wedstrijden?</h3><p>${users.length===1?'Eén tijdlijn gebruikt':many(users.length,'tijdlijn','tijdlijnen')+' gebruiken'} dit codeblad. Je clips blijven staan. Wat je daar zelf aan de knoppen had veranderd, wordt vervangen.</p><div class="actions"><button class="ghost" data-a="0">Alleen voor nieuwe wedstrijden</button><button class="primary" data-a="1">Bijwerken</button></div>`,(b,close)=>b.querySelectorAll('[data-a]').forEach(x=>x.onclick=async()=>{ close(); if(x.dataset.a==='1'){ for(const t of users){ setSheet(t,s); await saveTl(t); } toast('Codeblad bijgewerkt'); } leave(); })); };
-  if($('#shKeep')) $('#shKeep').onclick=e=>{ const old=S.sheets.find(x=>x.id===s.id), copy=()=>{ const c=JSON.parse(JSON.stringify(s)); c.buttons.forEach(q=>{ delete q.x; delete q.fromMyVA; }); return c; };
-    popMenu(e.currentTarget,[old&&['sk-old','Vast codeblad '+old.name+' bijwerken',async()=>{ Object.assign(old,copy()); await saveSheets(); toast('Vast codeblad bijgewerkt'); }],['sk-new','Als nieuw codeblad bewaren',async()=>{ const n=await prompt2('Naam van het codeblad',s.name); if(!n) return; const c=freshIds(copy(),true); c.id=shortId(); c.name=n; S.sheets.push(c); await saveSheets(); toast('Bewaard bij Codebladen'); }]]); };
+    modal(`<h3>Ook in je wedstrijden?</h3><p>${users.length===1?'Eén tijdlijn gebruikt':many(users.length,'tijdlijn','tijdlijnen')+' gebruiken'} dit codeblad. Je clips blijven staan. Wat je daar zelf aan de knoppen had veranderd, wordt vervangen.</p><div class="actions"><button class="ghost" data-a="0">Alleen voor nieuwe wedstrijden</button><button class="primary" data-a="1">Bijwerken</button></div>`,(b,close)=>b.querySelectorAll('[data-a]').forEach(x=>x.onclick=async()=>{ close(); if(x.dataset.a==='1'){ for(const t of Object.values(S.tls)) if(t.pads&&t.pads[s.id]){ delete t.pads[s.id]; await saveTl(t); } for(const t of users){ setSheet(t,s); await saveTl(t); } toast('Codeblad bijgewerkt'); } leave(); })); };
+  if($('#shKeep')) $('#shKeep').onclick=e=>{ const old=S.sheets.find(x=>x.id===s.id), copy=()=>{ const c=JSON.parse(JSON.stringify(s)); delete c.edited; c.buttons.forEach(q=>{ delete q.x; delete q.fromMyVA; }); return c; };
+    popMenu(e.currentTarget,[old&&['sk-old','Vast codeblad '+old.name+' bijwerken',async()=>{ Object.assign(old,copy()); delete s.edited; await saveSheets(); await saveTl(tl); toast('Vast codeblad bijgewerkt'); }],['sk-new','Als nieuw codeblad bewaren',async()=>{ const n=await prompt2('Naam van het codeblad',s.name); if(!n) return; const c=freshIds(copy(),true); c.id=shortId(); c.name=n; S.sheets.push(c); await saveSheets(); toast('Bewaard bij Codebladen'); }]]); };
   if($('#addGr')) $('#addGr').onclick=()=>{ groups.push({id:shortId(),ids:[]}); again(); }; document.querySelectorAll('[data-grm]').forEach(x=>x.onclick=()=>{ groups.splice(+x.dataset.grm,1); again(); });
   document.querySelectorAll('[data-gr]').forEach(x=>x.onclick=()=>{ const [i,id]=x.dataset.gr.split('|'), l=groups[+i].ids, k=l.indexOf(id); k<0?l.push(id):l.splice(k,1); again(); }); $('#sname').onchange=e=>{ s.name=e.target.value.trim()||'Codeblad'; save(); };
   $('#shTry').onclick=()=>{ shTry=shTry?null:{on:{},log:[]}; render(); }; $('#shShare').onclick=e=>popMenu(e.currentTarget,[['sh-app','Voor deze app',()=>shareOrDownload('Codeblad '+s.name.replace(/[\/\\:*?"<>|]/g,'-')+'.json',JSON.stringify({type:'analyse-codeblad',v:1,app:APP_VERSION,sheet:{...s,buttons:s.buttons.map(({x,fromMyVA,...o})=>o)}}))],['sh-myva','Voor MyVA',async()=>{ const q=toScheme(s); if(q.note.length&&!await ask('Delen met MyVA',`Dit gaat niet mee, want MyVA kent het niet:<br><br>${q.note.map(esc).join('<br>')}`,'Toch delen')) return; shareOrDownload(s.name.replace(/[\/\\:*?"<>|]/g,'-')+'.MyVAhighlightscheme',JSON.stringify(q.scheme)); }]]);
@@ -1462,7 +1492,7 @@ function renderSheetEdit(){
   const place=(x,w,h)=>{ w=Math.max(1,Math.round(w)); if(!s.grid&&isDeco(x)) fix(); if(s.grid) x.pos=freeSpot(s,w,h); s.buttons.push(x); shSel=x.id; again(); }, fresh=n=>{ let q=n, i=2; while(s.buttons.some(x=>x.name===q)) q=n+' '+i++; return q; };
   document.querySelectorAll('[data-add]').forEach(e=>e.onclick=()=>{ const k=e.dataset.add, deco=isDeco({mode:k}), x={id:shortId(),uuid:uuid(),name:fresh({tap:'Nieuwe highlight',switch:'Nieuwe toggle',event:'Nieuw event',text:'Kop',clock:'Klok',visual:'Visual'}[k]),color:k==='visual'?'#3A4250':deco?'#FFFFFF':SWATCHES[s.buttons.length%SWATCHES.length],mode:k,pre:k==='tap'?5:0,post:k==='tap'?5:0,key:''}; if(deco&&k!=='visual') x.bare=true; shTab='knop'; const [w0,h0]={tap:[4,2],switch:[3,1],event:[3,1],text:[6,1],clock:[4,1],visual:[4,3]}[k]; V?place(x,k==='visual'?230:k==='text'?230:115,k==='visual'?120:40):place(x,w0*K,h0); });
   if($('#shDone')) $('#shDone').onclick=()=>$('#back').click();
-  if($('#shUse')) $('#shUse').onclick=e=>popMenu(e.currentTarget,[['us-v','Nieuwe wedstrijd met video',()=>newMatch(s)],['us-l','Live zonder beeld',()=>newLive(s)],...byUse().slice(0,5).map((x,i)=>{ const t=mainTl(x); return t&&['us-m'+i,'Bij '+x.name,async()=>{ if(!await ask('Dit codeblad gebruiken?',`De knoppen bij <b>${esc(x.name)}</b> worden die van <b>${esc(s.name)}</b>. Je clips blijven staan.`,'Gebruiken')) return; setSheet(t,s); S.settings.padOff=false; await saveTl(t); go(unlinked(x)?'live':'code',t.id); }]; })]);
+  if($('#shUse')) $('#shUse').onclick=e=>popMenu(e.currentTarget,[['us-v','Nieuwe wedstrijd met video',()=>newMatch(s)],['us-l','Live zonder beeld',()=>newLive(s)],...byUse().slice(0,5).map((x,i)=>{ const t=mainTl(x); return t&&['us-m'+i,'Bij '+x.name,async()=>{ if(!await ask('Dit codeblad gebruiken?',`De knoppen bij <b>${esc(x.name)}</b> worden die van <b>${esc(s.name)}</b>. Je clips blijven staan.`,'Gebruiken')) return; switchSheet(t,s); S.settings.padOff=false; await saveTl(t); go(unlinked(x)?'live':'code',t.id); }]; })]);
   const addL=()=>{ const v=$('#newL').value.trim(); if(v&&!s.labels.includes(v)){ s.labels.push(v); again(); } }; $('#addL').onclick=addL; $('#newL').onkeydown=e=>{ if(e.key==='Enter') addL(); };
   document.querySelectorAll('[data-lrm]').forEach(x=>x.onclick=()=>{ const [l]=s.labels.splice(+x.dataset.lrm,1); s.buttons.forEach(k=>{ if(k.labels) k.labels=k.labels.filter(q=>q!==l); }); again(); });
   if(b){ const num=e=>Math.max(0,parseFloat(String(e.target.value).replace(',','.'))||0);
@@ -1481,7 +1511,7 @@ function renderSheetEdit(){
     if($('#pNewL')){ const el=$('#pNewL'), add=()=>{ const v=el.value.trim(); if(!v) return; el.value=''; if(!s.labels.includes(v)) s.labels.push(v); const l=b.labels||(b.labels=[]); if(!l.includes(v)) l.push(v); again(); $('#pNewL').focus(); }; el.onkeydown=e=>{ if(e.key==='Enter') add(); }; el.onblur=()=>{ if(el.isConnected&&el.value.trim()) add(); }; }
     document.querySelectorAll('[data-pl1]').forEach(x=>x.onclick=()=>{ const l=b.labels||(b.labels=[]), v=x.dataset.pl1; l.includes(v)?l.splice(l.indexOf(v),1):l.push(v); again(); });
     $('#pRm').onclick=async()=>{ const n=tl?tl.moments.filter(x=>x.b===b.id).length:0; if(!await ask('Knop verwijderen?',`<b>${esc(b.name)}</b> gaat van het codeblad.${n?` De ${many(n,'clip','clips')} van deze knop blijven op de tijdlijn staan.`:''}`,'Verwijder',true)) return; s.buttons.splice(s.buttons.indexOf(b),1); dropRefs(s,b.id); if(tl){ delete tl.open[b.id]; if(n||b.x||b.fromMyVA) (tl.extraRows=tl.extraRows||[]).push(b); } shSel=''; again(); }; }
-  if($('#shPart')) $('#shPart').onclick=e=>partMenu(e.currentTarget,s,()=>{ shSel=''; save(); render(); });
+  if($('#shPart')) $('#shPart').onclick=e=>partMenu(e.currentTarget,s,()=>{ shSel=''; tl?saveTl(tl):saveSheets(); render(); });
   const g=$('#grid');
   if(shTry){ const acts=shTry.acts=shTry.acts||[], hot=shTry.hot=shTry.hot||{}, isOn=id=>hot[id]>Date.now()||!!shTry.on[id], now=x=>faceOf(x,altOf(x,isOn)), say=x=>{ shTry.log.unshift(x); shTry.log.length=Math.min(shTry.log.length,12); draw(); }, draw=()=>{ g.querySelectorAll('.gbtn').forEach(x=>{ const b=s.buttons.find(y=>y.id===x.dataset.gb); x.classList.toggle('on',!!shTry.on[b.id]); if((b.alt||[]).length&&!shTry.on[b.id]){ const f=now(b); $('span',x).textContent=f.name; x.firstChild.style.background=f.color; if(V) x.style.setProperty('--n',fitN(f.name,at.get(b.id),b)); } }); $('#tryLog').innerHTML=shTry.log.map(esc).join('<br>')||'<span class="muted">Nog niets getikt.</span>'; };
     const last=()=>shTry.log.find(x=>x.startsWith('Clip ')), clip=x=>say(`Clip ${x.name}${x.pl?', in playlist '+x.pl.n+(x.pl.f?' › '+x.pl.f:''):''}${x.cmt==='stop'||x.cmt&&x.mode!=='toggle'?', vraagt om comment':''}`);
@@ -1789,7 +1819,7 @@ const isPortrait=()=>window.innerHeight>window.innerWidth;
 function applyLayout(){
   if(!C) return;
   const l = isPortrait() ? 'portrait' : S.settings.landscapeLayout;
-  coder.classList.remove('portrait','float','strip'); coder.classList.add(l);
+  coder.classList.remove('portrait','float','strip'); coder.classList.add(l); coder.classList.toggle('dock',l!=='float');
   coder.classList.toggle('lefty', S.settings.hand==='left');
   $('#opacityWrap').classList.toggle('hidden', l!=='float');
   $('#layoutBtn').textContent = l==='float' ? 'Strook' : 'Zwevend';
@@ -1802,18 +1832,40 @@ $('#opacity').oninput=e=>{ S.settings.padOpacity=parseFloat(e.target.value); doc
 $('#opacity').onchange=()=>saveSettings();
 
 function buildPad(){
-  const own=C.t.sheet.grid?gridOf(C.t.sheet):null, high=own?Math.max(...[...own.values()].map(p=>p.y+p.h),1):1; coder.classList.toggle('own',!!own); coder.style.setProperty('--padh',high*54+'px'); coder.appendChild(quick); const P=own&&C.t.sheet.px?partView(C.t.sheet):null; coder.classList.toggle('px',!!P); if(P){ coder.style.setProperty('--vw',P.w); coder.style.setProperty('--ar',(P.w/P.h).toFixed(4)); coder.style.setProperty('--pw',S.settings.padW||53); }
-  pad.innerHTML = layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?`;--n:${fitN(b.name,own.get(b.id),b)};`+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
-    <span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('')+(P?`<div id="padBar">${P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button></div>`:'');
-  if(P){ $('#padBar').onpointerdown=e=>e.stopPropagation(); const size=d=>{ S.settings.padW=clamp((S.settings.padW||53)+d,30,98); saveSettings(); coder.style.setProperty('--pw',S.settings.padW); layoutPad(); resizeCanvas(); }; $('#padSm').onclick=()=>size(-8); $('#padLg').onclick=()=>size(8); if($('#padPart')) $('#padPart').onclick=e=>partMenu(e.currentTarget,C.t.sheet,()=>{ saveTl(C.t); buildPad(); updateActive(); }); }
+  const own=C.t.sheet.grid?gridOf(C.t.sheet):null, high=own?Math.max(...[...own.values()].map(p=>p.y+p.h),1):1; coder.classList.toggle('own',!!own); coder.style.setProperty('--padh',high*54+'px'); coder.appendChild(quick); const P=own&&C.t.sheet.px?partView(C.t.sheet):null; coder.classList.toggle('px',!!P); if(P){ coder.style.setProperty('--vw',P.w); coder.style.setProperty('--ar',(P.w/P.h).toFixed(4)); } padTap=null;
+  pad.innerHTML = `<div id="padBar">${sheetBtn(C.t,'padSheet')}${P&&P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button></div><div id="padScroll"><div id="padIn">`+layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?`;--n:${fitN(b.name,own.get(b.id),b)};`+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
+    <span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('')+'</div></div><div id="padGrip"></div>'; coder.classList.toggle('nosize',!P);
+  $('#padBar').onpointerdown=e=>e.stopPropagation(); if($('#padSheet')) $('#padSheet').onclick=e=>sheetMenu(e.currentTarget,C.t);
+  const size=d=>{ if(!docked()&&P){ S.settings.padW=clamp((S.settings.padW||53)+d*8,30,98); saveSettings(); layoutPad(); resizeCanvas(); return; } const z=padZoom(), n=z*(d>0?1.25:.8); setPadZoom((z-1)*(n-1)<-.001?1:n); saveSettings(); };
+  $('#padSm').onclick=()=>size(-1); $('#padLg').onclick=()=>size(1); if($('#padPart')) $('#padPart').onclick=e=>partMenu(e.currentTarget,C.t.sheet,()=>{ saveTl(C.t); buildPad(); updateActive(); });
+  // zwevend reageert een knop meteen. Naast het beeld kun je schuiven en zoomen, dus daar telt een tik pas als je loslaat, met de tijd van het neerzetten.
   pad.querySelectorAll('.code').forEach(el=>{
-    el.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); wake(); if(el.dataset.b) codeTap(el.dataset.b); });
+    el.addEventListener('pointerdown', e=>{ wake(); if(docked()){ if(el.dataset.b&&!e.button){ padTap=padTap?{off:true}:{id:el.dataset.b,p:e.pointerId,x:e.clientX,y:e.clientY,at:vid.currentTime}; } return; } e.preventDefault(); e.stopPropagation(); if(el.dataset.b) codeTap(el.dataset.b); });
   });
+  gripPad(); setPadZoom(padZoom());
   layoutPad(); paintAlts(pad);
 }
+let padTap=null; const docked=()=>!coder.classList.contains('float');
+window.addEventListener('pointermove',e=>{ if(padTap&&padTap.p===e.pointerId&&Math.hypot(e.clientX-padTap.x,e.clientY-padTap.y)>10) padTap={off:true}; },true);
+window.addEventListener('pointercancel',()=>{ padTap=null; },true);
+window.addEventListener('pointerup',e=>{ const q=padTap; if(e.isPrimary||q&&q.p===e.pointerId) padTap=null; if(q&&q.p===e.pointerId&&C&&!C.live) codeTap(q.id,q.at); },true);
+// zoom op het codeblad naast of onder het beeld, per blad en per deel onthouden
+const zoomKey=()=>C.t.sheet.id+'|'+(C.t.sheet.part||''), padZoom=()=>(S.settings.padZoom||{})[zoomKey()]||1;
+function setPadZoom(z,cx,cy){ const sc=$('#padScroll'), was=+coder.style.getPropertyValue('--z')||1; z=+clamp(z,.4,5).toFixed(3); const l=S.settings.padZoom=S.settings.padZoom||{}, k=zoomKey(); delete l[k]; if(z!==1) l[k]=z; for(const x of Object.keys(l).slice(0,-60)) delete l[x];
+  const q=sc.getBoundingClientRect(), x=cx===undefined?0:cx-q.left, y=cy===undefined?0:cy-q.top, a=(sc.scrollLeft+x)*z/was-x, b=(sc.scrollTop+y)*z/was-y; coder.style.setProperty('--z',z); if(docked()){ sc.scrollLeft=a; sc.scrollTop=b; } }
+(function(){ let p=null; const mid=t=>[Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2], inPad=e=>C&&docked()&&e.target.closest&&e.target.closest('#padScroll');
+  pad.addEventListener('touchstart',e=>{ if(e.touches.length===2&&inPad(e)){ e.preventDefault(); padTap={off:true}; const [d]=mid(e.touches); p={d:d||1,z:padZoom()}; } },{passive:false});
+  pad.addEventListener('touchmove',e=>{ if(!p||e.touches.length!==2) return; if(e.cancelable) e.preventDefault(); const [d,x,y]=mid(e.touches); setPadZoom(p.z*d/p.d,x,y); },{passive:false});
+  ['touchend','touchcancel'].forEach(k=>pad.addEventListener(k,e=>{ if(p&&e.touches.length<2){ p=null; saveSettings(); } if(!e.touches.length) padTap=null; }));
+  pad.addEventListener('gesturestart',e=>e.preventDefault()); let w=0; pad.addEventListener('wheel',e=>{ if(!e.ctrlKey||!inPad(e)) return; e.preventDefault(); setPadZoom(padZoom()*Math.exp(-e.deltaY/200),e.clientX,e.clientY); clearTimeout(w); w=setTimeout(saveSettings,300); },{passive:false}); })();
+// de rand van het codeblad verslepen: meer of minder ruimte naast het beeld
+const stripW=()=>clamp(S.settings.stripW?S.settings.stripW*innerWidth/100:C.t.sheet.px?innerWidth*.44:C.t.sheet.grid?innerWidth*.36:250,170,innerWidth*.75);
+function gripPad(){ const g=$('#padGrip'); g.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); wake(); const left=coder.classList.contains('lefty'), x0=e.clientX, w0=stripW(); g.setPointerCapture(e.pointerId); g.onpointermove=v=>{ S.settings.stripW=+(clamp(w0+(left?1:-1)*(v.clientX-x0),170,innerWidth*.75)/innerWidth*100).toFixed(2); coder.style.setProperty('--stripw',stripW()+'px'); }; g.onpointerup=g.onpointercancel=()=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; saveSettings(); applyLayout(); }; }; }
 // duimboog rechtsonder (zwevend)
 function layoutPad(){
-  const els=[...pad.querySelectorAll('.code:not(.deco)')];
+  const els=[...pad.querySelectorAll('.code:not(.deco)')]; if(!C) return; const tr=$('#transport').getBoundingClientRect(), H=innerHeight, W=innerWidth; coder.style.setProperty('--stripw',stripW()+'px'); coder.style.setProperty('--ptop',Math.round(tr.bottom+6)+'px');
+  // een groot zwevend blad mag niet achter de afspeelknoppen of op het greepje liggen: ernaast als dat past, en anders erboven
+  if(coder.classList.contains('px')&&coder.classList.contains('float')){ const ar=+coder.style.getPropertyValue('--ar')||1, sb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b'))||0, low=drawer.classList.contains('open')?H*.42+8:sb+62, high=H-tr.top+6, want=W*(S.settings.padW||53)/100, fit=b=>Math.max(120,Math.min(want,(H-b-104)*ar)), side=Math.min(fit(low),W-24-(coder.classList.contains('lefty')?W-tr.left:tr.right)), over=fit(high), up=over>side; coder.style.setProperty('--fw',Math.round(up?over:side)+'px'); coder.style.setProperty('--fb',Math.round(up?high:low)+'px'); }
   if(coder.classList.contains('own')) return;
   if(!coder.classList.contains('float')){ els.forEach(el=>{el.style.right=el.style.left=el.style.bottom='';}); return; }
   const side = coder.classList.contains('lefty') ? 'left' : 'right';
@@ -1846,12 +1898,12 @@ coder.addEventListener('pointerdown', wake, true);
 function sheetClock(m,t,T){ const K=kicksOf(m,t); let h=-1; while(h+1<K.length&&T>=K[h+1]) h++; return h<0?fmt(T):mmss(HALVES[Math.min(h,3)][1]*60+T-K[h]); }
 /* knoppen */
 function flash(id){ const el=(C&&C.live?$('#lvPad'):pad).querySelector(`[data-b="${id}"]`); if(el){ el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),180); } }
-function codeTap(id){
+function codeTap(id,at){
   if(!C) return;
   if(document.querySelector('.modalbg')) return;
   const b=rowsOf(C.t).find(x=>x.id===id)||C.t.sheet.buttons.find(x=>x.id===id); if(!b||isDeco(b)) return;
   if(C.live&&!liveRuns(C.m)) return toast('Tik eerst op Aftrap');
-  const now=C.live?liveNow(C.m):vid.currentTime, dur=C.live?1e9:vid.duration||C.m.duration;
+  const now=C.live?liveNow(C.m):at===undefined?vid.currentTime:at, dur=C.live?1e9:vid.duration||C.m.duration;
   flash(id);
   startCode(b, now, dur);
 }
@@ -1874,7 +1926,7 @@ function askNotes(l){ if(!l.length||!C) return; const [o,mo]=l.shift(), t=C.t, o
   if(C.live&&!mo) fake.h=C.m.live.halves.length-1;
   editMoment(fake, true, ok=>{ if(!mo&&ok){ (t.openC=t.openC||{})[o.id]=fake.c; (t.openL=t.openL||{})[o.id]=fake.l; saveTl(t); } askNotes(l); }); }
 // een event komt op wat nu loopt of door deze tik stopt, of alleen op de laatste daarvan. Loopt er niets, dan gebeurt er niets, net als in MyVA.
-function addEvent(b, now){ const t=C.t, n=b.name, row=id=>rowsOf(t).find(x=>x.id===id), at=id=>(C.at||{})[id]||0; const nowOff=new Set((C.tx?C.tx.closed:[]).map(c=>c.mo)); let hit=t.moments.filter(x=>x.b!=='__start'&&(nowOff.has(x.uuid)||x.s<=now+.05&&x.e-((row(x.b)||{}).mode==='toggle'?(+row(x.b).post||0)+.1:0)>now+.01)&&takes(row(x.b),b,C.acts||[])), ids=Object.keys(t.open).filter(id=>takes(row(id),b,C.acts||[]));
+function addEvent(b, now){ const t=C.t, n=b.name, row=id=>rowsOf(t).find(x=>x.id===id), at=id=>(C.at||{})[id]||0; const nowOff=new Set((C.tx?C.tx.closed:[]).map(c=>c.mo)); let hit=t.moments.filter(x=>x.b!=='__start'&&(nowOff.has(x.uuid)||x.s<=now+.05&&x.e-((row(x.b)||{}).mode==='toggle'?(+row(x.b).post||0)+.1:0)>now+.01)&&takes(row(x.b),b,C.acts||[])), ids=Object.keys(t.open).filter(id=>t.sheet.buttons.some(x=>x.id===id)&&takes(row(id),b,C.acts||[])); // wat op een ander blad loopt, krijgt hier geen event
   if(b.to==='last'){ const o=ids.sort((x,y)=>at(y)-at(x))[0], m=hit.reduce((a,x)=>!a||(x.made||0)>=(a.made||0)?x:a,null); if(o&&(!m||at(o)>=(m.made||0))){ ids=[o]; hit=[]; } else { ids=[]; hit=m?[m]:[]; } }
   if(!ids.length&&!hit.length){ toast((b.on||[]).length?`Er loopt geen ${b.on.map(id=>(row(id)||{}).name).filter(Boolean).join(' of ')}`:'Er loopt geen highlight die '+n+' aanneemt'); return null; }
   t.openL=t.openL||{}; const lists=[...ids.map(id=>t.openL[id]=t.openL[id]||[]),...hit.map(x=>x.l=x.l||[])], add=lists.filter(l=>!l.includes(n)); add.forEach(l=>l.push(n)); if(add.length&&C.tx) C.tx.evs.push({n,to:[...ids.map(id=>({id})),...hit.map(x=>({mo:x.uuid}))].filter((_,i)=>add.includes(lists[i]))});
@@ -1945,7 +1997,7 @@ async function undo(){
   // eerst de laatste tik, met alles wat andere knoppen daardoor deden
   while(C&&(C.hist||[]).length){ const x=C.hist[C.hist.length-1], t=C.t, find=id=>t.moments.find(m=>m.uuid===id), said=[], nm=id=>(rowsOf(t).concat(t.sheet.buttons).find(r=>r.id===id)||{}).name||''; if(t.moments.some(m=>(m.made||0)>x.at)) break; C.hist.pop();
     x.evs.forEach(e=>e.to.forEach(o=>{ const m=o.mo&&find(o.mo), l=m?m.l:(t.openL||{})[o.id]||(find((x.closed.find(c=>c.id===o.id)||{}).mo)||{}).l, i=l?l.indexOf(e.n):-1; if(i>=0){ l.splice(i,1); if(!said.includes('event '+e.n)) said.push('event '+e.n); } }));
-    x.closed.forEach(c=>{ const m=find(c.mo); if(!m||!t.sheet.buttons.some(r=>r.id===c.id)||t.open[c.id]!==undefined) return; t.open[c.id]=c.t0; if(c.a) (t.openA=t.openA||{})[c.id]=c.a; (C.at=C.at||{})[c.id]=c.at; (t.openL=t.openL||{})[c.id]=m.l||[]; (t.openC=t.openC||{})[c.id]=m.c||''; t.moments=t.moments.filter(q=>q!==m); removeClipsOf(m.uuid); said.push(nm(c.id)+' loopt weer'); });
+    x.closed.forEach(c=>{ const m=find(c.mo); if(!m||!rowsOf(t).some(r=>r.id===c.id)||t.open[c.id]!==undefined) return; t.open[c.id]=c.t0; if(c.a) (t.openA=t.openA||{})[c.id]=c.a; (C.at=C.at||{})[c.id]=c.at; (t.openL=t.openL||{})[c.id]=m.l||[]; (t.openC=t.openC||{})[c.id]=m.c||''; t.moments=t.moments.filter(q=>q!==m); removeClipsOf(m.uuid); said.push(nm(c.id)+' loopt weer'); });
     x.made.forEach(u=>{ const m=find(u); if(!m||x.closed.some(c=>c.mo===u)) return; t.moments=t.moments.filter(q=>q!==m); removeClipsOf(u); said.push('clip '+nm(m.b)+' weg'); if(C.selected===m) C.selected=null; });
     for(const id in C.hot||{}) if(x.made.includes(C.hot[id].mo)) delete C.hot[id];
     x.opened.forEach(id=>{ if(t.open[id]===undefined||x.closed.some(c=>c.id===id)) return; delete t.open[id]; if(t.openA) delete t.openA[id]; if(t.openL) delete t.openL[id]; if(t.openC) delete t.openC[id]; said.push(nm(id)+' uit'); });
@@ -3060,7 +3112,7 @@ function loop(){
     pad.querySelectorAll('.code').forEach(el=>{ const o=C.t.open[el.dataset.b]; $('.run',el).textContent = o!==undefined ? fmt(Math.abs(T-o)) : ''; });
     if(!(C.paintT>performance.now())){ C.paintT=performance.now()+250; paintAlts(pad); }
     pad.querySelectorAll('.shclk').forEach(el=>{ const x=sheetClock(C.m,C.t,T); if(el.textContent!==x) el.textContent=x; });
-    if(coder.classList.contains('float') && Date.now()-C.idleT>3000) pad.classList.add('idle');
+    pad.classList.toggle('idle',coder.classList.contains('float')&&!vid.paused&&Date.now()-C.idleT>3000);
     if(C.clipEnd!=null && T>=C.clipEnd){ vid.pause(); C.clipEnd=null; }
     if(S.settings.stopInCoder && !C.pedal && !document.body.classList.contains('playing') && stopTick(mainSurf)) $('#playBtn').textContent='❚❚';
     if(scrubbing===null){ scrubEl.max=vid.duration||C.m.duration||1; scrubEl.value=T; }
