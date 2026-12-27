@@ -12,7 +12,7 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
   const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
   await page.waitForSelector('#newMatch'); const cur = () => ev(() => S.sheets[S.sheets.length - 1]), by = async n => (await cur()).buttons.find(b => b.name === n);
 
-  const tapGrid = async n => { const q = await page.locator(`[data-gb="${(await by(n)).id}"]`).boundingBox(); await page.mouse.click(q.x + 26, q.y + 16); await wait(60); }, name = async n => { await page.fill('#pName', n); await page.press('#pName', 'Tab'); await wait(50); };
+  const tapGrid = async n => { const l = page.locator(`[data-gb="${(await by(n)).id}"]`); await l.scrollIntoViewIfNeeded(); const q = await l.boundingBox(); await page.mouse.click(q.x + 26, q.y + 16); await wait(60); }, name = async n => { await page.fill('#pName', n); await page.press('#pName', 'Tab'); await wait(50); };
 
   // blad met een doeltrap die twee fases bedient
   const id = async n => (await by(n)).id, sel = (n, tab = 'knop') => tapGrid(n).then(() => page.click(`[data-tab="${tab}"]`));
