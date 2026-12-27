@@ -375,7 +375,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 /* modals */
 .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}
-.modal h3{margin:0 0 12px;font-size:20px}
+.modal h3{margin:0 0 12px;font-size:20px}.modalbg.keys{padding-top:calc(var(--safe-t) + 8px);padding-bottom:8px;box-sizing:border-box}.modalbg.keys>.modal:not(.player){max-height:100%;box-sizing:border-box}.modalbg.keys>.modal:not(.player) .actions{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 20px;margin-bottom:-20px;z-index:2}
 .modal textarea{width:100%;min-height:90px;resize:vertical}
 .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #saveWarn{position:fixed;left:50%;top:calc(var(--safe-t) + 60px);transform:translateX(-50%);width:min(640px,92vw);background:#5a1d1a;border:1px solid var(--danger);padding:12px 16px;border-radius:12px;z-index:120}
@@ -588,7 +588,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.17.1';
+const APP_VERSION = '4.17.2';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -836,9 +836,11 @@ async function load(){
 }
 
 /* ================= Modals ================= */
+// een venster past altijd in wat het toetsenbord vrij laat, met de knoppen in beeld
+function keysFit(bg){ const vv=window.visualViewport; if(!vv) return; const fit=()=>{ if(!bg.isConnected){ vv.removeEventListener('resize',fit); vv.removeEventListener('scroll',fit); return; } const on=innerHeight-vv.height>100&&vv.scale<1.05; bg.classList.toggle('keys',on); bg.style.top=on?vv.offsetTop+'px':''; bg.style.height=on?vv.height+'px':''; bg.style.bottom=on?'auto':''; }; vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); fit(); }
 function modal(html, onMount){
   const bg=document.createElement('div'); bg.className='modalbg'; bg.innerHTML='<div class="modal">'+html+'</div>';
-  document.body.appendChild(bg); const close=()=>bg.remove(); onMount && onMount(bg.firstChild, close); return close;
+  document.body.appendChild(bg); const close=()=>bg.remove(); keysFit(bg); onMount && onMount(bg.firstChild, close); return close;
 }
 function ask(title, text, okLabel='OK', danger=false){
   return new Promise(res=>{ modal(`<h3>${esc(title)}</h3><div>${text}</div><div class="actions"><button class="ghost" data-a="0">Annuleren</button><button class="${danger?'danger':'primary'}" data-a="1">${esc(okLabel)}</button></div>`,
@@ -1106,16 +1108,19 @@ function orRows(b,D){ const team=b.split==='team'&&b.type!=='num'&&b.type!=='lin
 const orValue=(l,val,base)=>val==='time'?orSecs(l):val==='avg'?l.length?orSecs(l)/l.length:0:val==='pct'?base.length?l.length/base.length*100:0:val==='pctt'?orSecs(base)?orSecs(l)/orSecs(base)*100:0:l.length;
 function orShow(v,b,val=b.val||'count'){ const f=(x,d)=>x.toFixed(b.dec!==undefined&&b.dec!==''?+b.dec:d).replace('.',','); if(isNaN(v)) return '–'; if(b.op==='/') return f(v,1); if(b.op==='%') return f(v,0)+'%'; return val==='time'?Math.abs(v)<59.5&&!b.dec?(v>0?Math.max(1,Math.round(v)):v<0?Math.min(-1,Math.round(v)):0)+' s':(b.dec!==undefined&&b.dec!==''?f(v/60,1):mins(v))+' min':val==='avg'?f(v,0)+' s':val==='pct'||val==='pctt'?f(v,0)+'%':Number.isInteger(v)?String(v):f(v,1); }
 // alles wat een onderdeel laat zien: {items:[{name,color,l,v}]}, voor een tabel {rows,cols,cells}, voor een lijn {lines}
+// highlights met dezelfde kleur zijn in een cirkel of lijn niet uit elkaar te houden: de eerste houdt zijn kleur, de rest krijgt een andere
+function orHues(l){ const used=new Set(l.map(x=>orCol(x.color).toLowerCase())), had=new Set(); l.forEach(x=>{ let c=orCol(x.color); if(had.has(c.toLowerCase())){ c=OR_HUES.find(h=>!used.has(h.toLowerCase()))||c; used.add(c.toLowerCase()); x.color=c; } had.add(c.toLowerCase()); }); return l; }
+const OR_HUES=['#73A7FC','#FFA57D','#71F44A','#B07AFF','#FDFA53','#5CE0D8','#FF8AD1','#C9CED6'];
 function orData(b,D){ const orVal=(l,val,base)=>orValue(l,val,base)/(D.div&&(val==='count'||val==='time')?D.div:1), srt=l=>{ const v=x=>x.cells?x.cells[0].v:x.v; if(b.hide0) l=l.filter(x=>v(x)>0); return b.sort?l.slice().sort((a,c)=>b.sort==='a'?v(a)-v(c):v(c)-v(a)):l; }, base=orBase(b,D), R=orRows(b,D), inR=new Set(R.map(r=>r.k)), mine=base.filter(x=>inR.has(D.key.get(x.b))), val=b.val||'count', hit=mine.filter(x=>orEv(b,x)), of=(l,r)=>l.filter(x=>D.key.get(x.b)===r.k);
   if(b.type==='num'){ let v=orVal(hit,val,orHas(b)?mine:base); if(b.op&&b.other){ const w=orData(b.other,D).items[0].v, per=b.op==='/'&&b.other.val==='time'&&val!=='time'?60:1; v=b.op==='-'?v-w:b.op==='+'?v+w:b.op==='*'?v*w:w?v/w*(b.op==='%'?100:per):NaN; } return {items:[{name:b.title||'',color:b.color,l:hit,v}]}; }
   const topEvs=()=>{ const n=new Map(); mine.forEach(x=>(x.l||[]).forEach(l=>n.set(l,(n.get(l)||0)+1))); return [...n].filter(([k])=>!isName(k)).sort((a,c)=>c[1]-a[1]).slice(0,8).map(x=>x[0]); };
   if(b.split==='team'&&b.type==='table'){ const g=new Map(); R.forEach(r=>{ const n=tBare(r.n), k=normName(n); if(!g.has(k)) g.set(k,{n,c:r.c,ks:new Set()}); g.get(k).ks.add(r.k); }); return {cols:['Totaal',...orT],rows:srt([...g.values()].map(q=>{ const all=hit.filter(x=>q.ks.has(D.key.get(x.b))); return {name:q.n,color:q.c,cells:[{l:all,v:orVal(all,val,hit)},...['1','2'].map(i=>{ const l=all.filter(x=>teamOf(D,x)===i); return {l,v:orVal(l,val,all)}; })]}; }))}; }
   if(b.split==='team'&&b.type!=='line') return {items:srt(['1','2'].map(i=>{ const l=hit.filter(x=>teamOf(D,x)===i); return {name:orT[i-1],color:T_COL[i-1],l,v:orVal(l,val,hit)}; }))};
   if(b.type==='table'){ const cols=(b.evs||[]).length?b.evs:topEvs(), no=x=>!(b.not||[]).some(k=>(x.l||[]).includes(k)); return {cols:['Totaal',...cols.map(tShow)],rows:srt(R.map(r=>{ const all=of(mine,r).filter(no); return {name:tShow(r.n),color:r.c,cells:[{l:all,v:orVal(all,val,mine.filter(no))},...cols.map(c=>{ const l=all.filter(x=>(x.l||[]).includes(c)); return {l,v:orVal(l,val,all)}; })]}; }))}; }
-  if(b.type==='line'){ const T=val==='time', end=D.endMin!==undefined?D.endMin:minuteAt(D.K,D.end), to=Math.max(15,Math.ceil(end/15)*15), lines=R.map(r=>{ let v=0; const l=of(hit,r).sort((a,c)=>orMin(D,a)-orMin(D,c)); return {name:tShow(r.n),color:r.c,l,pts:l.map(x=>[orMin(D,x),v+=orVal([x],T?'time':'count')]),v}; }); return {T,to,top:Math.max(D.div>1?.1:1,...lines.map(x=>x.v)),end,lines}; }
+  if(b.type==='line'){ const T=val==='time', end=D.endMin!==undefined?D.endMin:minuteAt(D.K,D.end), to=Math.max(15,Math.ceil(end/15)*15), lines=R.map(r=>{ let v=0; const l=of(hit,r).sort((a,c)=>orMin(D,a)-orMin(D,c)); return {name:tShow(r.n),color:r.c,l,pts:l.map(x=>[orMin(D,x),v+=orVal([x],T?'time':'count')]),v}; }); return {T,to,top:Math.max(D.div>1?.1:1,...lines.map(x=>x.v)),end,lines:orHues(lines)}; }
   if(b.split==='ev') return {items:srt(((b.evs||[]).length?b.evs:topEvs()).map((e,i)=>{ const l=mine.filter(x=>(x.l||[]).includes(e)&&!(b.not||[]).some(k=>(x.l||[]).includes(k))); return {name:tShow(e),color:SWATCHES[i%SWATCHES.length],l,v:orVal(l,val,mine)}; }))};
   if(b.split==='q') return {items:Array.from({length:D.Q},(_,i)=>{ const l=hit.filter(x=>Math.min(D.Q-1,Math.floor(orMin(D,x)/15))===i); return {name:quarterName(i),color:b.color||'#73A7FC',l,v:orVal(l,val,hit)}; })};
-  return {items:srt(R.map(r=>{ const l=of(hit,r); return {name:tShow(r.n),color:r.c,l,v:orVal(l,val,orHas(b)?of(mine,r):mine)}; }))}; }
+  const it=srt(R.map(r=>{ const l=of(hit,r); return {name:tShow(r.n),color:r.c,l,v:orVal(l,val,orHas(b)?of(mine,r):mine)}; })); return {items:b.type==='pie'?orHues(it):it}; }
 // "Hoekschop" van beide teams heet gewoon Hoekschop
 const orNames=l=>{ const n=l.map(x=>x.n); return [...new Set(n.map(x=>T_ANY.test(x)&&n.includes(tSet(x,'1'))&&n.includes(tSet(x,'2'))?tBare(x):tShow(x)))]; };
 function orTitle(b){ if(b.title||b.auto) return tShow(b.title||b.auto); if(b.type==='sel') return (OR_KIND.find(x=>x[0]===b.kind)||OR_KIND[0])[1]; const v=(OR_VALS.find(x=>x[0]===(b.val||'count'))||OR_VALS[0])[1], r=orNames(b.rows||[]), e=(b.evs||[]).map(tShow); if(b.split==='team'&&['bar','pie','table'].includes(b.type)){ const q=[...new Set((b.rows||[]).map(x=>tBare(x.n)))]; return (q.length&&q.length<3?q.join(' en '):'Acties')+' per team'; } if(b.type==='num') return [r.length>2?`${r.length} highlights`:r.join(' en '),e.join(b.all?' + ':' of ')].filter(Boolean).join(', ')||(b.team?v+' '+orT[b.team-1]:v); return b.type==='table'?v+' per highlight en event':v+(b.type==='line'?' door de wedstrijd':b.split==='ev'?' per event':b.split==='q'?' per kwartier':' per highlight'); }
@@ -1440,7 +1445,7 @@ function renderMatch(){
 
 /* ---------- Wedstrijdgegevens ---------- */
 function matchInfo(m){ const i=m.info||{}, q=i.squads||[], pick=(id,v)=>`<select id="${id}" style="width:100%"><option value="">Geen</option>${S.squads.map(x=>`<option value="${x.id}"${v===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`, line=(n,x)=>`<label style="display:block;margin-top:12px"><span class="muted small">${n}</span>${x}</label>`;
-  modal(`<h3>Wedstrijdgegevens</h3>${line('Naam',`<input type="text" id="iName" value="${esc(m.name)}" style="width:100%">`)}${line('Datum',`<input type="date" id="iDate" value="${esc(i.date||'')}" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit">`)}${line('Tegenstander',`<input type="text" id="iOpp" value="${esc(i.opp||'')}" style="width:100%">`)}${line('Uitslag',`<input type="text" id="iScore" placeholder="2-1" value="${esc(i.score||'')}" style="width:100%">`)}${S.squads.length?line('Eigen selectie',pick('iQ0',q[0]))+line('Selectie tegenstander',pick('iQ1',q[1])):'<p class="muted small">Maak onder Codebladen een selectie om spelers op clips te zetten.</p>'}<div class="actions"><button class="ghost" id="iX">Annuleren</button><button class="primary" id="iOk">Opslaan</button></div>`,(b,close)=>{ $('#iX',b).onclick=close; $('#iOk',b).onclick=async()=>{ const v=x=>$(x,b)?$(x,b).value.trim():''; m.name=v('#iName')||m.name; m.info={date:v('#iDate'),opp:v('#iOpp'),score:v('#iScore'),squads:S.squads.length?[v('#iQ0'),v('#iQ1')]:q}; await saveMatch(m); close(); render(); }; }); }
+  modal(`<h3>Wedstrijdgegevens</h3>${line('Naam',`<input type="text" id="iName" value="${esc(m.name)}" style="width:100%">`)}${line('Datum',`<input type="date" id="iDate" value="${esc(i.date||'')}" style="width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:46px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit">`)}${line('Tegenstander',`<input type="text" id="iOpp" value="${esc(i.opp||'')}" style="width:100%">`)}${line('Uitslag',`<input type="text" id="iScore" placeholder="2-1" value="${esc(i.score||'')}" style="width:100%">`)}${S.squads.length?line('Eigen selectie',pick('iQ0',q[0]))+line('Selectie tegenstander',pick('iQ1',q[1])):'<p class="muted small">Maak onder Codebladen een selectie om spelers op clips te zetten.</p>'}<div class="actions"><button class="ghost" id="iX">Annuleren</button><button class="primary" id="iOk">Opslaan</button></div>`,(b,close)=>{ $('#iX',b).onclick=close; $('#iOk',b).onclick=async()=>{ const v=x=>$(x,b)?$(x,b).value.trim():''; m.name=v('#iName')||m.name; m.info={date:v('#iDate'),opp:v('#iOpp'),score:v('#iScore'),squads:S.squads.length?[v('#iQ0'),v('#iQ1')]:q}; await saveMatch(m); close(); render(); }; }); }
 
 /* ---------- Vaste playlists (sjablonen) ---------- */
 const tplsOf=()=>S.settings.plTemplates||(S.settings.plTemplates=[]);
@@ -1567,7 +1572,7 @@ function askVars(t,then){ const isOpp=k=>/tegenstander/i.test(k), all=varsOf(t.s
   const pl=[...new Set((m?squadsOf(m):[]).flatMap(q=>q.players.map(playerName)))];
   modal(`<h3>Namen invullen</h3><p class="muted small">Deze namen horen bij deze wedstrijd. Wat je leeg laat, blijft zo staan.</p>${pl.length?`<datalist id="vPl">${pl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}<div style="max-height:52vh;overflow:auto">${l.map(k=>`<label class="p"><span>${esc(k)}</span><input type="text" data-v="${esc(k)}" value="${esc(old[k]||'')}" ${pl.length&&/speler/i.test(k)?'list="vPl"':''} style="width:55%"></label>`).join('')}</div><div class="actions"><button class="ghost" data-x>Later</button><button class="primary" id="vOk">Invullen</button></div>`,(d,close)=>{
     const end=async v=>{ close(); t.varsAsked=true; if(v){ t.vars={...(t.vars||{}),...v}; useVars(t.sheet,v); if(src){ src.vars={...(src.vars||{}),...v}; await saveSheets(); } } await saveTl(t); if(v) then(); };
-    $('[data-x]',d).onclick=()=>end(null); $('#vOk',d).onclick=()=>{ const v={}; d.querySelectorAll('[data-v]').forEach(e=>{ const x=e.value.trim(); if(x) v[e.dataset.v]=x; }); end(v); }; }); }
+    d.onkeydown=e=>{ if(e.key==='Enter'&&e.target.matches('[data-v]')){ e.preventDefault(); e.target.blur(); $('#vOk',d).click(); } }; $('[data-x]',d).onclick=()=>end(null); $('#vOk',d).onclick=()=>{ const v={}; d.querySelectorAll('[data-v]').forEach(e=>{ const x=e.value.trim(); if(x) v[e.dataset.v]=x; }); end(v); }; }); }
 // eerste vrije plek van deze maat
 function freeSpot(s,w,h){ const COLS=colsOf(s), used=[...gridOf(s).values()]; const k=s.px?10:1, V=s.px?partView(s):{x:0,y:0,w:COLS}; for(let y=Math.max(0,Math.ceil(V.y));;y+=k) for(let x=Math.max(0,Math.ceil(V.x));x+w<=Math.max(V.x+V.w,V.x+w+1);x+=k){ const p={x,y,w,h}; if(!used.some(u=>hits(u,p))) return p; } }
 const gridCss=(p,rows,g,COLS)=>`left:calc(${p.x/COLS*100}% + ${g}px);top:calc(${p.y/rows*100}% + ${g}px);width:calc(${p.w/COLS*100}% - ${2*g}px);height:calc(${p.h/rows*100}% - ${2*g}px)`;
