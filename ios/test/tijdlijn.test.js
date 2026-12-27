@@ -33,5 +33,13 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
 
   // met video gaat zoals het ging
   await ev(() => go('home')); await open(); await kies(() => page.click('#ovYes'), video); await wait(500); if (await page.$('.modal .danger')) await page.click('.modal .danger'); await page.waitForSelector('#storeInfo'); assert.deepEqual(await ev(() => [S.matches.length, S.matches[0].dataOnly]), [2, undefined]); ok('met video werkt nog');
-  assert.deepEqual(errors, []); await browser.close(); srv.close();
+  // het rapport raadt welke rijen doorlopen: veel clips van wisselende lengte wel, vaste lengte of een enkele clip niet
+  await ev(async () => { const t = mainTl(S.matches[0]), row = (id, name) => t.extraRows.push({ id, uuid: uuid(), name, color: '#FF0000', mode: 'tap', pre: 5, post: 5, key: '', fromMyVA: true }), clip = (b, s, len, l) => t.moments.push({ uuid: uuid(), b, s, e: s + len, c: '', l: l || [], ev: {}, made: 0 });
+    t.extraRows = []; t.moments = []; row('a', 'Balbezit eigen ploeg in de opbouw van achteruit'); row('b', 'Hoekschop'); row('c', 'Doelpunt'); row('d', 'Loopt volgens codeblad'); S.sheets.push({ id: 'zz', name: 'Proef', labels: [], buttons: [{ id: 'y', uuid: 'y', name: 'loopt volgens Codeblad', color: '#00FF00', mode: 'toggle', pre: 0, post: 0, key: '' }] });
+    for (let i = 0; i < 200; i++) clip('a', i * 30, 4 + (i * 37 % 23) + (i % 5) / 5, ['Goed', 'Fout', 'Lange naam van een event', 'Nog een event', 'Vijf', 'Zes', 'Zeven'].filter((x, k) => i % (k + 2) === 0)); for (let i = 0; i < 9; i++) clip('b', i * 600, 13 + (i % 3) / 4); clip('c', 900, 21); clip('d', 1000, 8);
+    RP.m = S.matches[0].id; RP.mode = 'match'; go('reports'); });
+  assert.deepEqual(await ev(() => { const m = S.matches[0]; return repData(m, mainTl(m)).rows.map(r => r.phase); }), [true, false, false, true]); await wait(200);
+  for (const [w, h, n] of [[1180, 820, '75-tabel'], [820, 1180, '76-tabel-staand']]) { await page.setViewportSize({ width: w, height: h }); await wait(200); await page.locator('.heat').scrollIntoViewIfNeeded(); const [name, cell, box, right] = await ev(() => { const t = document.querySelector('.heat'), r = x => x.getBoundingClientRect(), b = t.parentElement; b.scrollLeft = 0; const d = r(t.rows[1].cells[0]), c = r(t.rows[1].cells[1]), o = [d.width, c.right, r(b).right]; b.scrollLeft = 9999; o.push(Math.abs(r(t.rows[1].cells[0]).left - r(b).left)); return o; });
+    assert(name <= 165 && cell < box && right <= 4, [name, cell, box, right].join()); await shot(n); } ok('rapport: soort rij en leesbare tabel');
+  assert.deepEqual(errors, []); console.log('Alles goed'); await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -424,7 +424,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 .mb>div{flex:1;height:calc(100% - 18px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.mb i{width:100%;max-width:60px;border-radius:4px 4px 0 0;flex:none}.mb small{color:var(--muted);font-size:12px;line-height:17px}
 .ax{position:relative;height:18px;font-size:12px;color:var(--muted);margin-top:3px}.ax span{position:absolute}.ax span:nth-child(2){transform:translateX(-50%)}
 .ax5{display:flex;gap:6px;margin-top:5px}.ax5 span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.heat{border-collapse:separate;border-spacing:3px;width:100%}.heat th{font-weight:400;font-size:13px;color:var(--muted);padding:0 4px 5px}.heat td:first-child{padding-right:12px;white-space:nowrap}
+.heat{border-collapse:separate;border-spacing:3px;width:100%}.heat th{font-weight:400;font-size:13px;color:var(--muted);padding:0 4px 5px}.heat td:first-child,.heat th:first-child{position:sticky;left:0;z-index:1;background:var(--panel);padding-right:8px}.heat td:first-child{width:150px;min-width:110px;max-width:150px;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
 #app .heat button{display:block;width:100%;min-width:58px;height:40px;padding:0;border-radius:6px;font-weight:600;border:0;opacity:1}
 .rep .tiles{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 @media (max-width:900px){.s5,.s6,.s7{grid-column:span 12}}
@@ -595,7 +595,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.22.0';
+const APP_VERSION = '4.22.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1033,11 +1033,15 @@ function kicksOf(m,t){ if(m.live&&m.live.halves.length) return m.live.at||m.live
 function minuteAt(K,s){ let h=0; while(h+1<K.length&&s>=K[h+1]) h++; const x=HALVES[h][1]+Math.max(0,s-(K[h]||0))/60, end=h+1<K.length||h>0?HALVES[h][1]+(h<2?45:15):90; return Math.min(x,end-.001); }
 const inQuarter=(D,x,i)=>{ const K=kicksOf(D.m,D.t), at=s=>Math.min(D.Q-1,Math.floor(minuteAt(K,s)/15)); return at(x.s)<=i&&at(Math.max(x.s,x.e-.01))>=i; }; // valt een clip (deels) in dit kwartier?
 const isName=l=>/^\d{1,2} \p{L}/u.test(l)||S.squads.some(q=>(q.players||[]).some(p=>playerName(p)===l));
-function repData(m,t,only){ const K=kicksOf(m,t), Q=K.length>2?8:6, list=coded(t).filter(x=>!only||(x.l||[]).includes(only)), own=new Set(t.sheet.buttons.map(b=>b.id));
+// rijen uit MyVA kennen geen soort knop. Eerst kijken we of een codeblad een knop met die naam heeft. Anders raden we:
+// een gewone tik geeft steeds ongeveer dezelfde lengte, een highlight die loopt tot je stopt niet. Eén clip zegt niets.
+const evenLong=l=>{ const d=l.map(x=>x.e-x.s).sort((a,b)=>a-b); let top=0; for(let i=0,j=0;j<d.length;j++){ while(d[j]-d[i]>1) i++; top=Math.max(top,j-i+1); } return top; };
+function runsOn(t,b){ if(b.of||t.sheet.buttons.includes(b)) return b.mode==='toggle'; const k=normName(b.name), q=S.sheets.flatMap(s=>s.buttons).find(x=>isRow(x)&&normName(x.name)===k); if(q) return q.mode==='toggle';
+  const l=t.moments.filter(x=>x.b===b.id); return l.length>1&&evenLong(l)<=Math.max(1,l.length*.4); }
+function repData(m,t,only){ const K=kicksOf(m,t), Q=K.length>2?8:6, list=coded(t).filter(x=>!only||(x.l||[]).includes(only));
   const rows=rowsOf(t).filter(b=>b.id!=='__start').map(b=>{ const l=list.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s), q=Array(Q).fill(0); let secs=0;
     for(const x of l){ secs+=x.e-x.s; for(let s=x.s;s<x.e;s++) q[Math.min(Q-1,Math.floor(minuteAt(K,s)/15))]+=Math.min(1,x.e-s); }
-    // rijen uit MyVA kennen geen soort knop: clips van steeds een andere lengte zijn een fase
-    return {b,l,secs,q,phase:own.has(b.id)?b.mode==='toggle':new Set(l.map(x=>Math.round(x.e-x.s))).size>l.length/2}; }).filter(r=>r.l.length);
+    return {b,l,secs,q,phase:runsOn(t,b)}; }).filter(r=>r.l.length);
   const seen=new Map(); list.forEach(x=>(x.l||[]).forEach(l=>seen.set(l,(seen.get(l)||0)+1))); const order=t.sheet.labels||[], at=l=>{ const i=order.indexOf(l); return i<0?999:i; };
   const labels=[...seen.keys()].filter(l=>!isName(l)).sort((a,b)=>at(a)-at(b)||seen.get(b)-seen.get(a)), players=[...seen.keys()].filter(isName).sort((a,b)=>seen.get(b)-seen.get(a)||a.localeCompare(b,'nl',{numeric:true}));
   const last=list.reduce((a,x)=>Math.max(a,x.e),0), hint=!K.length?'Er is geen aftrap gecodeerd, dus de kwartieren tellen vanaf het begin van de video.':K.length===1&&last-K[0]>3300?'Alleen de eerste aftrap is gecodeerd. Codeer ook de aftrap van de 2e helft, dan kloppen de kwartieren.':'';
