@@ -332,7 +332,9 @@ body.playing #app,body.playing #coder{visibility:hidden}
 #coder.strip #drawerHandle{left:calc(50% - var(--stripw,250px)/2)}#coder.strip.lefty #drawerHandle{left:calc(50% + var(--stripw,250px)/2)}#coder.strip.nopad #drawerHandle{left:50%}
 #coder.strip #pad{top:calc(var(--safe-t) + 54px);right:0;bottom:0;width:var(--stripw,250px)}
 /* naast of onder het beeld (.dock): een balkje met daaronder het blad, dat je kunt inzoomen en schuiven. --z = zoom */
-#padScroll,#padIn{display:contents}#padGrip{display:none}
+#padScroll,#padIn{display:contents}#padGrip,#padEdge{display:none}
+#coder.nopad #padEdge{display:block;position:absolute;z-index:6;right:var(--safe-r);top:32%;height:36%;width:32px;touch-action:none;cursor:pointer}#coder.lefty.nopad #padEdge{right:auto;left:var(--safe-l)}
+#padEdge::after{content:"";position:absolute;right:7px;top:50%;width:6px;height:64px;margin-top:-32px;border-radius:3px;background:rgba(255,255,255,.55)}#coder.lefty #padEdge::after{right:auto;left:7px}#coder.drawing #padEdge,#coder.nosheet #padEdge{display:none!important}
 #coder.dock #pad{display:flex!important;flex-direction:column;padding:0!important;overflow:visible;opacity:1}
 #coder.dock #padScroll{display:block;flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 8px}
 #coder.strip #padScroll{padding-bottom:calc(var(--safe-b) + 8px);margin-right:calc(var(--safe-r) + 8px)}
@@ -345,7 +347,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 #coder.strip #padGrip::after{content:"";position:absolute;left:11px;top:50%;width:6px;height:64px;margin-top:-32px;border-radius:3px;background:rgba(255,255,255,.55)}
 #coder.lefty.strip #padGrip{left:auto;right:-18px}
 #coder.strip .code{min-height:calc(72px*var(--z,1));flex:none}
-#coder.nopad #pad,#coder.nopad #opacityWrap{display:none}
+#coder.nopad.nopad.nopad #pad,#coder.nopad #opacityWrap{display:none!important}
 #coder.strip.nopad #vwrap,#coder.strip.nopad #drawer{right:0}
 #coder.strip.nopad #scrub{right:calc(var(--safe-r) + 14px)}
 #coder.lefty.strip.nopad #vwrap,#coder.lefty.strip.nopad #drawer{left:0}
@@ -430,9 +432,9 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #lvTl .axis{position:sticky;top:0;z-index:3;height:26px;background:var(--panel);border:0}#lvTl .axis i{position:absolute;top:6px;font-style:normal;font-size:12px;color:var(--muted)}
 #lvList .seg{display:flex;margin-bottom:4px}#lvList .seg button{flex:1 1 auto;white-space:nowrap;padding-left:8px;padding-right:8px;font-size:14px}
 #lvList .pc{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}#lvList .pc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lvList .pc button{padding:4px 9px}
-#topbar button{white-space:nowrap;flex:none}#title{min-width:0;flex:0 1 auto}@media (max-width:1250px){#topbar{gap:6px}#topbar button{padding-left:11px;padding-right:11px}#opacity{width:52px!important}}@media (max-width:900px){#topbar #padEdit,#topbar #opacityWrap{display:none}#topbar button{font-size:14px;padding-left:9px;padding-right:9px}}#title{cursor:pointer}#title::after{content:" ▾";opacity:.7}
+#topbar button{white-space:nowrap;flex:none}#title{min-width:0;flex:0 1 auto}@media (max-width:1250px){#topbar{gap:6px}#topbar button{padding-left:11px;padding-right:11px}#opacity{width:52px!important}}@media (max-width:900px){#topbar #opacityWrap{display:none}#topbar button{font-size:14px;padding-left:9px;padding-right:9px}}#title{cursor:pointer}#title::after{content:" ▾";opacity:.7}
 .multi{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 15px}
-@media (max-width:900px){#live .mid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 150px}#live .clk{flex-wrap:wrap;gap:12px}#live .clk b{font-size:64px;min-width:190px}#live .bar{order:3;flex:0 0 100%}#live .clk .spacer2{flex:1}}
+@media (max-width:900px){#live>.row{gap:6px}#live>.row .glass{font-size:14px;padding-left:11px;padding-right:11px}#live .sn{max-width:90px}#live .mid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 220px}#live .clk{flex-wrap:wrap;gap:12px}#live .clk b{font-size:64px;min-width:190px}#live .bar{order:3;flex:0 0 100%}#live .clk .spacer2{flex:1}}
 /* codeblad met eigen indeling */
 #coder.own.float #pad{display:block!important;padding:0!important;overflow:visible}
 #coder.own #pad .code{position:absolute!important;width:auto;height:auto;min-height:0;border-radius:14px;container-type:size;padding:0}
@@ -476,12 +478,12 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #coder.own.px #pad .code .nm,#lvPad.px .code .nm{position:absolute;inset:0;transform:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 3%;width:auto;font-size:1em!important;line-height:1.1;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
 #coder.own.px #pad .code.active{box-shadow:inset 0 0 0 2px #fff,0 0 8px #fff}
 .px .code .kbd{top:auto;bottom:1px;right:4px;font-size:.62em}.px .code.sw::after{font-size:.7em;right:4px;bottom:1px}#lvPad.px .cnt{font-size:.75em!important;left:4px;bottom:1px}
-#coder.own.px #pad .code.active .nm,#lvPad.px .code:has(.cnt:not(:empty)) .nm{bottom:calc(.72em*var(--n)/var(--na))!important;font-size:calc(1em*var(--na)/var(--n))!important}.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
+#coder.own.px #pad .code.active .nm,#lvPad.px .code:has(.cnt:not(:empty)) .nm{bottom:calc(.78em*var(--n)/var(--na))!important;font-size:calc(1em*var(--na)/var(--n))!important}.code.mute{opacity:.45}#coder.own.px #pad .code .run{position:absolute;left:4px;right:auto;top:auto;bottom:1px;width:auto;font-size:.62em;transform:none;margin:0}#coder.own.px #pad .code.sw .kbd{right:auto;left:4px}
 #padBar{position:absolute;bottom:calc(100% + 5px);right:0;display:flex;gap:6px;pointer-events:auto}#coder.float.nosize #padSm,#coder.float.nosize #padLg{display:none}
-#padBar button{padding:7px 12px;font-size:14px;background:rgba(20,23,29,.88);border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}#padBar button.run{box-shadow:inset 0 0 0 1.5px #fff}
+#padBar button{padding:7px 12px;font-size:14px;background:rgba(20,23,29,.88);border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:290px}.sn{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}#padBar button.run{box-shadow:inset 0 0 0 1.5px #fff}
 #coder.lefty.float #padBar{right:auto;left:0}
 #coder.float:not(.own) #padBar{position:fixed;bottom:auto;top:calc(var(--safe-t) + 60px);right:calc(var(--safe-r) + 12px)}#coder.lefty.float:not(.own) #padBar{right:auto;left:calc(var(--safe-l) + 12px)}
-#coder.dock #padBar{position:static;flex:none;flex-wrap:wrap;justify-content:flex-end;padding:2px 8px 8px}#coder.dock #padBar button{background:var(--panel2);max-width:min(210px,100%)}
+#coder.dock #padBar{position:static;flex:none;flex-wrap:wrap;justify-content:flex-end;padding:2px 8px 8px}#coder.dock #padBar button{background:var(--panel2);max-width:100%}
 #grid.px{container-type:inline-size;background:#12161c!important}#grid.px .gbtn{padding:0}#grid.px .gbtn>div{border-radius:5px;padding:0 3%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-size:max(5px,calc(var(--n)*100cqw/var(--vw)))!important}#grid.px .gbtn.ev>div{border-radius:999px}#grid.px .gbtn small{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sw>div::after{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sel{z-index:5}
 #quick{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);max-width:min(760px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:rgba(20,23,29,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:9px 12px;display:flex;flex-direction:column;gap:8px}
 #coder.strip:not(.nopad) #quick{left:calc(50% - var(--stripw,250px)/2);max-width:min(760px,calc(100vw - var(--stripw,250px) - 24px))}#coder.lefty.strip:not(.nopad) #quick{left:calc(50% + var(--stripw,250px)/2)}
@@ -512,7 +514,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
     <span id="title"></span><span id="storeBadge" class="small muted"></span>
     <span class="spacer"></span>
     <button id="undoBtn" title="Laatste moment ongedaan maken" aria-label="Ongedaan maken">↶</button>
-    <button id="padBtn" title="Codeblad aan of uit">Codeblad</button><button id="padEdit" title="Codeblad van deze tijdlijn aanpassen" aria-label="Codeblad aanpassen">✎ Knoppen</button><button id="layoutBtn"></button>
+    <button id="padBtn" title="Codeblad aan of uit">Codeblad</button><button id="layoutBtn"></button>
     <label class="row" id="opacityWrap" style="gap:4px;background:rgba(36,39,44,.85);border-radius:12px;padding:4px 10px"><span class="small">◐</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" style="width:90px"></label>
     <button id="startBtn" title="Aftrap markeren (1 s ervoor en 1 s erna)">⚑ Aftrap</button>
     <button id="drawBtn" title="Tekenen op het beeld">✎ Teken</button>
@@ -535,6 +537,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
     <span id="timecode">00:00</span>
   </div>
   <div id="pad"></div>
+  <div id="padEdge" role="button" aria-label="Codeblad terughalen"></div>
   <div id="quick" class="hidden"></div>
   <div id="plPanel"><div class="row"><b style="font-size:18px">Playlists</b><span class="spacer"></span><button class="small" id="plNew">＋ Nieuw</button><button class="small ghost" id="plClose">Sluiten</button></div><select id="plSel" style="margin-top:10px;width:100%"></select><div id="plBody"></div></div>
   <input type="range" id="scrub" min="0" max="1" step="0.1" value="0" aria-label="Door de wedstrijd spoelen">
@@ -620,7 +623,7 @@ function storeFail(err){
 
 /* ================= Staat ================= */
 const DEFAULT_SETTINGS = {
-  sv:2, quick:true, pauseAfterTap:false, keepVideo:true, drawHold:2, stopInCoder:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
+  sv:3, quick:false, pauseAfterTap:false, keepVideo:true, drawHold:2, stopInCoder:true, pedalKey:'', pedalMode:'toggle', pedalSpeed:2,
   keys:{ play:' ', back:'ArrowLeft', fwd:'ArrowRight', undo:'', start:'', frameBack:',', frameFwd:'.' },
   landscapeLayout:'float', padOpacity:0.9, hand:'right'
 };
@@ -724,8 +727,8 @@ const relive=()=>{ const {hist,acts,hot,at}=C; render(); Object.assign(C,{hist,a
 async function swapSheet(sheet){ const t=C.t; hideQuick(); switchSheet(t,sheet); saveTl(t); if(C.live) return relive(); C.hidePad=!t.sheet.buttons.length; S.settings.padOff=false; buildPad(); applyLayout(); updateActive(); updateSel(); if(!t.varsAsked) askVars(t,()=>{ if(C&&C.t===t){ buildPad(); drawTimeline(); } }); }
 // wat nog loopt terwijl de knop niet op dit blad staat
 const hiddenRuns=t=>(t.extraRows||[]).filter(b=>t.open[b.id]!==undefined), padsOf=t=>{ const l=[...S.sheets,...Object.values(t.pads||{}).filter(p=>!S.sheets.some(x=>x.id===p.id))]; return t.sheet.buttons.length&&!l.some(x=>x.id===t.sheet.id)?[t.sheet,...l]:l; };
-const sheetBtn=(t,id,cls='')=>{ const n=hiddenRuns(t).length; return padsOf(t).length>1||n?`<button id="${id}" class="${cls}${n?' run':''}">${esc(t.sheet.name)}${n?' · '+n+' loopt nog':''} ▾</button>`:''; };
-const sheetMenu=(btn,t)=>popMenu(btn,[...hiddenRuns(t).map(b=>['sr-'+b.id,'■ '+b.name+' stoppen',()=>{ codeTap(b.id); if(C.live) relive(); else { buildPad(); updateActive(); } }]),...padsOf(t).map(s=>['sw-'+s.id,(s.id===t.sheet.id?'✓ ':'')+s.name,()=>{ if(s.id!==t.sheet.id) swapSheet(s); }])]);
+const sheetBtn=(t,id,cls='')=>{ const n=hiddenRuns(t).length; return padsOf(t).length>1||n||!C.live?`<button id="${id}" class="${cls}${n?' run':''}"><span class="sn">${esc(t.sheet.name)}</span>${n?' · '+n+' loopt nog':''} ▾</button>`:''; };
+const sheetMenu=(btn,t)=>popMenu(btn,[...hiddenRuns(t).map(b=>['sr-'+b.id,'■ '+b.name+' stoppen',()=>{ codeTap(b.id); if(C.live) relive(); else { buildPad(); updateActive(); } }]),...padsOf(t).map(s=>['sw-'+s.id,(s.id===t.sheet.id?'✓ ':'')+s.name,()=>{ if(s.id!==t.sheet.id) swapSheet(s); }]),!C.live&&['padEdit','✎ Knoppen aanpassen',()=>editPad(t)]]);
 // tijdlijn wisselen, codeblad en spelers: hetzelfde menu bij de video en bij live
 async function addTl(m){ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return null; const from=mainTl(m), x=newTimeline(m,s); if(from) x.moments=from.moments.filter(q=>q.b==='__start').map(q=>({...JSON.parse(JSON.stringify(q)),uuid:uuid()})); await saveTl(x); pickedTl[m.id]=x.id; return x; } // de aftrap gaat mee
 function matchTools(t,m){ const to=id=>{ closeRuns(t,m); pickedTl[m.id]=id; if(C&&!C.live) savePos(true); go('code',id); };
@@ -790,6 +793,8 @@ async function load(){
   S.settings.keys = Object.assign({}, DEFAULT_SETTINGS.keys, (all.settings||{}).keys||{});
   // 2.1: 'pauzeren na tik' gaat eenmalig uit (sneller coderen); daarna geldt je eigen keuze
   if(all.settings && !all.settings.sv){ S.settings.pauseAfterTap=false; S.settings.sv=2; await saveSettings(); }
+  // 4.13: de pop-up na elke tik gaat eenmalig uit; aanzetten kan bij Instellingen
+  if(all.settings && (all.settings.sv||0)<3){ S.settings.quick=false; S.settings.sv=3; await saveSettings(); }
   S.sheets = all.sheets || [defaultSheet()];
   if (!all.sheets) await saveSheets();
   S.squads = all.squads || [];
@@ -1336,8 +1341,8 @@ const partMenu=(btn,s,then)=>{ const V=partView(s); popMenu(btn,[['pt-all',(s.pa
 const pxCss=(p,V)=>`left:${(p.x-V.x)/V.w*100}%;top:${(p.y-V.y)/V.h*100}%;width:${p.w/V.w*100}%;height:${p.h/V.h*100}%`;
 // letters zo groot als in MyVA, en kleiner als een lange naam anders niet past
 // met een regeltje tijd eronder is er minder hoogte voor de naam (--na)
-const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.72},b))}`; };
-function fitN(name,p,b){ const w=String(name||'').split(/\s+/), W=p.w*.92, top=b.fz||12*(FS[b.fs]||1); for(let n=top;n>5;n-=.25){ let l=1, x=0, ok=true; for(const k of w){ const m=k.length*n*.6; if(m>W){ ok=false; break; } if(x&&x+n*.3+m>W){ l++; x=m; } else x+=(x?n*.3:0)+m; } if(ok&&l*n*1.1<=p.h-1) return +n.toFixed(2); } return 5; }
+const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.78},b))}`; };
+function fitN(name,p,b){ const w=String(name||'').split(/\s+/), W=p.w*.92, top=b.fz||12*(FS[b.fs]||1); for(let n=top;n>3.5;n-=.25){ let l=1, x=0, ok=true; for(const k of w){ const m=k.length*n*.62; if(m>W){ ok=false; break; } if(x&&x+n*.3+m>W){ l++; x=m; } else x+=(x?n*.3:0)+m; } if(ok&&l*n*1.1<=p.h-1) return +n.toFixed(2); } return 3.5; }
 /* ---------- Naam en kleur die wisselen (MyVA: alternate states) ---------- */
 // b.alt = [{n,c,if:[{id,on}],or}]: de eerste die klopt telt. Een lege naam betekent: deze knop doet op dat moment niets.
 function altOf(b,on){ return (b.alt||[]).find(a=>{ const l=a.if||[], ok=k=>!!on(k.id)===!!k.on; return l.length&&(a.or?l.some(ok):l.every(ok)); })||null; }
@@ -1586,7 +1591,7 @@ function renderSettings(){
   $('#app').innerHTML = `<h1>Instellingen</h1>
     <h2>Coderen</h2>
     <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en event</label>
-    <label class="row card"><input type="checkbox" id="stQuick" ${st.quick!==false?'checked':''}> Na een tik een pop-up met events, spelers, comment en playlist (de video loopt door)</label>
+    <label class="row card"><input type="checkbox" id="stQuick" ${st.quick?'checked':''}> Na elke tik een pop-up met events, comment en playlist (de video loopt door). Staat dit uit, dan komt hij alleen bij knoppen die om een speler vragen of eigen events hebben</label>
     <label class="row card" style="margin-top:10px"><input type="checkbox" id="keepV" ${st.keepVideo?'checked':''}> Video's in de app bewaren, zodat je ze niet steeds opnieuw hoeft te kiezen (kost opslagruimte op de iPad)</label>
     <label class="row card" style="margin-top:10px"><input type="checkbox" id="stopC" ${st.stopInCoder?'checked':''}> Ook tijdens het coderen even stilstaan bij een tekening</label>
     <h2>Snelheidspedaal</h2>
@@ -1826,7 +1831,7 @@ function applyLayout(){
   coder.classList.toggle('lefty', S.settings.hand==='left');
   $('#opacityWrap').classList.toggle('hidden', l!=='float');
   $('#layoutBtn').textContent = l==='float' ? 'Strook' : 'Zwevend';
-  coder.classList.toggle('nopad', C.hidePad); $('#padBtn').classList.toggle('on', !C.hidePad); $('#layoutBtn').classList.toggle('hidden', l==='portrait'||C.hidePad);
+  coder.classList.toggle('nopad', C.hidePad); coder.classList.toggle('nosheet',!C.t.sheet.buttons.length); $('#padBtn').classList.toggle('on', !C.hidePad); $('#layoutBtn').classList.toggle('hidden', l==='portrait'||C.hidePad);
   layoutPad(); resizeCanvas();
 }
 // bij het draaien komt 'resize' op de iPad soms vóór de nieuwe indeling, dus ook opnieuw rekenen zodra scherm of afspeelknoppen echt een andere maat hebben
@@ -1839,11 +1844,11 @@ $('#opacity').onchange=()=>saveSettings();
 
 function buildPad(){
   const own=C.t.sheet.grid?gridOf(C.t.sheet):null, high=own?Math.max(...[...own.values()].map(p=>p.y+p.h),1):1; coder.classList.toggle('own',!!own); coder.style.setProperty('--padh',high*54+'px'); coder.appendChild(quick); const P=own&&C.t.sheet.px?partView(C.t.sheet):null; coder.classList.toggle('px',!!P); if(P){ coder.style.setProperty('--vw',P.w); coder.style.setProperty('--ar',(P.w/P.h).toFixed(4)); } padTap=null;
-  pad.innerHTML = `<div id="padBar">${sheetBtn(C.t,'padSheet')}${P&&P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button></div><div id="padScroll"><div id="padIn">`+layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?';'+fitCss(b.name,own.get(b.id),b)+';'+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
+  pad.innerHTML = `<div id="padBar">${sheetBtn(C.t,'padSheet')}${P&&P.parts.length>1?`<button id="padPart">${esc(P.name)} ▾</button>`:''}<button id="padSm" aria-label="Kleiner">−</button><button id="padLg" aria-label="Groter">＋</button><button id="padHide" aria-label="Codeblad wegklappen">✕</button></div><div id="padScroll"><div id="padIn">`+layered(C.t.sheet).filter(b=>!P||P.has(b.id)).map(b=>`<div class="code${kindOf(b)}" ${isDeco(b)?'':`data-b="${b.id}"`} style="${lookOf(b)}${P?';'+fitCss(b.name,own.get(b.id),b)+';'+pxCss(own.get(b.id),P):own?';'+gridCss(own.get(b.id),high,isVis(b)?0:colsOf(C.t.sheet)>12?2:4,colsOf(C.t.sheet)):''}">
     <span class="nm${b.mode==='clock'?' shclk':''}">${shownName(b)}</span>${b.key?`<span class="kbd">${esc(keyName(b.key))}</span>`:''}<span class="run"></span></div>`).join('')+'</div></div><div id="padGrip"></div>'; coder.classList.toggle('nosize',!P);
   $('#padBar').onpointerdown=e=>e.stopPropagation(); if($('#padSheet')) $('#padSheet').onclick=e=>sheetMenu(e.currentTarget,C.t);
   const size=d=>{ if(!docked()&&P){ S.settings.padW=clamp((S.settings.padW||53)+d*8,30,98); saveSettings(); layoutPad(); resizeCanvas(); return; } const z=padZoom(), n=z*(d>0?1.25:.8); setPadZoom((z-1)*(n-1)<-.001?1:n); saveSettings(); };
-  $('#padSm').onclick=()=>size(-1); $('#padLg').onclick=()=>size(1); if($('#padPart')) $('#padPart').onclick=e=>partMenu(e.currentTarget,C.t.sheet,()=>{ saveTl(C.t); buildPad(); updateActive(); });
+  $('#padHide').onclick=()=>showPad(false); $('#padSm').onclick=()=>size(-1); $('#padLg').onclick=()=>size(1); if($('#padPart')) $('#padPart').onclick=e=>partMenu(e.currentTarget,C.t.sheet,()=>{ saveTl(C.t); buildPad(); updateActive(); });
   // zwevend reageert een knop meteen. Naast het beeld kun je schuiven en zoomen, dus daar telt een tik pas als je loslaat, met de tijd van het neerzetten.
   pad.querySelectorAll('.code').forEach(el=>{
     el.addEventListener('pointerdown', e=>{ wake(); if(docked()){ if(el.dataset.b&&!e.button){ padTap=padTap?{off:true}:{id:el.dataset.b,p:e.pointerId,x:e.clientX,y:e.clientY,at:vid.currentTime}; } return; } e.preventDefault(); e.stopPropagation(); if(el.dataset.b) codeTap(el.dataset.b); });
@@ -1866,7 +1871,10 @@ function setPadZoom(z,cx,cy){ const sc=$('#padScroll'), was=+coder.style.getProp
   pad.addEventListener('gesturestart',e=>e.preventDefault()); let w=0; pad.addEventListener('wheel',e=>{ if(!e.ctrlKey||!inPad(e)) return; e.preventDefault(); setPadZoom(padZoom()*Math.exp(-e.deltaY/200),e.clientX,e.clientY); clearTimeout(w); w=setTimeout(saveSettings,300); },{passive:false}); })();
 // de rand van het codeblad verslepen: meer of minder ruimte naast het beeld
 const stripW=()=>clamp(S.settings.stripW?S.settings.stripW*coderW()/100:C.t.sheet.px?coderW()*.44:C.t.sheet.grid?coderW()*.36:250,170,coderW()*.75);
-function gripPad(){ const g=$('#padGrip'); g.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); wake(); const left=coder.classList.contains('lefty'), x0=e.clientX, w0=stripW(); g.setPointerCapture(e.pointerId); g.onpointermove=v=>{ S.settings.stripW=+(clamp(w0+(left?1:-1)*(v.clientX-x0),170,coderW()*.75)/coderW()*100).toFixed(2); coder.style.setProperty('--stripw',stripW()+'px'); }; g.onpointerup=g.onpointercancel=()=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; saveSettings(); applyLayout(); }; }; }
+function gripPad(){ const g=$('#padGrip'); g.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); wake(); const left=coder.classList.contains('lefty'), x0=e.clientX, w0=stripW(); g.setPointerCapture(e.pointerId); let w=w0, moved=false; const old=S.settings.stripW;
+    g.onpointermove=v=>{ if(!moved&&Math.abs(v.clientX-x0)<7) return; moved=true; w=clamp(w0+(left?1:-1)*(v.clientX-x0),30,coderW()*.75); coder.style.setProperty('--stripw',w+'px'); pad.style.opacity=w<120?.35:''; };
+    // tik op het greepje of sleep tot aan de rand: codeblad weg, de breedte blijft bewaard
+    g.onpointerup=g.onpointercancel=v=>{ g.onpointermove=g.onpointerup=g.onpointercancel=null; pad.style.opacity=''; const gone=v.type==='pointerup'&&(!moved||w<120); S.settings.stripW=moved&&!gone&&v.type==='pointerup'?+(Math.max(170,w)/coderW()*100).toFixed(2):old; if(gone) return showPad(false); saveSettings(); applyLayout(); }; }; }
 // duimboog rechtsonder (zwevend)
 function layoutPad(){
   const els=[...pad.querySelectorAll('.code:not(.deco)')]; if(!C) return; const tr=$('#transport').getBoundingClientRect(), H=coderH(), W=coderW(); coder.style.setProperty('--stripw',stripW()+'px'); coder.style.setProperty('--ptop',Math.round(tr.bottom+6)+'px');
@@ -1896,6 +1904,8 @@ function layoutPad(){
 function showPad(on){ if(on&&!C.t.sheet.buttons.length) return padFor(C.t).then(ok=>{ if(ok&&C&&C.t.sheet.buttons.length){ buildPad(); showPad(true); } });
   C.hidePad=!on; S.settings.padOff=!on; saveSettings(); applyLayout(); drawTimeline(); wake(); }
 $('#padBtn').onclick=()=>showPad(C.hidePad);
+// weggeklapt codeblad: een greepje aan de rand haalt het terug, met een tik of door het naar binnen te slepen
+{ const h=$('#padEdge'); h.onpointerdown=e=>{ e.stopPropagation(); const x0=e.clientX; h.setPointerCapture(e.pointerId); h.onpointerup=v=>{ h.onpointerup=null; const d=(coder.classList.contains('lefty')?1:-1)*(v.clientX-x0); if(C&&(Math.abs(d)<8||d>25)) showPad(true); }; }; }
 // vervagen als je niets aanraakt
 function wake(){ if(!C) return; C.idleT=Date.now(); pad.classList.remove('idle'); }
 coder.addEventListener('pointerdown', wake, true);
@@ -1957,7 +1967,7 @@ function hideQuick(){ if(quickOn) clearTimeout(quickOn.timer); quickOn=null; qui
 function squadsOf(m){ const l=(m.info&&m.info.squads||[]).map(id=>S.squads.find(q=>q.id===id)).filter(Boolean), full=l=>l.filter(q=>q.players.length); return full(l).length?l:full(S.squads).length?full(S.squads).slice(0,2):l.length?l:S.squads.slice(0,1); }
 // spelers als knoppen in het commentvenster en bij een clip
 const teamChips=(b,sel)=>b.ask?squadsOf(C.m).filter(q=>q.players.length).map(q=>`<div class="muted small" style="margin-top:10px">${esc(q.name)}</div><div class="row" style="margin-top:6px;gap:6px">${q.players.map(playerName).map(l=>`<button class="chip small${sel(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`).join(''):'';
-function showQuick(b, mo){ hideQuick(); if(b.id==='__start'||S.settings.quick===false&&!b.ask||S.settings.pauseAfterTap&&mo&&!C.live) return; const evs=C.t.sheet.buttons.filter(x=>x.mode==='event'&&(x.on||[]).length), other=new Set(evs.filter(x=>!x.on.includes(b.id)).map(x=>x.name)), labels=[...new Set([...((b.labels||[]).length?b.labels:C.t.sheet.labels||[]),...evs.filter(x=>x.on.includes(b.id)).map(x=>x.name)])].filter(l=>!other.has(l)||(b.labels||[]).includes(l)), teams=b.ask?squadsOf(C.m).filter(q=>q.players.length):[];
+function showQuick(b, mo){ hideQuick(); if(b.id==='__start'||!S.settings.quick&&!b.ask&&!(b.labels||[]).length||S.settings.pauseAfterTap&&mo&&!C.live) return; const evs=C.t.sheet.buttons.filter(x=>x.mode==='event'&&(x.on||[]).length), other=new Set(evs.filter(x=>!x.on.includes(b.id)).map(x=>x.name)), labels=[...new Set([...((b.labels||[]).length?b.labels:C.t.sheet.labels||[]),...evs.filter(x=>x.on.includes(b.id)).map(x=>x.name)])].filter(l=>!other.has(l)||(b.labels||[]).includes(l)).slice(0,24), teams=b.ask?squadsOf(C.m).filter(q=>q.players.length):[];
   const q=quickOn={b,mo,timer:0}, list=()=>mo?(mo.l=mo.l||[]):((C.t.openL=C.t.openL||{})[b.id]=C.t.openL[b.id]||[]), wait=()=>{ clearTimeout(q.timer); if(mo) q.timer=setTimeout(()=>{ if(quickOn===q) hideQuick(); },b.ask?20000:8000); }, chip=l=>`<button data-l="${esc(l)}" class="${list().includes(l)?'on':''}">${esc(l)}</button>`;
   quick.innerHTML=`<div><span class="dot" style="border-radius:50%;background:${b.color}"></span><b>${esc(b.name)}</b>${labels.map(chip).join('')}<span style="flex:1"></span><button data-qa="c">✎ Comment</button>${mo?'<button data-qa="p">＋ Playlist</button>':''}<button data-x aria-label="Sluiten" style="background:none">✕</button></div>${teams.map(t=>`<div>${teams.length>1?`<span class="muted small" style="width:100%">${esc(t.name)}</span>`:''}${t.players.map(p=>chip(playerName(p))).join('')}</div>`).join('')}${b.ask?`<div><button data-qa="s">${teams.length?'Andere spelers':'＋ Spelers invullen'}</button></div>`:''}`; quick.classList.remove('hidden');
   quick.querySelectorAll('[data-l]').forEach(x=>x.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); const l=list(), v=x.dataset.l; l.includes(v)?l.splice(l.indexOf(v),1):l.push(v); x.classList.toggle('on'); saveTl(C.t); updateSel(); wait(); }); $('[data-x]',quick).onclick=hideQuick;
@@ -2016,7 +2026,7 @@ async function undo(){
   C.t.moments=C.t.moments.filter(x=>x!==last); removeClipsOf(last.uuid); saveTl(C.t); if(quickOn&&quickOn.mo===last) hideQuick(); if(C.selected===last) C.selected=null; updateSel();
   toast('Verwijderd: '+(b?b.name:'moment')+' '+(C.live?timeIn(C.m,last):fmt(last.s)));
 }
-$('#undoBtn').onclick=undo; $('#title').onclick=e=>{ if(C&&!C.live) popMenu(e.currentTarget,matchTools(C.t,C.m)); }; $('#padEdit').onclick=()=>{ if(C) editPad(C.t); };
+$('#undoBtn').onclick=undo; $('#title').onclick=e=>{ if(C&&!C.live) popMenu(e.currentTarget,matchTools(C.t,C.m)); };
 $('#startBtn').onclick=()=>codeTap('__start');
 $('#clipsBtn').onclick=()=>{ if(C) go('clips', C.t.id); };
 $('#backBtn').onclick=()=>{ const id=C?C.m.id:null; go(id?'match':'home', id); };
