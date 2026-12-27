@@ -375,7 +375,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 /* modals */
 .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}
-.modal h3{margin:0 0 12px;font-size:20px}.modalbg.keys{padding-top:calc(var(--safe-t) + 8px);padding-bottom:8px;box-sizing:border-box}.modalbg.keys>.modal:not(.player){max-height:100%;box-sizing:border-box}.modalbg.keys>.modal:not(.player) .actions{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 20px;margin-bottom:-20px;z-index:2}
+.modal h3{margin:0 0 12px;font-size:20px}.modalbg.keys{padding-top:calc(var(--safe-t) + 8px);padding-bottom:8px;box-sizing:border-box}.modalbg.keys>.modal:not(.player){scroll-padding-bottom:84px;max-height:100%;box-sizing:border-box}.modalbg.keys>.modal:not(.player) .actions{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 20px;margin-bottom:-20px;z-index:2}
 .modal textarea{width:100%;min-height:90px;resize:vertical}
 .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #saveWarn{position:fixed;left:50%;top:calc(var(--safe-t) + 60px);transform:translateX(-50%);width:min(640px,92vw);background:#5a1d1a;border:1px solid var(--danger);padding:12px 16px;border-radius:12px;z-index:120}
@@ -837,7 +837,7 @@ async function load(){
 
 /* ================= Modals ================= */
 // een venster past altijd in wat het toetsenbord vrij laat, met de knoppen in beeld
-function keysFit(bg){ const vv=window.visualViewport; if(!vv) return; const fit=()=>{ if(!bg.isConnected){ vv.removeEventListener('resize',fit); vv.removeEventListener('scroll',fit); return; } const on=innerHeight-vv.height>100&&vv.scale<1.05; bg.classList.toggle('keys',on); bg.style.top=on?vv.offsetTop+'px':''; bg.style.height=on?vv.height+'px':''; bg.style.bottom=on?'auto':''; }; vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); fit(); }
+function keysFit(bg){ const vv=window.visualViewport; if(!vv) return; const fit=()=>{ if(!bg.isConnected){ vv.removeEventListener('resize',fit); vv.removeEventListener('scroll',fit); return; } const on=innerHeight-vv.height>100&&vv.scale<1.05; bg.classList.toggle('keys',on); bg.style.top=on?vv.offsetTop+'px':''; bg.style.height=on?vv.height+'px':''; bg.style.bottom=on?'auto':''; const a=document.activeElement; if(on&&bg.contains(a)&&a.matches('input,textarea')) a.scrollIntoView({block:'nearest'}); }; vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); fit(); }
 function modal(html, onMount){
   const bg=document.createElement('div'); bg.className='modalbg'; bg.innerHTML='<div class="modal">'+html+'</div>';
   document.body.appendChild(bg); const close=()=>bg.remove(); keysFit(bg); onMount && onMount(bg.firstChild, close); return close;
@@ -1120,7 +1120,7 @@ function orData(b,D){ const orVal=(l,val,base)=>orValue(l,val,base)/(D.div&&(val
   if(b.type==='line'){ const T=val==='time', end=D.endMin!==undefined?D.endMin:minuteAt(D.K,D.end), to=Math.max(15,Math.ceil(end/15)*15), lines=R.map(r=>{ let v=0; const l=of(hit,r).sort((a,c)=>orMin(D,a)-orMin(D,c)); return {name:tShow(r.n),color:r.c,l,pts:l.map(x=>[orMin(D,x),v+=orVal([x],T?'time':'count')]),v}; }); return {T,to,top:Math.max(D.div>1?.1:1,...lines.map(x=>x.v)),end,lines:orHues(lines)}; }
   if(b.split==='ev') return {items:srt(((b.evs||[]).length?b.evs:topEvs()).map((e,i)=>{ const l=mine.filter(x=>(x.l||[]).includes(e)&&!(b.not||[]).some(k=>(x.l||[]).includes(k))); return {name:tShow(e),color:SWATCHES[i%SWATCHES.length],l,v:orVal(l,val,mine)}; }))};
   if(b.split==='q') return {items:Array.from({length:D.Q},(_,i)=>{ const l=hit.filter(x=>Math.min(D.Q-1,Math.floor(orMin(D,x)/15))===i); return {name:quarterName(i),color:b.color||'#73A7FC',l,v:orVal(l,val,hit)}; })};
-  const it=srt(R.map(r=>{ const l=of(hit,r); return {name:tShow(r.n),color:r.c,l,v:orVal(l,val,orHas(b)?of(mine,r):mine)}; })); return {items:b.type==='pie'?orHues(it):it}; }
+  const it=R.map(r=>{ const l=of(hit,r); return {name:tShow(r.n),color:r.c,l,v:orVal(l,val,orHas(b)?of(mine,r):mine)}; }); return {items:srt(b.type==='pie'?orHues(it):it)}; }
 // "Hoekschop" van beide teams heet gewoon Hoekschop
 const orNames=l=>{ const n=l.map(x=>x.n); return [...new Set(n.map(x=>T_ANY.test(x)&&n.includes(tSet(x,'1'))&&n.includes(tSet(x,'2'))?tBare(x):tShow(x)))]; };
 function orTitle(b){ if(b.title||b.auto) return tShow(b.title||b.auto); if(b.type==='sel') return (OR_KIND.find(x=>x[0]===b.kind)||OR_KIND[0])[1]; const v=(OR_VALS.find(x=>x[0]===(b.val||'count'))||OR_VALS[0])[1], r=orNames(b.rows||[]), e=(b.evs||[]).map(tShow); if(b.split==='team'&&['bar','pie','table'].includes(b.type)){ const q=[...new Set((b.rows||[]).map(x=>tBare(x.n)))]; return (q.length&&q.length<3?q.join(' en '):'Acties')+' per team'; } if(b.type==='num') return [r.length>2?`${r.length} highlights`:r.join(' en '),e.join(b.all?' + ':' of ')].filter(Boolean).join(', ')||(b.team?v+' '+orT[b.team-1]:v); return b.type==='table'?v+' per highlight en event':v+(b.type==='line'?' door de wedstrijd':b.split==='ev'?' per event':b.split==='q'?' per kwartier':' per highlight'); }
