@@ -12,7 +12,9 @@ final class AppViewController: UIViewController {
     private let stage = UIView()      // het videobeeld, onder de webapp
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
-    private var pickingPlaylist = false
+    private enum Picking { case video, playlist, backup }
+    private var picking = Picking.video
+    private let backups = BackupFolder()
     private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
     private var routePicker: AVRoutePickerView?
     private static var incoming: URL?          // een playlist die van buiten de app is geopend
@@ -127,10 +129,32 @@ final class AppViewController: UIViewController {
     private func pickVideo(_ reply: @escaping (Any?, String?) -> Void) {
         pickReply?(nil, nil)
         pickReply = reply
-        pickingPlaylist = false
+        picking = .video
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.movie, .video], asCopy: false)
         picker.delegate = self
         present(picker, animated: true)
+    }
+
+    // MARK: Automatische back-up
+
+    private func pickBackup(_ reply: @escaping (Any?, String?) -> Void) {
+        pickReply?(nil, nil)
+        pickReply = reply
+        picking = .backup
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    /// Mag nog even doorlopen als je de app net verlaat.
+    private func backup(_ name: String, _ text: String) async throws {
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
+        try await backups.write(text, name: name)
     }
 
     // MARK: Standalone playlists van MyVA
@@ -138,7 +162,7 @@ final class AppViewController: UIViewController {
     private func pickPlaylist(_ reply: @escaping (Any?, String?) -> Void) {
         pickReply?(nil, nil)
         pickReply = reply
-        pickingPlaylist = true
+        picking = .playlist
         // staat hij in Bestanden als één bestand, dan is hij zo te kiezen; is het daar een gewone map, dan via Open
         let own = UTType(importedAs: "com.MyVideoAnalyser.standalonePlaylist", conformingTo: .package)
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [own, .package, .folder], asCopy: false)
@@ -295,6 +319,17 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             pickVideo(reply)
         case "pickPlaylist":
             pickPlaylist(reply)
+        case "pickBackup":
+            pickBackup(reply)
+        case "backupState":
+            reply(backups.name, nil)
+        case "clearBackup":
+            backups.clear(); reply(true, nil)
+        case "backup":
+            Task {
+                do { try await backup(body["name"] as? String ?? "Analyse back-up", body["text"] as? String ?? ""); reply(true, nil) }
+                catch { reply(nil, error.localizedDescription) }
+            }
         case "takeIncoming":
             guard let url = Self.incoming else { return reply(nil, nil) }
             Self.incoming = nil
@@ -332,7 +367,11 @@ extension AppViewController: UIDocumentPickerDelegate {
         guard let reply = pickReply else { return }
         pickReply = nil
         guard let url = urls.first else { return reply(nil, nil) }
-        if pickingPlaylist { return addPlaylist(url, reply) }
+        if picking == .playlist { return addPlaylist(url, reply) }
+        if picking == .backup {
+            do { reply(try backups.choose(url), nil) } catch { reply(nil, error.localizedDescription) }
+            return
+        }
         Task {
             do { reply(Self.describe(try await library.add(url)), nil) }
             catch { reply(nil, error.localizedDescription) }
