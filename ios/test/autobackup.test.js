@@ -1,0 +1,26 @@
+// Test de automatische back-up met een nagebootste iPad-kant.  node ios/test/autobackup.test.js [map voor schermafbeeldingen]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '..', '..'), shots = process.argv[2], bridge = fs.readFileSync(path.join(root, 'ios/Analyse/native.js'), 'utf8');
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+    fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage(), errors = [], ok = t => console.log('✓', t);
+  page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(() => { window.__files = []; window.webkit = { messageHandlers: { native: { postMessage: async m => {
+    if (m.cmd === 'backupState') return localStorage.map || null; if (m.cmd === 'pickBackup') return window.__cancel ? null : localStorage.map = 'Analyse'; if (m.cmd === 'clearBackup') { delete localStorage.map; return true; }
+    if (m.cmd === 'backup') { if (window.__stuk) throw new Error('de app kan niet meer bij de gekozen map'); window.__files.push(m); return true; } return null; } } } }; });
+  await page.addInitScript(bridge); await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => window.__ana.patchApp()));
+  const ev = (f, a) => page.evaluate(f, a), n = () => ev(() => __files.length), shot = x => shots && page.screenshot({ path: path.join(shots, x + '.png') }), open = async () => { await page.goto(`http://localhost:${srv.address().port}/`); await page.waitForSelector('#newMatch'); await page.waitForTimeout(100); };
+  await open(); await ev(() => go('settings')); assert.match(await page.textContent('#autoBk'), /staat uit/); await ev(() => $('#autoBk').scrollIntoView()); await shot('auto-uit');
+  await ev(() => { __cancel = true; }); await page.click('#abPick'); await page.waitForTimeout(50); assert.match(await page.textContent('#autoBk'), /staat uit/); await ev(() => { __cancel = false; }); await page.click('#abPick'); await page.waitForSelector('#abOff'); assert.equal(await n(), 0); ok('map kiezen; een lege app schrijft niets');
+  await ev(async () => { const m = { id: 'w1', name: 'Wedstrijd 1', videoName: 'w1.mp4', duration: 100, created: 5 }; S.matches.push(m); await saveMatch(m); const t = newTimeline(m, S.sheets[0]); t.moments.push({ uuid: 'u1', b: t.sheet.buttons[0].id, s: 1, e: 4 }); await saveTl(t); });
+  assert.ok(await ev(() => { const s = Auto.due - Date.now(); return Auto.timer && s > 10000 && s <= 15000; })); await ev(() => Auto.run()); assert.equal(await n(), 1);
+  const f = await ev(() => __files[0]); assert.match(f.name, /^Analyse back-up \d{4}-\d\d-\d\d$/); const d = JSON.parse(f.text); assert.deepEqual([d.type, d.matches.length, d.timelines[0].moments.length], ['analyse-app-alles', 1, 1]); assert.equal(await ev(() => needsBackup(S.matches[0])), false); ok('na een wijziging komt alles in één bestand');
+  assert.deepEqual(await ev(() => [Auto.dirty, Auto.timer]), [false, 0]); await ev(async () => { S.matches[0].lastPos = 9; await saveMatch(S.matches[0]); await Auto.run(); }); assert.equal(await n(), 1); ok('alleen verder gekeken: geen nieuwe back-up');
+  await ev(async () => { S.matches[0].name = 'Nieuwe naam'; await saveMatch(S.matches[0]); Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); await Auto.busy; delete document.hidden; }); assert.equal(await n(), 2); ok('bij het verlaten van de app');
+  await shot('auto-aan'); await ev(async () => { __stuk = true; await saveTl(Object.values(S.tls)[0]); await Auto.run(); }); assert.match(await page.textContent('#autoBk'), /lukt niet.*kan niet meer bij de gekozen map/); await shot('auto-fout'); await ev(() => go('home')); assert.equal(await page.locator('#bkHome').count(), 1); await ev(async () => { __stuk = false; await Auto.run(); }); assert.equal(await page.locator('#bkHome').count(), 0); assert.equal(await n(), 3); ok('fout is te zien, en daarna herstelt het zich');
+  await open(); assert.equal(await ev(() => Auto.dir), 'Analyse'); await ev(() => go('settings')); await page.click('#abOff'); await page.click('.modal [data-a="1"]'); await page.waitForFunction(() => /staat uit/.test($('#autoBk').textContent)); ok('blijft aan na opnieuw openen, en kan uit');
+  // terugzetten uit zo'n bestand
+  fs.writeFileSync('/tmp/auto.json', f.text); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#restore')]); await fc.setFiles('/tmp/auto.json'); await page.click('.modal [data-a="1"]'); await page.waitForSelector('#newMatch'); assert.equal(await ev(() => S.matches[0].name), 'Wedstrijd 1'); ok('terugzetten uit een automatische back-up');
+  assert.deepEqual(errors, []); await browser.close(); srv.close(); console.log('Alles goed'); })().catch(e => { console.error('MISLUKT', e); process.exit(1); });

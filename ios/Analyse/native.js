@@ -148,6 +148,11 @@
     VStore.put = async (id, file) => { if (!await call({ cmd: 'bind', key: id, token: file.token })) throw new Error('de plek van de video kon niet worden onthouden'); };
     VStore.get = async id => { if (id.startsWith('sa~')) return await call({ cmd: 'hasFile', key: id }) ? fileFor({ token: id, name: id.split('~').pop(), size: 0 }) : null; const d = await call({ cmd: 'resolve', key: id }).catch(() => null); return d ? fileFor(d) : null; };
     VStore.del = async id => { await call({ cmd: 'unbind', key: id }); };
+    // automatische back-up: de iPad onthoudt de map en schrijft het bestand
+    Auto.io = {
+      state: () => call({ cmd: 'backupState' }), pick: () => call({ cmd: 'pickBackup' }),
+      write: (name, text) => call({ cmd: 'backup', name, text }), clear: () => call({ cmd: 'clearBackup' })
+    };
     window.keepAwake = on => send({ cmd: 'awake', on });
     // presenteren: de video gaat door de speler van Apple naar het grote scherm, de rest als bericht
     let film = false;

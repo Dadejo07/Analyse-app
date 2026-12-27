@@ -620,9 +620,9 @@ const DB = {
   // bewaren: bij een fout (bijv. opslag vol) niet stil falen maar waarschuwen; geeft true/false terug
   set(k,v){ return new Promise(res=>{ let tx;
     try{ tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); }catch(e){ storeFail(e); return res(false); }
-    tx.oncomplete=()=>{ if(storeFailed){ storeFailed=false; const b=$('#saveWarn'); if(b) b.remove(); } res(true); };
+    tx.oncomplete=()=>{ Auto.touch(); if(storeFailed){ storeFailed=false; const b=$('#saveWarn'); if(b) b.remove(); } res(true); };
     tx.onabort=tx.onerror=e=>{ if(e&&e.preventDefault) e.preventDefault(); storeFail(tx.error); res(false); }; }); },
-  del(k){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').delete(k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+  del(k){ return new Promise((res,rej)=>{ const r=this.tx('readwrite').delete(k); r.onsuccess=()=>{ Auto.touch(); res(); }; r.onerror=()=>rej(r.error); }); },
   all(){ return new Promise((res,rej)=>{ const out={}; const r=this.tx('readonly').openCursor();
     r.onsuccess=()=>{ const c=r.result; if(c){ out[c.key]=c.value; c.continue(); } else res(out); }; r.onerror=()=>rej(r.error); }); }
 };
@@ -661,7 +661,7 @@ const saveTl = t => { t.changed=Date.now(); return DB.set('tl:'+t.id, t); };
 // oudere codebladen: alle aan/uit-knoppen sloten elkaar af, tenzij dit uit stond. Nu zijn dat groepen (sheet.groups).
 const isExclusive = sh => sh.exclusive!==false;
 // is er gecodeerd sinds de laatste back-up?
-const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.created||0) > (m.backupAt||0));
+const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.created||0) > Math.max(m.backupAt||0,S.settings.autoAt||0));
 const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
@@ -938,9 +938,9 @@ function momentMenu(btn,m,t,mo){ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'
   popMenu(btn,[['mi-play','Speel af',()=>playMoments(m,t,[mo],mo,b.name)],['mi-pl','Naar playlist…',()=>addToPlaylistPopup(mo,b,m.id)],!unlinked(m)&&['mi-show','Op groot scherm',()=>playMoments(m,t,[mo],mo,b.name,false,true)],['mi-rep',repOf(m).items.some(x=>x.mo===mo.uuid)?'Uit het rapport':'In het rapport',()=>inReport(m,mo)],!unlinked(m)&&['mi-draw','Teken op deze clip',()=>playMoments(m,t,[mo],mo,b.name,true)],!unlinked(m)&&['mi-share','Deel filmpje',()=>shareFilm(clipName(mo,b),clipsOfMoments(t,[mo]),m)],!unlinked(m)&&['mi-go','Toon in tijdlijn',()=>{ t.jumpTo=mo.uuid; go('code',t.id); }]]); }
 
 /* ---------- Beginscherm ---------- */
-const staleBackup=()=>S.matches.some(needsBackup)||Object.values(S.anims).some(a=>(a.changed||0)>(S.settings.backupAt||0));
+const staleBackup=()=>S.matches.some(needsBackup)||Object.values(S.anims).some(a=>(a.changed||0)>Math.max(S.settings.backupAt||0,S.settings.autoAt||0));
 function renderHome(){ picSpecs=[]; const [m,...rest]=byUse(), t=m&&mainTl(m), n=coded(t).length, pls=m?playlistsOf(m.id).length:0;
-  const tools=`<div class="top">${staleBackup()?'<button class="glass small" id="bkHome" style="color:#ffd977">Back-up maken</button>':''}<span class="spacer"></span><button class="glass" id="newLive">Live coderen</button><button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button><button class="glass" id="homeMore" aria-label="Meer">···</button></div>`;
+  const tools=`<div class="top">${!Auto.fine()&&staleBackup()?'<button class="glass small" id="bkHome" style="color:#ffd977">Back-up maken</button>':''}<span class="spacer"></span><button class="glass" id="newLive">Live coderen</button><button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button><button class="glass" id="homeMore" aria-label="Meer">···</button></div>`;
   $('#app').innerHTML=m?`<div class="hero" style="min-height:58vh">${matchPic(m,'',true)}${tools}
       <div class="bot"><div><h1 data-m="${m.id}" style="cursor:pointer">${esc(m.name)}</h1><p>${esc([m.lastPos>1?'Gebleven op '+fmt(m.lastPos):dayOf(m),many(n,'clip','clips'),many(pls,'playlist','playlists')].join(', '))}</p>
         <div style="max-width:330px;margin:16px 0">${phaseBar(t)}</div><div class="row">${t?`<button class="white" data-code="${t.id}">▶︎&nbsp; ${unlinked(m)?'Verder live':n?'Verder coderen':'Coderen'}</button>`:''}<button class="glass" data-m="${m.id}">${n?'Clips bekijken':'Wedstrijd openen'}</button></div></div></div></div>
@@ -1332,7 +1332,7 @@ function renderMatch(){
   $('#app').innerHTML=`<div class="hero" style="min-height:${unlinked(m)?26:36}vh">${matchPic(m,'',true)}<div class="top"><button class="glass" id="back">‹ Wedstrijden</button><span class="spacer"></span><button class="glass" id="mMore" aria-label="Meer">···</button></div>
       <div class="bot"><div><h1>${esc(m.name)}</h1><p>${esc([dayOf(m),m.info&&m.info.score,many(n,'clip','clips')].filter(Boolean).join(', '))}</p></div>${t?unlinked(m)?`<button class="glass" data-code="${t.id}">Live scherm</button><button class="white" id="lvLink">Video koppelen</button>`:`<button class="glass" id="toMyVA">Naar MyVA</button><button class="white" data-code="${t.id}">▶︎&nbsp; ${t.src&&!t.sheet.buttons.length?'Bewerken':n?'Verder coderen':'Coderen'}</button>`:'<button class="white" id="newTl">＋ Nieuwe tijdlijn</button>'}</div></div>
     ${phaseBar(t).replace('class="phase"','class="phase" style="height:7px;margin-top:6px"')}
-    ${needsBackup(m)?`<div class="bkwarn"><span style="flex:1"><b>Nog geen back-up van je laatste codering.</b> Bewaar hem in Bestanden of iCloud.</span><button class="small white" id="bkNow">Back-up maken</button></div>`:''}
+    ${!Auto.fine()&&needsBackup(m)?`<div class="bkwarn"><span style="flex:1"><b>Nog geen back-up van je laatste codering.</b> Bewaar hem in Bestanden of iCloud.</span><button class="small white" id="bkNow">Back-up maken</button></div>`:''}
     ${tls.length>1?`<div class="chips" style="margin-top:16px"><span class="muted small">Tijdlijn</span>${tls.map(x=>`<button class="small flt-chip${x===t?' on':''}" data-tl="${x.id}">${esc(tlName(x,m))}</button>`).join('')}</div>`:''}
     <div class="rhead">Playlists</div><div class="hrow" data-g="pls">${pls.map(pl=>`<div class="plc" data-pl="${pl.id}">${plPic(pl)}<div><b>${esc(pl.name)}</b><span class="muted small">${plInfo(pl)}</span></div></div>`).join('')}<button class="plus" id="newPl" aria-label="Nieuwe playlist">＋</button></div>
     ${rows.map(b=>{ const l=t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s); return `<div class="rhead"><span class="dot" style="background:${b.color}"></span>${esc(b.name)} <span class="n">${l.length}</span><span class="spacer"></span><button class="small" data-rowp="${b.id}">▶︎ Speel rij</button></div><div class="hrow" data-g="${esc(b.id)}">${l.map(mo=>momentTile(t,m,mo)).join('')}</div>`; }).join('')||(t?'<p class="muted">Nog geen clips. Tik op Coderen om te beginnen.</p>':'')}
@@ -1722,7 +1722,7 @@ function renderSettings(){
     <h2>Indeling liggend</h2>
     <div class="card row"><select id="layout"><option value="float"${st.landscapeLayout==='float'?' selected':''}>Zwevend (video schermvullend)</option><option value="strip"${st.landscapeLayout==='strip'?' selected':''}>Strook (kolom aan de zijkant)</option></select>
       <select id="hand"><option value="right"${st.hand!=='left'?' selected':''}>Codeknoppen rechts (rechtshandig)</option><option value="left"${st.hand==='left'?' selected':''}>Codeknoppen links (linkshandig)</option></select></div>
-    <h2>Back-up</h2>
+    <h2>Back-up</h2>${Auto.html()}
     <div class="card"><div class="row"><button class="primary" id="bkAll">Back-up van alles maken</button><button id="restore">Back-up terugzetten</button></div><p class="muted small" style="margin:10px 0 0">In de back-up zitten je wedstrijden, playlists, 2D-animaties, codebladen, selecties en instellingen. Video's zitten er niet in. ${st.backupAt?'Laatste back-up van alles: '+new Date(st.backupAt).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'})+'.':'Je hebt nog geen back-up van alles gemaakt.'}</p></div>
     <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
   
@@ -1734,7 +1734,7 @@ function renderSettings(){
   $('#layout').onchange=e=>{st.landscapeLayout=e.target.value;saveSettings()};
   $('#hand').onchange=e=>{st.hand=e.target.value;saveSettings()};
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>learnKey(k=>{keys[+b.dataset.k].set(k);saveSettings();render()}));
-  $('#restore').onclick=restoreBackup; $('#bkAll').onclick=backupAll;
+  $('#restore').onclick=restoreBackup; $('#bkAll').onclick=backupAll; Auto.bind();
   if(navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(e=>{ $('#storage').textContent=`In gebruik: ${gb(e.usage)} van ${gb(e.quota)} beschikbaar. Bewaarde video's tellen hierin mee. App-versie ${APP_VERSION}.`; });
 }
 
@@ -1784,6 +1784,25 @@ async function backupAll(){
   if(!await shareOrDownload('Analyse back-up '+stamp+'.json', JSON.stringify(allData()))) return;
   const now=Date.now(); S.settings.backupAt=now; await saveSettings(); for(const m of S.matches){ m.backupAt=now; await saveMatch(m); }
   toast('Back-up gemaakt, met alles erin'); if(['home','settings','match'].includes(view.name)) render(); }
+// Automatische back-up naar een map die je zelf kiest, bijvoorbeeld in iCloud Drive. Alleen in de iPad-app: native.js vult Auto.io in.
+// Eén bestand per dag. Tijdens het coderen hooguit elke 5 minuten, daarbuiten kort na een wijziging, en altijd als je de app verlaat.
+const Auto={ io:null, dir:'', err:'', dirty:false, busy:null, last:'', timer:0, due:0,
+  fine(){ return !!this.dir&&!this.err; },
+  async start(){ if(!this.io) return; try{ this.dir=await this.io.state()||''; }catch(e){ console.error(e); } if(this.dir) this.touch(); this.show(); },
+  touch(){ if(!this.dir) return; this.dirty=true; const due=Date.now()+(C||this.err?300000:15000); if(this.timer&&this.due<=due) return; clearTimeout(this.timer); this.due=due; this.timer=setTimeout(()=>this.run(),due-Date.now()); },
+  // een lege app schrijft niets, en gelijke inhoud ook niet
+  run(force){ if(this.busy) return this.busy; clearTimeout(this.timer); this.timer=0; if(!this.dir||!this.dirty&&!force) return Promise.resolve(false); return this.busy=this.write(force).finally(()=>{ this.busy=null; if(this.dirty&&!this.timer) this.touch(); }); },
+  async write(force){ this.dirty=false; if(!S.matches.length&&!Object.keys(S.pls).length&&!Object.keys(S.anims).length) return false;
+    const at=Date.now(), d=allData(), d2=new Date(at), key=JSON.stringify({...d,made:0},(k,v)=>['lastPos','backupAt','autoAt'].includes(k)?undefined:v); if(!force&&key===this.last) return true;
+    try{ await this.io.write('Analyse back-up '+[d2.getFullYear(),d2.getMonth()+1,d2.getDate()].map(x=>String(x).padStart(2,'0')).join('-'),JSON.stringify(d)); }
+    catch(e){ console.warn('back-up',e); const first=!this.err; this.err=String(e&&e.message||e); this.dirty=true; if(first) toast('De automatische back-up lukt niet. Kijk bij Instellingen'); this.show(); return false; }
+    this.err=''; this.last=key; const again=this.dirty; S.settings.autoAt=at; await saveSettings(); this.dirty=again; if(!again){ clearTimeout(this.timer); this.timer=0; } this.show(); return true; },
+  async pick(){ let n; try{ n=await this.io.pick(); }catch(e){ return toast('Deze map kan niet: '+(e.message||e)); } if(!n) return; this.dir=n; this.err=''; this.last=''; this.show(); if(await this.run(true)) toast('Automatische back-up staat aan'); else if(!this.err) toast('Staat aan. De eerste back-up komt zodra er een wedstrijd in de app staat'); },
+  async off(){ if(!await ask('Automatische back-up uitzetten?','De back-ups die er al zijn, blijven in je map staan.','Uitzetten',true)) return; await this.io.clear(); this.dir=this.err=''; clearTimeout(this.timer); this.timer=0; this.show(); },
+  html(){ if(!this.io) return ''; const at=S.settings.autoAt; return `<div class="card" id="autoBk" style="margin-bottom:10px"><b>Automatische back-up ${this.dir?this.err?'lukt niet':'staat aan':'staat uit'}</b><p class="muted small" style="margin:6px 0 12px">${this.dir?`Map: ${esc(this.dir)}. ${this.err?'Fout: '+esc(this.err)+'. Kies de map opnieuw. ':''}${at?'Laatste keer: '+new Date(at).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'})+'. ':''}Eén bestand per dag, zonder video's.`:'Kies één keer een map in iCloud Drive. De app bewaart daar daarna zelf alles, zonder video\'s. iCloud zet het online zodra er internet is.'}</p><div class="row"><button class="${this.dir&&!this.err?'':'primary'}" id="abPick">${this.dir?'Andere map kiezen':'Map kiezen'}</button>${this.dir?'<button id="abNow">Nu een back-up</button><button class="danger" id="abOff">Uitzetten</button>':''}</div></div>`; },
+  bind(){ if(!$('#autoBk')) return; $('#abPick').onclick=()=>this.pick(); if($('#abNow')) $('#abNow').onclick=async()=>{ if(await this.run(true)) toast('Back-up gemaakt'); }; if($('#abOff')) $('#abOff').onclick=()=>this.off(); },
+  show(){ const c=$('#autoBk'); if(c){ c.outerHTML=this.html(); this.bind(); } else if(['home','match'].includes(view.name)&&!document.querySelector('.modalbg')) { const b=$('#bkHome')||$('#bkNow'); if(b&&this.fine()) (b.closest('.bkwarn')||b).remove(); } } };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) Auto.run(); });
 async function restoreAll(d){
   const l=k=>Array.isArray(d[k])?d[k].filter(x=>x&&x.id):[], n={}; ['matches','timelines','playlists','anims','sheets','squads'].forEach(k=>n[k]=l(k)); const has=(x,own)=>own.some(y=>y.id===x.id);
   const same=n.matches.filter(x=>has(x,S.matches)).length+n.playlists.filter(x=>S.pls[x.id]).length+n.anims.filter(x=>S.anims[x.id]).length, word=(c,a,b)=>c+' '+(c===1?a:b);
@@ -1793,7 +1812,7 @@ async function restoreAll(d){
   for(const t of n.timelines){ S.tls[t.id]=t; await DB.set('tl:'+t.id,t); } for(const p of n.playlists){ S.pls[p.id]=p; await savePl(p); } for(const a of n.anims){ S.anims[a.id]=a; await DB.set('anim:'+a.id,a); }
   if(n.sheets.length){ S.sheets=[...n.sheets,...S.sheets.filter(x=>!has(x,n.sheets))]; await saveSheets(); }
   if(n.squads.length){ S.squads=[...n.squads,...S.squads.filter(x=>!has(x,n.squads))]; await saveSquads(); }
-  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
+  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,autoAt:o.autoAt,animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
   for(const m of n.matches){ m.backupAt=Date.now(); await saveMatch(m); }
   go('home'); toast('Alles is teruggezet'); }
 async function restoreBackup(){
@@ -1904,7 +1923,7 @@ function startCoder(tlId){
       return; }
     return askVideo(m, t);
   }
-  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff, zoom:{s:1,x:0,y:0}};
+  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff&&!Object.keys(t.open).length, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
   const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
@@ -2022,7 +2041,12 @@ function layoutPad(){
   window.addEventListener('pointerup',e=>{ if(sx!==null && C && coder.classList.contains('float') && (coder.classList.contains('lefty') ? sx-e.clientX : e.clientX-sx)>90) showPad(false); sx=null; });
 })();
 function showPad(on){ if(on&&!C.t.sheet.buttons.length) return padFor(C.t).then(ok=>{ if(ok&&C&&C.t.sheet.buttons.length){ buildPad(); showPad(true); } });
-  C.hidePad=!on; S.settings.padOff=!on; saveSettings(); applyLayout(); drawTimeline(); wake(); }
+  if(!on) stopCoding(); C.hidePad=!on; S.settings.padOff=!on; saveSettings(); applyLayout(); drawTimeline(); wake(); }
+// codeblad ingeklapt = niet meer coderen: wat loopt, stopt op dit moment, ook wat op een ander blad loopt. Toggles blijven staan. Eén keer ongedaan maken draait alles terug.
+function stopCoding(){ const t=C.t, now=vid.currentTime, dur=vid.duration||C.m.duration||1e9, runs=rowsOf(t).filter(b=>t.open[b.id]!==undefined); hideQuick(); if(!runs.length) return;
+  const tx=C.tx={name:'',opened:[],closed:[],made:[],evs:[],cuts:[],sws:[],at:0,fold:true};
+  runs.forEach(b=>{ const a=(t.openA||{})[b.id], q=altRow(t,b,a), t0=t.open[b.id], was={id:b.id,t0,at:(C.at||{})[b.id],a}; delete t.open[b.id]; if(t.openA) delete t.openA[b.id]; tx.closed.push(was); was.mo=addMoment(b,Math.max(0,Math.min(t0,now)-(+b.pre||0)),Math.min(dur,Math.max(t0,now)+(+b.post||0)),true,q).uuid; });
+  C.tx=null; tx.at=Date.now(); (C.hist=C.hist||[]).push(tx); if(C.hist.length>40) C.hist.shift(); saveTl(t); updateActive(); updateSel(); toast('Coderen gestopt: '+runs.map(b=>b.name).join(', ')); }
 $('#padBtn').onclick=()=>showPad(C.hidePad);
 // weggeklapt codeblad: een greepje aan de rand haalt het terug, met een tik of door het naar binnen te slepen
 { const h=$('#padEdge'); h.onpointerdown=e=>{ e.stopPropagation(); const x0=e.clientX; h.setPointerCapture(e.pointerId); h.onpointerup=v=>{ h.onpointerup=null; const d=(coder.classList.contains('lefty')?1:-1)*(v.clientX-x0); if(C&&(Math.abs(d)<8||d>25)) showPad(true); }; }; }
@@ -2139,7 +2163,7 @@ async function undo(){
     x.opened.forEach(id=>{ if(t.open[id]===undefined||x.closed.some(c=>c.id===id)) return; delete t.open[id]; if(t.openA) delete t.openA[id]; if(t.openL) delete t.openL[id]; if(t.openC) delete t.openC[id]; said.push(nm(id)+' uit'); });
     x.cuts.forEach(([u,e])=>{ const m=find(u); if(m){ m.e=e; syncClips(m); said.push(nm(m.b)+' weer volledig'); } }); x.sws.slice().reverse().forEach(([id,v])=>{ if(!t.sheet.buttons.some(r=>r.id===id)) return; t.sw=t.sw||{}; if(v) t.sw[id]=true; else delete t.sw[id]; said.push(nm(id)+' '+(v?'aan':'uit')); });
     if(!said.length) continue; dropAltRows(t); if(C.acts) C.acts.length=Math.max(0,C.acts.length-x.opened.length-x.made.length+x.closed.length); if(C.selected&&!t.moments.includes(C.selected)) C.selected=null;
-    saveTl(t); if(quickOn&&(x.made.concat(x.opened).length)) hideQuick(); else if(quickOn&&quickOn.b) showQuick(quickOn.b,quickOn.mo); else hideQuick(); updateActive(); updateSel(); if(!C.live) drawTimeline(); return toast('Teruggedraaid: '+said.join(', ')); }
+    saveTl(t); if(quickOn&&(x.made.concat(x.opened).length)) hideQuick(); else if(quickOn&&quickOn.b) showQuick(quickOn.b,quickOn.mo); else hideQuick(); updateActive(); updateSel(); if(x.fold&&C.hidePad) showPad(true); if(!C.live) drawTimeline(); return toast('Teruggedraaid: '+said.join(', ')); }
   if(!C||!C.t.moments.length) return toast('Niets om ongedaan te maken');
   const last=C.t.moments.reduce((a,x)=>(x.made||0)>=(a.made||0)?x:a);
   const b=rowsOf(C.t).find(x=>x.id===last.b);
@@ -2189,6 +2213,7 @@ window.addEventListener('keydown', e=>{
   if(!C.live && st.pedalKey && k===st.pedalKey){ e.preventDefault(); if(e.repeat) return;
     if(st.pedalMode==='hold') C.pedal=true; else C.pedal=!C.pedal; setRate(); return; }
   const ks=shiftKey(e), b=ks&&C.t.sheet.buttons.find(x=>x.key===ks)||C.t.sheet.buttons.find(x=>x.key && x.key===k);
+  if(b&&C.hidePad&&!C.live){ e.preventDefault(); if(!e.repeat) toast('Codeblad is ingeklapt. Haal het terug om te coderen'); return; }
   if(b){ e.preventDefault(); if(!e.repeat) codeTap(b.id); return; }
   if(C.live){ if(st.keys.undo && k===st.keys.undo){ e.preventDefault(); undo(); } return; }
   if(k===st.keys.play){ e.preventDefault(); togglePlay(); return; }
@@ -3711,7 +3736,7 @@ function startBig(){ document.body.className='big'; document.body.innerHTML='<vi
   loop(); setInterval(()=>{ if(Date.now()-seen>200) draw(); },200); /* als iPadOS de beeldverversing hier even stilzet */ if(web){ window.addEventListener('message',e=>{ if(e.origin===location.origin&&e.source===window.opener&&!bigOn(e.data)) window.opener.postMessage('opnieuw',location.origin); }); window.opener.postMessage('klaar',location.origin); } }
 
 /* ================= Start ================= */
-if(isBig) startBig(); else load().then(()=>{ render(); window.appReady&&window.appReady(); }).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
+if(isBig) startBig(); else load().then(()=>{ render(); Auto.start(); window.appReady&&window.appReady(); }).catch(e=>{ $('#app').innerHTML='<h1>Opslag niet beschikbaar</h1><p>'+esc(e.message)+'</p>'; });
 if(!isBig && 'serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 // testhaakje
 window.__app={VStore,storing,S,DB,buildExport,buildPlaylistExport,codeTap,vid,timelineFromMyVA,parseMyVA,matchesFilter,FILTERS,get C(){return C}};
