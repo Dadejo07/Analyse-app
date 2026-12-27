@@ -589,7 +589,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.20.0';
+const APP_VERSION = '4.20.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1584,7 +1584,7 @@ const pxCss=(p,V)=>`left:${(p.x-V.x)/V.w*100}%;top:${(p.y-V.y)/V.h*100}%;width:$
 const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.78},b))}`; };
 function fitN(name,p,b){ return fitSize(name,p.w*(b.mode==='event'?.86:.93),p.h-1,b.fz||12*(FS[b.fs]||1),3.5,1.1); }
 // breedte van een woord bij lettergrootte 1, gemeten met het echte lettertype
-let wordCtx=null; const wordW=new Map(); function wordWidth(w){ let v=wordW.get(w); if(v===undefined){ if(!wordCtx){ wordCtx=document.createElement('canvas').getContext('2d'); wordCtx.font='700 12px '+getComputedStyle(document.body).fontFamily; } v=wordCtx.measureText(w).width/12*1.03; if(wordW.size>3000) wordW.clear(); wordW.set(w,v); } return v; }
+let wordCtx=null; const wordW=new Map(); function wordWidth(w){ let v=wordW.get(w); if(v===undefined){ if(!wordCtx){ wordCtx=document.createElement('canvas').getContext('2d'); wordCtx.font='700 12px '+getComputedStyle(document.body).fontFamily; } v=wordCtx.measureText(w).width/12*1.09; /* op de iPad worden kleine letters naar verhouding breder: tot 8% bij 6 px */ if(wordW.size>3000) wordW.clear(); wordW.set(w,v); } return v; }
 // grootste letter waarbij de naam in het vak past. Hij loopt door op de volgende regel; alleen een woord dat anders veel te klein wordt, breekt middenin af
 function fitSize(name,W,H,top,min,lh){ const w=String(name||'').trim().split(/\s+/).filter(Boolean).map(wordWidth), sp=wordWidth('a a')-2*wordWidth('a'); if(!w.length||W<=0||H<=0) return top;
   const fits=(n,cut)=>{ let l=1, x=0; for(const k of w){ const m=k*n; if(x&&x+sp*n+m<=W){ x+=sp*n+m; continue; } if(x) l++; if(m<=W){ x=m; continue; } if(!cut) return false; const q=Math.max(W*.5,W-n*.9), e=Math.ceil(m/q); l+=e-1; x=m-(e-1)*q; } return l*n*lh<=H; }, best=cut=>{ for(let n=top;n>min;n-=.25) if(fits(n,cut)) return n; return min; };
