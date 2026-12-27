@@ -46,10 +46,12 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 body.noside #app{left:0;--pl:calc(var(--safe-l) + 24px)}
 body.noside #side,body.playing #side{display:none}
 #side{position:fixed;left:0;top:0;bottom:0;width:calc(var(--safe-l) + var(--side));background:#13171c;display:flex;flex-direction:column;gap:3px;padding:calc(var(--safe-t) + 22px) 14px calc(var(--safe-b) + 18px) calc(var(--safe-l) + 14px)}
-#side b{font-size:22px;padding:0 12px 18px}
-#side button{background:none;text-align:left;padding:13px 12px;border-radius:12px;color:#a3a9b3;font-size:16px;white-space:nowrap}
+#side b{font-size:22px;flex:1}
+#side .sh{display:flex;align-items:center;padding:0 0 12px 12px}
+#side button{display:flex;align-items:center;gap:12px;background:none;text-align:left;padding:13px 12px;border-radius:12px;color:#a3a9b3;font-size:16px;white-space:nowrap}
 #side button.on{background:#fff;color:#111;font-weight:600}
 #side i{flex:1}
+#side svg{flex:none;width:22px;height:22px}#side #sideT{padding:11px;margin:-6px 0}
 #side small{color:#6b717b;padding:8px 12px 0;font-size:12px}
 :where(#app) button,:where(#app) button.small{border-radius:999px}
 button.white{background:#fff;color:#111;font-weight:600}
@@ -107,8 +109,10 @@ button.plus{border-radius:14px;width:74px;height:74px;font-size:26px;color:var(-
 .pop{position:absolute;background:#262b34;border:1px solid #3a414d;border-radius:14px;box-shadow:0 16px 50px rgba(0,0,0,.55);padding:6px;min-width:220px;max-width:320px;max-height:80vh;overflow:auto}
 .pop button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 14px;border-radius:10px}
 .pop button:active{background:var(--panel2)}
-@media (max-width:900px){:root{--side:148px}#side button{font-size:15px;padding:13px 10px}#side b{padding-left:10px}#app{--pl:20px;--pr:calc(var(--safe-r) + 18px)}.hero h1{font-size:34px}.last{grid-template-columns:1fr}.last .pic{order:-1}}
-@media (max-width:600px){:root{--side:0px}#side{right:0;bottom:auto;width:auto;flex-direction:row;overflow-x:auto;padding:calc(var(--safe-t) + 6px) 10px 6px;z-index:5}#side b,#side i,#side small{display:none}#side button{padding:9px 12px}#app{top:calc(var(--safe-t) + 54px);--pt:16px}body.noside #app{top:0}}
+@media (max-width:900px){:root{--side:168px}#side button{font-size:15px;padding:13px 10px}#side button{gap:9px}#side svg{width:19px;height:19px}#side b{font-size:19px}#side .sh{padding-left:10px}#app{--pl:20px;--pr:calc(var(--safe-r) + 18px)}.hero h1{font-size:34px}.last{grid-template-columns:1fr}.last .pic{order:-1}}
+@media (max-width:600px){:root{--side:0px}#side{right:0;bottom:auto;width:auto;flex-direction:row;overflow-x:auto;padding:calc(var(--safe-t) + 6px) 10px 6px;z-index:5}#side .sh,#side i,#side small,#side svg{display:none}#side button{padding:9px 12px}#app{top:calc(var(--safe-t) + 54px);--pt:16px}body.noside #app{top:0}}
+/* menu ingeklapt: alleen de symbolen */
+@media (min-width:601px){body.slim{--side:72px}body.slim #side b,body.slim #side .tx,body.slim #side small{display:none}body.slim #side .sh{padding-left:0}body.slim #side button{width:44px;height:44px;padding:0;justify-content:center;margin:0}body.slim #side #sideT{margin:-6px 0 0}body.slim #side svg{width:22px;height:22px}}
 .list{display:flex;flex-direction:column;gap:10px;overflow:auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .card.click{cursor:pointer}
@@ -854,14 +858,19 @@ function pickFile(input){
 let view = {name:'home'};
 function go(name, arg){ view={name,arg}; render(); }
 const TABS=[['home','Wedstrijden','toHome'],['lists','Playlists','toLists'],['anims','2D-animaties','toAnims'],['all','Alle clips','toAll'],['reports','Rapporten','toReports'],null,['sheets','Codebladen','toSheets'],['settings','Instellingen','toSettings']];
+const TABICO={ home:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 9.5h3v5H3M21 9.5h-3v5h3"/>', lists:'<path d="M4 6h16M4 11h9M4 16h9M16.5 12.5v6l4.5-3z"/>', anims:'<circle cx="6" cy="17" r="2.5"/><path d="M14.5 4.5l5 5M19.5 4.5l-5 5M8.5 15.5c3-1 5-2.5 6-4.5"/>', all:'<rect x="3" y="4" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="3" y="14" width="7.5" height="6" rx="1.5"/><rect x="13.5" y="14" width="7.5" height="6" rx="1.5"/>', reports:'<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>', sheets:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M14 9h3M7 14h2M12 14h5"/>', settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', side:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>' };
+// het menu links: met namen, of ingeklapt tot alleen de symbolen
+function slimSide(on){ S.settings.slim=on; saveSettings(); drawSide(); window.dispatchEvent(new Event('resize')); }
+function drawSide(){ const slim=!!S.settings.slim, on=TABOF[view.name]||view.name, say=slim?'Menu uitklappen':'Menu inklappen'; document.body.classList.toggle('slim',slim);
+  $('#side').innerHTML=`<div class="sh"><b>Analyse</b><button id="sideT" aria-label="${say}" title="${say}">${ico(TABICO.side)}</button></div>`+TABS.map(t=>t?`<button id="${t[2]}" class="${on===t[0]?'on':''}" aria-label="${t[1]}" title="${t[1]}">${ico(TABICO[t[0]])}<span class="tx">${t[1]}</span></button>`:'<i></i>').join('')+`<small>Versie ${APP_VERSION}</small>`;
+  TABS.forEach(t=>{ if(t) $('#'+t[2]).onclick=()=>go(t[0]); }); $('#sideT').onclick=()=>slimSide(!slim); }
 const TABOF={match:'home',clips:'home',playlist:'lists',sheet:'sheets',tpl:'sheets',squad:'sheets'};
 let shown='';
 function render(){
   const app=$('#app'), key=view.name+'|'+(view.arg||''), same=key===shown, top=app.scrollTop, lefts={}; shown=key; closePop();
   if(same) app.querySelectorAll('[data-g]').forEach(x=>lefts[x.dataset.g]=x.scrollLeft);
   document.body.classList.toggle('noside', view.name==='code'||view.name==='live');
-  $('#side').innerHTML='<b>Analyse</b>'+TABS.map(t=>t?`<button id="${t[2]}" class="${(TABOF[view.name]||view.name)===t[0]?'on':''}">${t[1]}</button>`:'<i></i>').join('')+`<small>Versie ${APP_VERSION}</small>`;
-  TABS.forEach(t=>{ if(t) $('#'+t[2]).onclick=()=>go(t[0]); });
+  drawSide();
   $('#coder').classList.toggle('hidden', view.name!=='code');
   app.classList.toggle('hidden', view.name==='code');
   if (view.name!=='code') stopCoder();
