@@ -589,7 +589,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.20.2';
+const APP_VERSION = '4.20.3';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1363,7 +1363,7 @@ function renderLive(){ const t=S.tls[view.arg], m=t&&S.matches.find(x=>x.id===t.
   const root=$('#lvPad'); root.querySelectorAll('.code').forEach(el=>el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!el.dataset.b) return; codeTap(el.dataset.b); draw(true); }));
   const evs=new Map(t.sheet.buttons.filter(b=>b.mode==='event').map(b=>[b.id,b.name])); let sig='', barAt=-1; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00'; root.querySelectorAll('.shclk').forEach(x=>x.textContent=$('#lvClock').textContent);
     const names=new Map(rowsOf(t).map(b=>[b.id,b])), list=t.moments.filter(x=>x.b!=='__start'), mine=playlistsOf(m.id), k=[LV.side,LV.side==='rep'&&Object.keys(t.open).length?Math.floor(now/5):'',LV.open,h,runs,Math.floor(span/60),Object.keys(t.open).join(),list.map(x=>x.uuid+x.s+x.e+x.c+x.l).join(),mine.map(p=>p.name+allClips(p).map(c=>c.uuid+c.name).join()).join()].join('|');
-    root.querySelectorAll('[data-b]').forEach(el=>{ const id=el.dataset.b, o=t.open[id], ev=evs.get(id), c=list.filter(x=>ev?(x.l||[]).includes(ev):x.b===id||(names.get(x.b)||{}).of===id).length; const sw=(t.sw||{})[id]; el.classList.toggle('active',o!==undefined||!!sw); $('.cnt',el).textContent=el.classList.contains('sw')?'':o!==undefined?'Loopt nu, '+mmss(now-o):c?c+' keer':''; });
+    root.querySelectorAll('[data-b]').forEach(el=>{ const id=el.dataset.b, o=t.open[id], ev=evs.get(id), c=list.filter(x=>ev?(x.l||[]).includes(ev):x.b===id||(names.get(x.b)||{}).of===id).length; const sw=(t.sw||{})[id]; el.classList.toggle('active',o!==undefined||!!sw); $('.cnt',el).textContent=el.classList.contains('sw')?'':o!==undefined?(root.classList.contains('px')?'':'Loopt nu, ')+mmss(now-o):c?c+' keer':''; });
     const bar2=Math.floor(end); if(bar2!==barAt||force){ barAt=bar2; const here=list.filter(x=>x.h===h).map(x=>[x.s,x.e,names.get(x.b)]).concat(Object.entries(t.open).map(([id,o])=>[o,end,names.get(id)])).filter(x=>x[2]);
       $('#lvBar').innerHTML=here.map(([a,b,c])=>`<i style="left:${(a-from)/span*100}%;width:${(b-a)/span*100}%;background:${c.color}"></i>`).join(''); $('#lvFrom').textContent=q?HALVES[h][1]:'0'; $('#lvTo').textContent=q?HALVES[h][1]+Math.round(span/60):'';
       document.querySelectorAll('#lvTl [data-run]').forEach(x=>{ x.style.width=Math.max(12,(end-+x.dataset.run)*LPX)+'px'; }); }
