@@ -587,7 +587,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.15.0';
+const APP_VERSION = '4.15.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1043,7 +1043,7 @@ const OR_TYPES=[['num','Getal','#73A7FC',3,3],['bar','Staven','#FF6251',6,6],['p
 const OR_VALS=[['count','Aantal keer'],['time','Speeltijd'],['avg','Gemiddelde duur'],['pct','Percentage van het aantal'],['pctt','Percentage van de tijd']], OR_PERS=[['','Hele wedstrijd'],['h0','1e helft'],['h1','2e helft'],['last','Laatste 15 minuten']];
 const reportsOf=()=>S.settings.reports||(S.settings.reports=[]), ownRep=()=>RP.mode.startsWith('own:')?reportsOf().find(x=>x.id===RP.mode.slice(4))||null:null; let orEdit=false, orSel='', orFind='';
 // de clips waar het rapport mee rekent; now = tijdens het coderen, dan tellen lopende highlights al mee
-function orSrc(m,t,now=null){ const rows=rowsOf(t).filter(b=>b.id!=='__start'&&isRow(b)), list=coded(t).slice(); if(now!==null) rows.forEach(b=>{ const o=(t.open||{})[b.id]; if(o!==undefined) list.push({b:b.id,s:Math.min(o,now),e:Math.max(o,now),l:(t.openL||{})[b.id]||[],run:true}); });
+function orSrc(m,t,now=null){ if(now===null&&Object.keys(t.open||{}).length) now=unlinked(m)?liveRuns(m)?liveNow(m):null:m.lastPos||null; const rows=rowsOf(t).filter(b=>b.id!=='__start'&&isRow(b)), list=coded(t).slice(); if(now!==null) rows.forEach(b=>{ const o=(t.open||{})[b.id]; if(o!==undefined) list.push({b:b.id,s:Math.min(o,now),e:Math.max(o,now),l:(t.openL||{})[b.id]||[],run:true}); });
   const K=[t,...tlsOf(m.id).filter(x=>x!==t)].map(x=>kicksOf(m,x)).reduce((a,k)=>k.length>a.length&&a.length<2?k:a), key=new Map(rows.map(b=>[b.id,normName(b.name)])), end=now!==null?now:list.reduce((a,x)=>Math.max(a,x.e),0), seen=new Map(); list.forEach(x=>(x.l||[]).forEach(l=>seen.set(l,(seen.get(l)||0)+1))); return {m,t,rows,list,K,key,end,seen,Q:K.length>2?8:6}; }
 // een rapport kan aan een andere tijdlijn hangen dan die je codeert, bijvoorbeeld een geopende KNVB-tijdlijn.
 // rep.src onthoudt de rijnamen, zodat dezelfde soort tijdlijn bij een andere wedstrijd vanzelf gevonden wordt; m.repTl = zelf gekozen bij deze wedstrijd.
@@ -1133,7 +1133,7 @@ function renderOwn(rep,m,D){ const b=orEdit?rep.blocks.find(x=>x.id===orSel):nul
     ${b.type==='num'?`<div class="p"><span>Plek van het getal</span><div class="orSp">${OR_SPOTS.map((k,i)=>`<button data-np="${k}" class="${(b.np||'')===k?'on':''}" aria-label="${['boven','midden','onder'][Math.floor(i/3)]} ${['links','midden','rechts'][i%3]}"></button>`).join('')}</div></div><div class="p"><span>Grootte van het getal</span><select id="oNs">${opt([['S','Klein'],['','Normaal'],['L','Groot']],b.ns||'')}</select></div>`:''}${(b.type==='bar'&&b.split!=='q')||b.type==='pie'?`<div class="p"><span>Waarden</span><select id="oVp">${opt(b.type==='pie'?[['','Laten zien'],['x','Verbergen']]:[['','Rechts'],['n','Naast de naam'],['i','In de staaf'],['x','Verbergen']],b.vp||'')}</select></div>`:''}
     <div class="p"><span>Titel</span><select id="oTp">${opt([['','Boven'],['b','Onder'],['x','Verbergen']],b.hideT?'x':b.tp||'')}</select></div>${b.hideT?'':`<div class="p"><span>Titel uitlijnen</span><select id="oTa">${opt([['','Links'],['c','Midden'],['r','Rechts']],b.ta||'')}</select></div>`}
     <div class="p"><span>Kleur van het vlak</span>${b.bg?'<button class="small ghost" id="oBgX">Wissen</button>':''}<input type="color" id="oBg" value="${b.bg||'#1a1e25'}"></div>
-    ${b.type==='num'||b.split==='q'?`<div class="p"><span>${b.type==='num'?'Kleur van het getal':'Kleur van de staven'}</span><input type="color" id="oCol" value="${b.color||((b.rows||[]).length===1&&b.type==='num'?b.rows[0].c:'#73a7fc')}"></div>`:''}</div>`}
+    ${b.type==='num'||b.split==='q'?`<div class="p"><span>${b.type==='num'?'Kleur van het getal':'Kleur van de staven'}</span><input type="color" id="oCol" value="${b.type==='num'?({'#fff':'#ffffff','#111':'#111111'})[orNum(b)]||orNum(b)||'#e8eaed':b.color||'#73a7fc'}"></div>`:''}</div>`}
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="small" id="oDup">Dupliceren</button>${!isT&&rep.blocks.filter(x=>x.type===b.type).length>1?`<button class="small" id="oSame">Opmaak voor alle ${({num:'getallen',bar:'staven',pie:'cirkels',line:'lijnen',table:'tabellen'})[b.type]}</button>`:''}<button class="small danger" id="oRm">Verwijderen</button></div>`;
   const set=(id,k,f=e=>e.value)=>{ const e=$('#'+id); if(e) e.onchange=()=>{ const v=f(e); if(v===''||v===false) delete b[k]; else b[k]=v; again(); }; }; set('oText','text'); set('oFs','fs'); set('oTitle','title',e=>e.value.trim()); set('oVal','val'); set('oSplit','split'); set('oPer','per'); set('oDec','dec'); set('oAll','all',e=>!!e.value); set('oCol','color'); set('oNs','ns'); set('oVp','vp'); set('oTa','ta'); set('oBg','bg'); if($('#oBgX')) $('#oBgX').onclick=()=>{ delete b.bg; again(); }; if($('#oTp')) $('#oTp').onchange=e=>{ const v=e.target.value; delete b.hideT; delete b.tp; if(v==='x') b.hideT=true; else if(v) b.tp=v; again(); }; P.querySelectorAll('[data-np]').forEach(x=>x.onclick=()=>{ if(x.dataset.np) b.np=x.dataset.np; else delete b.np; again(); });
   if($('#oSame')) $('#oSame').onclick=()=>{ rep.blocks.filter(x=>x!==b&&x.type===b.type).forEach(x=>OR_LOOK.forEach(k=>{ if(b[k]===undefined) delete x[k]; else x[k]=b[k]; })); toast('Zelfde opmaak, titels en kleuren van getallen blijven'); again(); };
@@ -1155,7 +1155,7 @@ function ownPdf(rep,m,D){ const P=pdfDoc(), X=40, W=(P.W-80)/12, H=27, G0='#6b72
     else if(b.type==='table'){ const rs=X2.rows, cs=X2.cols, fw=Math.min(130,iw*.3), cw=(iw-fw)/cs.length, rh=Math.min(20,hh/(rs.length+1)), z=Math.max(5.5,Math.min(9,rh*.55)), top=Math.max(1e-9,...rs.flatMap(r=>r.cells.slice(1).map(c=>c.v))); cs.forEach((c,i)=>P.text(ix+fw+(i+.5)*cw,yy+rh*.65,c,z,{c:G,a:'c',max:cw-3})); rs.forEach((r,k)=>{ const ty=yy+(k+1)*rh; P.text(ix,ty+rh*.68,r.name,z,{max:fw-6}); r.cells.forEach((c,i)=>{ if(!c.l.length) return; const q=i?.12+c.v/top*.5:0, mix=(a,d)=>Math.round(a*q+d*(1-q)).toString(16).padStart(2,'0'); if(i) P.rect(ix+fw+i*cw+1,ty+1,cw-2,rh-2,'#'+mix(0x2f,246)+mix(0x6f,247)+mix(0xe4,249)); P.text(ix+fw+(i+.5)*cw,ty+rh*.68,orShow(c.v,b),z,{b:true,a:'c'}); }); }); }
     else if(b.type==='line'){ const l=X2.lines.filter(q=>q.l.length||(b.rows||[]).length), lw=Math.min(150,iw*.3), gw=iw-lw-10, gh=hh-12, px=t=>ix+t/X2.to*gw, py=v=>yy+gh-v/X2.top*gh*.95; for(let t=0;t<=X2.to;t+=15){ P.rect(px(t),yy,.4,gh,'#d5d9e0'); P.text(px(t),yy+gh+9,String(t),7,{c:G,a:'c'}); } P.rect(ix,yy+gh,gw,.6,'#9aa1ac'); l.forEach(q=>{ const p=[[px(0),py(0)]]; let v0=0; q.pts.forEach(([t,v])=>{ p.push([px(t),py(v0)],[px(t),py(v)]); v0=v; }); p.push([px(Math.max(X2.end,q.pts.length?q.pts[q.pts.length-1][0]:0)),py(v0)]); P.path(p,q.color,1.6); }); legend(l.map(q=>[q.color,q.name,X2.T?mins(q.v)+' min':String(q.v)]),ix+gw+10,lw,yy,gh); }
     else if(b.type==='pie'){ const l=X2.items.filter(q=>q.v>0), sum=l.reduce((a,q)=>a+q.v,0), r=Math.min(hh,iw*.45)/2; let a=0; l.forEach(q=>{ const f=q.v/sum, k=Math.max(2,Math.ceil(f*60)), p=[[ix+r,yy+hh/2]]; for(let i=0;i<=k;i++){ const g=(a+f*i/k)*2*Math.PI; p.push([ix+r+r*Math.sin(g),yy+hh/2-r*Math.cos(g)]); } a+=f; P.path(p,q.color,0); }); legend(l.map(q=>[q.color,q.name,no?'':orShow(q.v,b)]),ix+2*r+14,iw-2*r-14,yy,hh); }
-    else { const l=X2.items, top=Math.max(1e-9,...l.map(q=>q.v)); if(b.split==='q'){ const s=iw/l.length; l.forEach((q,i)=>{ const k=q.v/top*(hh-24); P.rect(ix+i*s+3,yy+hh-12-k,s-6,k,q.color,'#9aa1ac'); if(q.v) P.text(ix+(i+.5)*s,yy+hh-15-k,orShow(q.v,b),7.5,{c:G,a:'c'}); P.text(ix+(i+.5)*s,yy+hh-2,quarterName(i).replace(' min',''),6.5,{c:G,a:'c',max:s}); }); } else { const s=Math.min(30,hh/Math.max(1,l.length)), z=Math.max(5.5,Math.min(9.5,s*.42)); l.forEach((q,i)=>{ const t=yy+i*s; P.text(ix,t+z,q.name,z,{max:iw-60}); if(!no) b.vp==='n'?P.text(ix+Math.min(iw-60,P.width(q.name,z))+8,t+z,orShow(q.v,b),z,{b:true}):P.text(ix+iw,t+z,orShow(q.v,b),z,{b:true,a:'r'}); P.rect(ix,t+z+2,Math.max(1,q.v/top*iw),Math.max(2,s-z-6),q.color,'#9aa1ac'); }); } } }
+    else { const l=X2.items, top=Math.max(1e-9,...l.map(q=>q.v)); if(b.split==='q'){ const s=iw/l.length; l.forEach((q,i)=>{ const k=q.v/top*(hh-24); P.rect(ix+i*s+3,yy+hh-12-k,s-6,k,q.color,'#9aa1ac'); if(q.v) P.text(ix+(i+.5)*s,yy+hh-15-k,orShow(q.v,b),7.5,{c:G,a:'c'}); P.text(ix+(i+.5)*s,yy+hh-2,quarterName(i).replace(' min',''),6.5,{c:G,a:'c',max:s}); }); } else { const s=Math.min(30,hh/Math.max(1,l.length)), z=Math.max(5.5,Math.min(9.5,s*.42)); l.forEach((q,i)=>{ const t=yy+i*s; P.text(ix,t+z,q.name,z,{max:iw-60}); if(!no&&b.vp!=='i') b.vp==='n'?P.text(ix+Math.min(iw-60,P.width(q.name,z))+8,t+z,orShow(q.v,b),z,{b:true}):P.text(ix+iw,t+z,orShow(q.v,b),z,{b:true,a:'r'}); P.rect(ix,t+z+2,Math.max(1,q.v/top*iw),Math.max(2,s-z-6),q.color,'#9aa1ac'); if(b.vp==='i'){ const v=orShow(q.v,b), bh=Math.max(2,s-z-6), vz=Math.min(z,Math.max(5,bh-2)); P.rect(ix+2,t+z+2+(bh-vz-1)/2,P.width(v,vz,true)+5,vz+1,'#ffffff'); P.text(ix+4.5,t+z+2+bh/2+vz*.36,v,vz,{b:true,c:'#15181d'}); } }); } } }
   return P; }
 
 function renderReports(){ picSpecs=[]; repHits=[]; if(RP.mode.startsWith('own:')&&!ownRep()) RP.mode='match'; const own=ownRep(); const ms=byDate(); if(!ms.length){ $('#app').innerHTML='<div class="phead"><h1>Rapporten</h1></div><p class="muted">Zodra je een wedstrijd hebt gecodeerd, staan hier de cijfers en kun je er een pdf van maken.</p>'; return; }
@@ -1959,7 +1959,7 @@ function startCoder(tlId){
   C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff&&!Object.keys(t.open).length, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
-  const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); };
+  const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); if(C&&C.m===m) C.placed=true; }; // pas daarna de plek bewaren, anders wordt 'Gebleven op' 0 terwijl de video nog laadt
   if (vid.readyState>=1) seek(); else vid.addEventListener('loadedmetadata', seek, {once:true});
   vid.playbackRate=1; $('#rateSel').value='1';
   document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity);
@@ -1990,7 +1990,7 @@ function askVideo(m, t){
   };
 }
 function savePos(force){
-  if(!C) return; const now=Date.now();
+  if(!C||!C.placed) return; const now=Date.now();
   if(force || now-C.lastSave>2000){ C.lastSave=now; if(!isNaN(vid.currentTime)){ C.m.lastPos=vid.currentTime; saveMatch(C.m); } }
 }
 
