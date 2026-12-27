@@ -1827,7 +1827,7 @@ async function restoreAll(d){
   for(const t of n.timelines){ S.tls[t.id]=t; await DB.set('tl:'+t.id,t); } for(const p of n.playlists){ S.pls[p.id]=p; await savePl(p); } for(const a of n.anims){ S.anims[a.id]=a; await DB.set('anim:'+a.id,a); }
   if(n.sheets.length){ S.sheets=[...n.sheets,...S.sheets.filter(x=>!has(x,n.sheets))]; await saveSheets(); }
   if(n.squads.length){ S.squads=[...n.squads,...S.squads.filter(x=>!has(x,n.squads))]; await saveSquads(); }
-  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,autoAt:o.autoAt,animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
+  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,autoAt:o.autoAt,reports:[...(d.settings.reports||[]),...(o.reports||[]).filter(x=>!has(x,d.settings.reports||[]))],animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
   for(const m of n.matches){ m.backupAt=Date.now(); await saveMatch(m); }
   go('home'); toast('Alles is teruggezet'); }
 async function restoreBackup(){
