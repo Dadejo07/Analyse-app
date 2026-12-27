@@ -424,6 +424,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 .mb>div{flex:1;height:calc(100% - 18px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.mb i{width:100%;max-width:60px;border-radius:4px 4px 0 0;flex:none}.mb small{color:var(--muted);font-size:12px;line-height:17px}
 .ax{position:relative;height:18px;font-size:12px;color:var(--muted);margin-top:3px}.ax span{position:absolute}.ax span:nth-child(2){transform:translateX(-50%)}
 .ax5{display:flex;gap:6px;margin-top:5px}.ax5 span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heatw{overflow:auto;max-height:72vh}.heat th{position:sticky;top:0;z-index:2;background:var(--panel)}.heat th:first-child{z-index:3!important}
 .heat{border-collapse:separate;border-spacing:3px;width:100%}.heat th{font-weight:400;font-size:13px;color:var(--muted);padding:0 4px 5px}.heat td:first-child,.heat th:first-child{position:sticky;left:0;z-index:1;background:var(--panel);padding-right:8px}.heat td:first-child{width:150px;min-width:110px;max-width:150px;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
 #app .heat button{display:block;width:100%;min-width:58px;height:40px;padding:0;border-radius:6px;font-weight:600;border:0;opacity:1}
 .rep .tiles{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
@@ -595,7 +596,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.22.1';
+const APP_VERSION = '4.22.2';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1034,10 +1035,12 @@ function minuteAt(K,s){ let h=0; while(h+1<K.length&&s>=K[h+1]) h++; const x=HAL
 const inQuarter=(D,x,i)=>{ const K=kicksOf(D.m,D.t), at=s=>Math.min(D.Q-1,Math.floor(minuteAt(K,s)/15)); return at(x.s)<=i&&at(Math.max(x.s,x.e-.01))>=i; }; // valt een clip (deels) in dit kwartier?
 const isName=l=>/^\d{1,2} \p{L}/u.test(l)||S.squads.some(q=>(q.players||[]).some(p=>playerName(p)===l));
 // rijen uit MyVA kennen geen soort knop. Eerst kijken we of een codeblad een knop met die naam heeft. Anders raden we:
-// een gewone tik geeft steeds ongeveer dezelfde lengte, een highlight die loopt tot je stopt niet. Eén clip zegt niets.
+// een gewone tik geeft steeds ongeveer dezelfde lengte, een highlight die loopt tot je stopt niet. Een paar clips zeggen niets.
+// 'Hoekschop [Tegenstander]' op het codeblad is in de tijdlijn 'Hoekschop' met een clubnaam erachter
+const openName=(name,k)=>{ const p=normName(name).split(/\[[^\[\]]+\]/); return p.length>1&&p.join('').trim().length>2&&new RegExp('^'+p.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.+')+'$').test(k); };
 const evenLong=l=>{ const d=l.map(x=>x.e-x.s).sort((a,b)=>a-b); let top=0; for(let i=0,j=0;j<d.length;j++){ while(d[j]-d[i]>1) i++; top=Math.max(top,j-i+1); } return top; };
-function runsOn(t,b){ if(b.of||t.sheet.buttons.includes(b)) return b.mode==='toggle'; const k=normName(b.name), q=S.sheets.flatMap(s=>s.buttons).find(x=>isRow(x)&&normName(x.name)===k); if(q) return q.mode==='toggle';
-  const l=t.moments.filter(x=>x.b===b.id); return l.length>1&&evenLong(l)<=Math.max(1,l.length*.4); }
+function runsOn(t,b){ if(b.of||t.sheet.buttons.includes(b)) return b.mode==='toggle'; const k=normName(b.name), all=S.sheets.flatMap(s=>s.buttons).filter(isRow), q=all.find(x=>normName(x.name)===k)||all.find(x=>openName(x.name,k)); if(q) return q.mode==='toggle';
+  const l=t.moments.filter(x=>x.b===b.id); return l.length>4&&evenLong(l)<=l.length*.35; }
 function repData(m,t,only){ const K=kicksOf(m,t), Q=K.length>2?8:6, list=coded(t).filter(x=>!only||(x.l||[]).includes(only));
   const rows=rowsOf(t).filter(b=>b.id!=='__start').map(b=>{ const l=list.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s), q=Array(Q).fill(0); let secs=0;
     for(const x of l){ secs+=x.e-x.s; for(let s=x.s;s<x.e;s++) q[Math.min(Q-1,Math.floor(minuteAt(K,s)/15))]+=Math.min(1,x.e-s); }
@@ -1065,7 +1068,7 @@ const miniBars=(vals,labs,color,top,show,big,at)=>`<div class="mb${big?' big':''
 const quarterAxis=Q=>`<div class="ax"><span>0</span><span style="left:${300/Q}%">45</span><span style="left:${600/Q}%;${Q===6?'transform:translateX(-100%)':''}">90</span>${Q>6?'<span style="left:100%;transform:translateX(-100%)">120</span>':''}</div>`;
 const quarterName=i=>`${i*15} tot ${i*15+15} min`;
 function heatTable(D,cols,head,attr){ const top=Math.max(1,...D.rows.flatMap(r=>cols.map(c=>r.l.filter(x=>(x.l||[]).includes(c)).length)));
-  return `<div style="overflow:auto"><table class="heat"><tr><th></th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${D.rows.map(r=>`<tr><td>${esc(r.b.name)}</td>${cols.map(c=>{ const l=r.l.filter(x=>(x.l||[]).includes(c)), n=l.length; return `<td><button ${n?`${hit(D.m,D.t,l,r.b.name+', '+c)} data-hr="${esc(normName(r.b.name))}" data-hl="${esc(c)}"`:'disabled'} style="background:color-mix(in srgb,var(--accent) ${n?Math.round(24+n/top*66):0}%,var(--panel2))">${n||''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>`; }
+  return `<div class="heatw"><table class="heat"><tr><th></th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${D.rows.map(r=>`<tr><td>${esc(r.b.name)}</td>${cols.map(c=>{ const l=r.l.filter(x=>(x.l||[]).includes(c)), n=l.length; return `<td><button ${n?`${hit(D.m,D.t,l,r.b.name+', '+c)} data-hr="${esc(normName(r.b.name))}" data-hl="${esc(c)}"`:'disabled'} style="background:color-mix(in srgb,var(--accent) ${n?Math.round(24+n/top*66):0}%,var(--panel2))">${n||''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>`; }
 
 /* ---------- Eigen rapporten: zelf onderdelen kiezen, vullen en neerzetten ---------- */
 // Een rapport staat los van een wedstrijd: het zoekt highlights en events op naam. b.rows = [{n,c}], b.evs/b.not = namen van events.
