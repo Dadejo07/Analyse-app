@@ -1,0 +1,37 @@
+// Test een MyVA-tijdlijn openen zonder video (alleen de cijfers), het rapport daarop, later de video koppelen, en een getal aan een keuzelijst koppelen vanaf het getal zelf.
+// node ios/test/tijdlijn.test.js <video.webm> [map voor schermafbeeldingen]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.slice(2);
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true })).newPage(), errors = []; page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://localhost:${srv.address().port}/`); const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms), ok = t => console.log('✓', t), shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
+  const kies = async (doe, bestand) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), doe()]); await fc.setFiles(bestand); };
+  const h = (start, end, ...l) => ({ uuid: 'h' + start, start, end, events: l.map(name => ({ name })) });
+  const tijdlijn = { name: 'Tijdlijn 1', rows: [{ uuid: 'r0', name: 'Start', color: '000000', highlights: [h(0, 1)] }, { uuid: 'r1', name: 'Aanvallen', color: 'FF0000', highlights: [h(1, 2), h(2, 3), h(3, 4)] }, { uuid: 'r2', name: 'Verdedigen', color: '0000FF', highlights: [h(1.5, 2.5)] }] };
+  const json = { name: 'Ploeg A - Ploeg B.MyVAProject.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tijdlijn)) };
+  const open = async () => { await page.click('#homeMore'); await kies(() => page.click('#openMyVA'), json); await wait(200); await page.click('text=Geen codeblad (alleen bewerken)'); await page.waitForSelector('#ovNo'); };
+
+  // annuleren maakt niets aan
+  await page.waitForSelector('#homeMore'); await open(); await shot('70-zonder-video'); await page.click('.modal [data-x]'); await wait(100); assert.equal(await ev(() => S.matches.length), 0);
+
+  // zonder video: de wedstrijd is er, met de naam van het bestand
+  await open(); await page.click('#ovNo'); await page.waitForSelector('.modal input'); assert.equal(await page.inputValue('.modal input'), 'Ploeg A - Ploeg B'); await page.click('.modal .primary'); await page.waitForSelector('#toRep');
+  assert.deepEqual(await ev(() => [S.matches.length, S.matches[0].dataOnly, S.matches[0].duration, mainTl(S.matches[0]).moments.length]), [1, true, 4, 5]); assert.match(await page.textContent('#app'), /Alleen de tijdlijn, zonder video/); assert.equal(await page.$('#storeInfo'), null); await shot('71-wedstrijd'); ok('tijdlijn geopend zonder video');
+  await page.reload(); await page.waitForSelector('#homeMore'); assert.equal(await ev(() => S.matches[0].dataOnly), true); await shot('72-begin');
+
+  // rapport telt, en het getal volgt een keuzelijst
+  await ev(() => { RP.m = S.matches[0].id; reportsOf().push({ id: 'r', name: 'Cijfers', blocks: ['a', 'b'].map((id, i) => ({ id, type: 'num', rows: [], pos: { x: i * 3, y: 0, w: 3, h: 3 } })) }); RP.mode = 'own:r'; orEdit = true; orSel = 'a'; orTab = ''; go('reports'); });
+  const val = id => page.textContent(`[data-or="${id}"] .orN`).then(x => x.trim()); assert.equal(await val('a'), '4');
+  await page.click('#oSelNew'); await wait(80); const sel = await ev(() => ownRep().blocks.find(b => b.type === 'sel')); assert.deepEqual(sel.off, ['b']); await page.click('#oPick'); await page.click('#pkL >> text="Aanvallen"'); await wait(80); assert.deepEqual([await val('a'), await val('b')], ['3', '4']);
+  await ev(() => { orSel = 'b'; render(); }); await page.click('[data-follow]'); await wait(80); assert.deepEqual([await val('a'), await val('b')], ['3', '3']); await shot('73-volgt'); await page.click('[data-follow]'); await wait(80); assert.equal(await val('b'), '4'); assert.equal(await page.getAttribute('[data-follow]', 'aria-pressed'), 'false'); ok('getal gekoppeld aan een keuzelijst vanaf het getal');
+
+  // later alsnog de video
+  await ev(() => { orEdit = false; go('match', S.matches[0].id); }); await page.click('.hero [data-code]'); await page.waitForSelector('#pick'); assert.doesNotMatch(await page.textContent('#app'), /undefined|· 0:04/); await shot('74-video'); await kies(() => page.click('#pick'), video); await page.waitForSelector('#coder:not(.hidden)'); await wait(300);
+  const m = await ev(() => { const m = S.matches[0]; return [m.dataOnly, m.videoName, m.duration > 1, mainTl(m).moments.length]; }); assert.deepEqual(m, [undefined, path.basename(video), true, 5]); await ev(() => go('match', S.matches[0].id)); await page.waitForSelector('#storeInfo'); ok('video later gekoppeld, clips staan er nog');
+
+  // met video gaat zoals het ging
+  await ev(() => go('home')); await open(); await kies(() => page.click('#ovYes'), video); await wait(500); if (await page.$('.modal .danger')) await page.click('.modal .danger'); await page.waitForSelector('#storeInfo'); assert.deepEqual(await ev(() => [S.matches.length, S.matches[0].dataOnly]), [2, undefined]); ok('met video werkt nog');
+  assert.deepEqual(errors, []); await browser.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });
