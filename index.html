@@ -589,7 +589,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.20.1';
+const APP_VERSION = '4.20.2';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1466,7 +1466,8 @@ function renderMatch(){
 
 /* ---------- Wedstrijdgegevens ---------- */
 // de naam van Team 2 aanpassen: ook op de knoppen waar hij bij Namen invullen was gekomen
-async function renameOpp(m,was,to){ if(!was||!to||was===to) return; for(const t of tlsOf(m.id)){ if(!t.vars||normName(t.vars.Tegenstander||'')!==normName(was)) continue; const re=new RegExp('(^|[^\\p{L}\\p{N}])'+was.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\p{L}\\p{N}])','giu'), f=x=>String(x||'').replace(re,(a,p)=>p+to); [t.sheet,...Object.values(t.pads||{})].filter(s=>s&&s.buttons).forEach(s=>s.buttons.forEach(b=>{ b.name=f(b.name); (b.alt||[]).forEach(a=>{ a.n=f(a.n); }); })); (t.extraRows||[]).forEach(b=>{ b.name=f(b.name); }); t.vars.Tegenstander=to; await saveTl(t); } }
+async function renameOpp(m,was,to){ if(!to) return; for(const t of tlsOf(m.id)){ if(t.vars&&t.vars.Tegenstander) continue; const l=[t.sheet,...Object.values(t.pads||{})].filter(s=>s&&s.buttons&&varsOf(s).includes('Tegenstander')); if(!l.length) continue; l.forEach(s=>useVars(s,{Tegenstander:to})); (t.extraRows||[]).forEach(b=>{ b.name=b.name.replace(/\[Tegenstander\]/g,to); }); t.vars={...(t.vars||{}),Tegenstander:to}; await saveTl(t); }
+  if(!was||was===to) return; for(const t of tlsOf(m.id)){ if(!t.vars||normName(t.vars.Tegenstander||'')!==normName(was)) continue; const re=new RegExp('(^|[^\\p{L}\\p{N}])'+was.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\p{L}\\p{N}])','giu'), f=x=>String(x||'').replace(re,(a,p)=>p+to); [t.sheet,...Object.values(t.pads||{})].filter(s=>s&&s.buttons).forEach(s=>s.buttons.forEach(b=>{ b.name=f(b.name); (b.alt||[]).forEach(a=>{ a.n=f(a.n); }); })); (t.extraRows||[]).forEach(b=>{ b.name=f(b.name); }); t.vars.Tegenstander=to; await saveTl(t); } }
 function matchInfo(m,then=()=>render()){ const i=m.info||{}, T0=x=>teamsOf({...m,name:x},mainTl(m)).names.map(n=>noTeam(n)?'':n), was=T0(m.name), q=i.squads||[], pick=(id,v)=>`<select id="${id}" style="width:100%"><option value="">Geen</option>${S.squads.map(x=>`<option value="${x.id}"${v===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`, line=(n,x)=>`<label style="display:block;margin-top:12px"><span class="muted small">${n}</span>${x}</label>`;
   modal(`<h3>Wedstrijdgegevens</h3>${line('Naam',`<input type="text" id="iName" value="${esc(m.name)}" style="width:100%">`)}${line('Datum',`<input type="date" id="iDate" value="${esc(dateOf(m))}" style="width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:46px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit">`)}<div style="display:flex;gap:10px;align-items:flex-end"><div style="flex:1;min-width:0">${line('Team 1',`<input type="text" id="iT1" value="${esc(was[0])}" style="width:100%">`)}</div><button class="small" id="iSw" aria-label="Teams omwisselen" style="height:46px">⇄</button><div style="flex:1;min-width:0">${line('Team 2',`<input type="text" id="iT2" value="${esc(was[1])}" style="width:100%">`)}</div></div><p class="muted small" style="margin:6px 0 0">Je hoofdmomenten horen bij Team 1.</p>${line('Uitslag'+(vsName(m).length?' '+esc(vsName(m).join(' - ')):'')+(goalsOf(m)?'. Laat je dit leeg, dan telt de app je doelpunten':''),`<input type="text" id="iScore" placeholder="${goalsOf(m)||'2-1'}" value="${esc(i.score||'')}" style="width:100%">`)}${S.squads.length?line('Selectie Team 1, hoeft niet',pick('iQ0',q[0]))+line('Selectie Team 2, hoeft niet',pick('iQ1',q[1])):'<p class="muted small">Maak onder Codebladen een selectie om spelers op clips te zetten.</p>'}<div class="actions"><button class="ghost" id="iX">Annuleren</button><button class="primary" id="iOk">Opslaan</button></div>`,(b,close)=>{ const v=x=>$(x,b)?$(x,b).value.trim():''; let sug=[dateOf(m),...was]; $('#iX',b).onclick=close; $('#iSw',b).onclick=()=>{ const A=$('#iT1',b), B=$('#iT2',b); [A.value,B.value]=[B.value,A.value]; };
     // een andere naam stelt een nieuwe datum en teams voor, zolang je die niet zelf hebt aangepast
@@ -1581,8 +1582,8 @@ const partMenu=(btn,s,then)=>{ const V=partView(s); popMenu(btn,[['pt-all',(s.pa
 const pxCss=(p,V)=>`left:${(p.x-V.x)/V.w*100}%;top:${(p.y-V.y)/V.h*100}%;width:${p.w/V.w*100}%;height:${p.h/V.h*100}%`;
 // letters zo groot als in MyVA, en kleiner als een lange naam anders niet past
 // met een regeltje tijd eronder is er minder hoogte voor de naam (--na)
-const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.86},b))}`; };
-function fitN(name,p,b){ return fitSize(name,p.w*(b.mode==='event'?.86:.93),p.h-1,b.fz||12*(FS[b.fs]||1),3.5,1.1); }
+const fitCss=(name,p,b)=>{ const n=fitN(name,p,b); return `--n:${n};--na:${Math.min(n,fitN(name,{w:p.w,h:p.h-n*.86},b,1))}`; };
+function fitN(name,p,b,air=.88){ return fitSize(name,p.w*(b.mode==='event'?.86:.93),p.h*air-1,b.fz||12*(FS[b.fs]||1),3.5,1.1); }
 // breedte van een woord bij lettergrootte 1, gemeten met het echte lettertype
 let wordCtx=null; const wordW=new Map(); function wordWidth(w){ let v=wordW.get(w); if(v===undefined){ if(!wordCtx){ wordCtx=document.createElement('canvas').getContext('2d'); wordCtx.font='700 12px '+getComputedStyle(document.body).fontFamily; } v=wordCtx.measureText(w).width/12*1.09; /* op de iPad worden kleine letters naar verhouding breder: tot 8% bij 6 px */ if(wordW.size>3000) wordW.clear(); wordW.set(w,v); } return v; }
 // grootste letter waarbij de naam in het vak past. Hij loopt door op de volgende regel; alleen een woord dat anders veel te klein wordt, breekt middenin af
