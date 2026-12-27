@@ -82,9 +82,6 @@ button.dots{background:none;padding:4px 10px;color:var(--muted);font-weight:700;
 .tile .tn{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:27px}
 .tile .tn>span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tile .ts{color:var(--muted);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.tile .phase{margin-top:8px}
-.phase{display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden}
-.phase i{background:var(--c)}
 .rhead{display:flex;align-items:center;gap:9px;margin:20px 0 9px;font-size:19px;font-weight:600}
 .rhead .dot{border-radius:50%}
 .rhead .n{color:var(--muted);font-weight:400}
@@ -943,7 +940,6 @@ const dayOf=m=>day(dateOf(m)?new Date(dateOf(m)+'T12:00').getTime():m.created);
 const lastUsed=m=>Math.max(m.created||0,...tlsOf(m.id).map(t=>t.changed||t.created||0)), byUse=()=>S.matches.slice().sort((a,b)=>lastUsed(b)-lastUsed(a));
 const pickedTl={}, mainTl=m=>{ const l=tlsOf(m.id); return l.find(t=>t.id===pickedTl[m.id])||l.slice().sort((a,b)=>(b.changed||b.created||0)-(a.changed||a.created||0))[0]||null; };
 const coded=t=>t?t.moments.filter(x=>x.b!=='__start'):[];
-const phaseBar=t=>{ const l=t?rowsOf(t).map(b=>[b.color,t.moments.filter(x=>x.b===b.id&&b.id!=='__start').length]).filter(x=>x[1]):[]; return l.length?`<div class="phase">${l.map(([c,n])=>`<i style="--c:${c};flex:${n}"></i>`).join('')}</div>`:''; };
 const matchPic=(m,inner,big)=>pic({key:m.id+'|w',t:m.lastPos||Math.min(60,(m.duration||0)/4),src:()=>videoUrlOf(m)},inner,big);
 const drawnIn=(t,a,b)=>t&&drawingsOf(t).find(d=>d.t>=a-.05&&d.t<=b&&(d.strokes.length||d.board&&d.board.show))||null;
 const dots=(attr)=>`<button class="dots" ${attr} aria-label="Meer">···</button>`;
@@ -969,8 +965,8 @@ function renderHome(){ picSpecs=[]; const [m,...rest]=byUse(), t=m&&mainTl(m), n
   const tools=`<div class="top">${!Auto.fine()&&staleBackup()?'<button class="glass small" id="bkHome" style="color:#ffd977">Back-up maken</button>':''}<span class="spacer"></span><button class="glass" id="newLive">Live coderen</button><button class="primary" id="newMatch">＋ Nieuwe wedstrijd</button><button class="glass" id="homeMore" aria-label="Meer">···</button></div>`;
   $('#app').innerHTML=m?`<div class="hero" style="min-height:58vh">${matchPic(m,'',true)}${tools}
       <div class="bot"><div><h1 data-m="${m.id}" style="cursor:pointer">${esc(m.name)}</h1><p>${esc([m.lastPos>1?'Gebleven op '+fmt(m.lastPos):dayOf(m),many(n,'clip','clips'),many(pls,'playlist','playlists')].join(', '))}</p>
-        <div style="max-width:330px;margin:16px 0">${phaseBar(t)}</div><div class="row">${t?`<button class="white" data-code="${t.id}">▶︎&nbsp; ${unlinked(m)?'Verder live':n?'Verder coderen':'Coderen'}</button>`:''}<button class="glass" data-m="${m.id}">${n?'Clips bekijken':'Wedstrijd openen'}</button></div></div></div></div>
-    ${rest.length?`<div class="rhead">Eerdere wedstrijden</div><div class="hrow big" data-g="eerder">${rest.map(x=>{ const y=mainTl(x); return `<div class="tile" data-m="${x.id}">${matchPic(x)}<div class="tn"><span><b>${esc(x.name)}</b></span></div><div class="ts">${dayOf(x)}, ${many(coded(y).length,'clip','clips')}</div>${phaseBar(y)}</div>`; }).join('')}</div>`:''}`
+        <div class="row" style="margin-top:16px">${t?`<button class="white" data-code="${t.id}">▶︎&nbsp; ${unlinked(m)?'Verder live':n?'Verder coderen':'Coderen'}</button>`:''}<button class="glass" data-m="${m.id}">${n?'Clips bekijken':'Wedstrijd openen'}</button></div></div></div></div>
+    ${rest.length?`<div class="rhead">Eerdere wedstrijden</div><div class="hrow big" data-g="eerder">${rest.map(x=>{ const y=mainTl(x); return `<div class="tile" data-m="${x.id}">${matchPic(x)}<div class="tn"><span><b>${esc(x.name)}</b></span></div><div class="ts">${dayOf(x)}, ${many(coded(y).length,'clip','clips')}</div></div>`; }).join('')}</div>`:''}`
     :`<div class="hero" style="min-height:70vh"><div class="pic leeg"></div>${tools}<div class="bot"><div><h1>Welkom</h1><p style="max-width:520px">Nog geen wedstrijden. Tik op Nieuwe wedstrijd en kies de video uit Bestanden. Onder ··· open je een tijdlijn uit MyVA, een standalone playlist of een back-up.</p></div></div></div>`;
   $('#newMatch').onclick=newMatch; $('#newLive').onclick=newLive; if($('#bkHome')) $('#bkHome').onclick=backupAll;
   $('#homeMore').onclick=e=>popMenu(e.currentTarget,[['openMyVA','MyVA-tijdlijn openen',openMyVAProject],['openSolo','Standalone playlist openen',openSolo],['bkAll','Back-up van alles maken',backupAll],['restoreHome','Back-up terugzetten',restoreBackup]]);
@@ -1454,7 +1450,6 @@ function renderMatch(){
   const tls=tlsOf(m.id), t=mainTl(m), n=coded(t).length, pls=playlistsOf(m.id), rows=t?rowsOf(t).filter(b=>b.id!=='__start'&&t.moments.some(x=>x.b===b.id)):[];
   $('#app').innerHTML=`<div class="hero" style="min-height:${unlinked(m)?26:36}vh">${matchPic(m,'',true)}<div class="top"><button class="glass" id="back">‹ Wedstrijden</button><span class="spacer"></span><button class="glass" id="mMore" aria-label="Meer">···</button></div>
       <div class="bot"><div><h1>${esc(m.name)}</h1><p>${esc([dayOf(m),scoreOf(m),many(n,'clip','clips')].filter(Boolean).join(', '))}</p></div>${t?unlinked(m)?`<button class="glass" data-code="${t.id}">Live scherm</button><button class="white" id="lvLink">Video koppelen</button>`:`<button class="glass" id="toMyVA">Naar MyVA</button><button class="white" data-code="${t.id}">▶︎&nbsp; ${t.src&&!t.sheet.buttons.length?'Bewerken':n?'Verder coderen':'Coderen'}</button>`:'<button class="white" id="newTl">＋ Nieuwe tijdlijn</button>'}</div></div>
-    ${phaseBar(t).replace('class="phase"','class="phase" style="height:7px;margin-top:6px"')}
     ${!Auto.fine()&&needsBackup(m)?`<div class="bkwarn"><span style="flex:1"><b>Nog geen back-up van je laatste codering.</b> Bewaar hem in Bestanden of iCloud.</span><button class="small white" id="bkNow">Back-up maken</button></div>`:''}
     ${tls.length>1?`<div class="chips" style="margin-top:16px"><span class="muted small">Tijdlijn</span>${tls.map(x=>`<button class="small flt-chip${x===t?' on':''}" data-tl="${x.id}">${esc(tlName(x,m))}</button>`).join('')}</div>`:''}
     <div class="rhead">Playlists</div><div class="hrow" data-g="pls">${pls.map(pl=>`<div class="plc" data-pl="${pl.id}">${plPic(pl)}<div><b>${esc(pl.name)}</b><span class="muted small">${plInfo(pl)}</span></div></div>`).join('')}<button class="plus" id="newPl" aria-label="Nieuwe playlist">＋</button></div>
