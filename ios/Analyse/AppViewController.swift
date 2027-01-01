@@ -12,12 +12,13 @@ final class AppViewController: UIViewController {
     private let stage = UIView()      // het videobeeld, onder de webapp
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
-    private enum Picking { case video, playlist, backup }
+    private enum Picking { case video, playlist, backup, files }
     private var picking = Picking.video
     private let backups = BackupFolder()
     private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
     private var routePicker: AVRoutePickerView?
     private static var incoming: URL?          // een playlist die van buiten de app is geopend
+    private static var incomingFiles: [URL] = []   // andere bestanden die van buiten de app zijn geopend
     private static weak var current: AppViewController?
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -171,8 +172,62 @@ final class AppViewController: UIViewController {
     }
 
     static func receive(_ url: URL) {
-        incoming = url
+        if url.pathExtension.lowercased() == "myvastandaloneplaylist" || url.hasDirectoryPath { incoming = url } else { incomingFiles.append(url) }
         current?.emit(["type": "incoming"])
+    }
+
+    // MARK: Meerdere bestanden tegelijk
+
+    private func pickFiles(_ reply: @escaping (Any?, String?) -> Void) {
+        pickReply?(nil, nil)
+        pickReply = reply
+        picking = .files
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
+        picker.allowsMultipleSelection = true
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    /// Een video blijft op zijn plek; van andere bestanden gaat de inhoud naar de webapp.
+    private func addFiles(_ urls: [URL], _ reply: @escaping (Any?, String?) -> Void) {
+        Task {
+            var out: [[String: Any]] = []
+            for url in urls {
+                let name = url.lastPathComponent
+                do {
+                    if UTType(filenameExtension: url.pathExtension)?.conforms(to: .audiovisualContent) == true {
+                        out.append(Self.describe(try await library.add(url)))
+                    } else {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        out.append(["name": name, "data": try await Self.read(url).base64EncodedString()])
+                        if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }   // kopie van Mail of AirDrop
+                    }
+                } catch { out.append(["name": name, "error": error.localizedDescription]) }
+            }
+            reply(out, nil)
+        }
+    }
+
+    private struct TooBig: LocalizedError { var errorDescription: String? { "Dit bestand is te groot" } }
+
+    /// Leest buiten de hoofdlijn; iCloud downloadt het bestand zo nodig eerst.
+    nonisolated private static func read(_ url: URL) async throws -> Data {
+        try await withCheckedThrowingContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var problem: NSError?
+                var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
+                NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &problem) { real in
+                    result = Result {
+                        let size = try real.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                        if size > 100_000_000 { throw TooBig() }
+                        return try Data(contentsOf: real)
+                    }
+                }
+                if let problem { result = .failure(problem) }
+                done.resume(with: result)
+            }
+        }
     }
 
     private func addPlaylist(_ url: URL, _ reply: @escaping (Any?, String?) -> Void) {
@@ -319,6 +374,12 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             pickVideo(reply)
         case "pickPlaylist":
             pickPlaylist(reply)
+        case "pickFiles":
+            pickFiles(reply)
+        case "takeFiles":
+            let urls = Self.incomingFiles
+            Self.incomingFiles = []
+            if urls.isEmpty { reply(nil, nil) } else { addFiles(urls, reply) }
         case "pickBackup":
             pickBackup(reply)
         case "backupState":
@@ -368,6 +429,7 @@ extension AppViewController: UIDocumentPickerDelegate {
         pickReply = nil
         guard let url = urls.first else { return reply(nil, nil) }
         if picking == .playlist { return addPlaylist(url, reply) }
+        if picking == .files { return addFiles(urls, reply) }
         if picking == .backup {
             do { reply(try backups.choose(url), nil) } catch { reply(nil, error.localizedDescription) }
             return

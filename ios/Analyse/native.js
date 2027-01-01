@@ -86,6 +86,12 @@
   let importing = null, ready = false;        // importing toont hoe ver het overzetten is
   const bring = cmd => async say => { importing = say; try { return await call({ cmd }) || []; } finally { importing = null; } };
   const incoming = bring('takeIncoming');     // geopend vanuit Bestanden of AirDrop
+  // gewone bestanden (tijdlijn, codeblad, playlist, csv): tekst komt als base64 binnen, een video als plek in Bestanden
+  const asFile = d => d.token ? fileFor(d) : d.error ? { name: d.name, error: d.error } : new File([Uint8Array.from(atob(d.data), c => c.charCodeAt(0))], d.name);
+  async function takeIn() {
+    const list = await call({ cmd: 'takeFiles' }).catch(e => { console.error('openen', e); return null; });
+    return list && list.length ? addFiles(list.map(asFile)) : takeSolo(incoming);
+  }
   function on(m) {
     if (m.type === 'import') return importing && importing(m.part);
     if (m.type === 'screen') return Beam.linked(m.on);
@@ -94,7 +100,7 @@
       if (!s || s.id !== m.id || Beam.air === m.on) return;
       Beam.air = m.on; if (Beam.change) Beam.change(); return;
     }
-    if (m.type === 'incoming') return ready && takeSolo(incoming);
+    if (m.type === 'incoming') return ready && takeIn();
     const s = els.get(m.id); if (!s) return;
     if (m.type === 'loaded') {
       s.duration = m.duration; s.w = m.w; s.h = m.h; s.ready = 4;
@@ -173,8 +179,9 @@
       send(out);
     };
     window.pickSolo = bring('pickPlaylist');
+    window.pickMany = async () => (await call({ cmd: 'pickFiles' }) || []).map(asFile);
     window.dropSoloFiles = pl => call({ cmd: 'dropPlaylist', key: pl.solo });
-    window.appReady = () => { ready = true; takeSolo(incoming); };
+    window.appReady = () => { ready = true; takeIn(); };
     window.storeVideo = async (m, file) => {
       if (m.stored) return;
       try { await VStore.put(m.id, file); m.stored = true; m.storedSize = file.size; m.storeFailed = false; }

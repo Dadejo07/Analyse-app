@@ -18,6 +18,8 @@ function fakeNative() {
   const h = {
     pickVideo: () => video,
     pickPlaylist: async m => { emit({ type: 'import', part: .5 }); await new Promise(r => setTimeout(r, 250)); return solo('sol1', 'Bespreking'); },
+    pickFiles: () => [video, { name: 'Test wedstrijd.json', data: btoa(JSON.stringify({ name: 'Algemeen', rows: [{ uuid: 'R', name: 'Kans', color: 'FF0000', highlights: [{ uuid: 'H', start: 5, end: 9 }] }] })) }, { name: 'kapot.json', error: 'geen toegang' }],
+    takeFiles: () => { const x = localStorage.inFiles; delete localStorage.inFiles; return x ? JSON.parse(x) : null; },
     takeIncoming: () => { const n = localStorage.incoming; delete localStorage.incoming; return n ? solo('sol2', n) : null; },
     dropPlaylist: m => { delete binds[m.key]; localStorage.binds = JSON.stringify(binds); return true; }, hasFile: m => !!binds[m.key.split('~')[1]] && !m.key.endsWith('weg.mov'),
     load: m => { P[m.id] = { id: m.id, t: 0, at: 0, rate: 1, seq: 0 }; setTimeout(() => emit({ type: 'loaded', id: m.id, duration: 300, w: 1920, h: 1080 }), 20); },
@@ -121,6 +123,7 @@ function fakeNative() {
   assert.match(await page.textContent('.toast, #toast'), /1 clip ontbreekt/); await page.click('#plAll'); await wait(500);
   assert.equal(await ev(() => __log.filter(m => m.cmd === 'load').pop().token), 'sa~sol1~part 1.mov'); assert(await ev(() => document.querySelector('#cpVid').currentTime) > .1); ok('standalone playlist gekozen en speelt uit de app');
   await ev(() => { localStorage.incoming = 'Uit AirDrop'; __ana.on({ type: 'incoming' }); }); await wait(300); assert(await page.isVisible('#cpVid')); assert.equal(await ev(() => __app.S && Object.values(__app.S.pls).filter(p => p.solo).length), 2); await page.click('#cpClose'); ok('van buiten geopend tijdens het kijken: je blijft waar je was');
+  await ev(() => { localStorage.inFiles = JSON.stringify([{ name: 'spelers.csv', data: btoa('Nr;Naam\n9;Jan Spits\n10;Piet Tien') }]); __ana.on({ type: 'incoming' }); }); await page.waitForSelector('#afOk'); assert.match(await page.textContent('.modal'), /2 spelers: 9 Jan Spits/); await page.click('#afOk'); await wait(200); assert.equal(await ev(() => __app.S.squads.pop().players.length), 2); ok('csv van buiten geopend, met controle vooraf');
   await ev(() => { localStorage.incoming = 'Koude start'; }); await page.reload(); await page.waitForSelector('#plAll'); assert.match(await page.textContent('#app'), /Koude start/); ok('van buiten geopend terwijl de app dicht was');
   await page.click('#plMore'); await page.click('#del'); await page.click('.modal [data-a="1"]'); await wait(200); assert.equal(await ev(() => __log.filter(m => m.cmd === 'dropPlaylist').pop().key), 'sol2'); ok('verwijderen ruimt ook de filmpjes op');
 
