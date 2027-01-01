@@ -77,6 +77,8 @@ button.dots{background:none;padding:4px 10px;color:var(--muted);font-weight:700;
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px 16px}
 .tile{cursor:pointer;min-width:0}
 .tile.sel .pic{box-shadow:0 0 0 3px #fff}
+.picking .tile .pic::after{content:'';position:absolute;left:9px;top:9px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.45)}.picking .tile.sel .pic::after{content:'✓';background:var(--accent);color:#fff;font:700 14px/20px -apple-system,sans-serif;text-align:center}.picking .dots{display:none}
+#pickBar{position:sticky;bottom:calc(var(--safe-b) + 10px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .tile.lift{opacity:.35}
 .tile.ghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;transform:scale(1.05)}
 .tile .tn{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:27px}
@@ -3559,7 +3561,7 @@ function openMomentPanel(mo){
       <div class="row" style="margin-top:8px;gap:6px">${labels.map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}
         <button class="small ghost" id="mpAddL">＋ Event</button></div>${teamChips(b,l=>(mo.l||[]).includes(l))}
       <div class="row" style="margin-top:12px"><span class="small muted">Rij</span><select id="mpRow" class="small">${rows.map(r=>`<option value="${r.id}"${r.id===mo.b?' selected':''}>${esc(r.name)}</option>`).join('')}</select>
-        <span class="spacer"></span><button class="small" id="mpDup">Kopie maken</button><button class="small danger" id="mpDel">Verwijder moment</button></div>
+        <span class="spacer"></span><button class="small" id="mpSplit">Splits hier</button><button class="small" id="mpJoin">Voeg samen met volgende</button><button class="small" id="mpDup">Kopie maken</button><button class="small danger" id="mpDel">Verwijder moment</button></div>
     </div><div>
       <div class="row"><b>Playlists</b><span class="spacer"></span><button class="small" id="mpNewPl">＋ Nieuwe playlist</button></div>
       ${pls.length? pls.map(pl=>`<div class="pl-row"><span class="pname">${inPl(pl)?'✓ ':''}${esc(pl.name)}</span>
@@ -3587,6 +3589,9 @@ function openMomentPanel(mo){
   $('#mpRow',mp).onchange=e=>{ mo.b=e.target.value; const nb=rows.find(r=>r.id===mo.b);
     Object.values(S.pls).forEach(pl=>{ let ch=false; allClips(pl).forEach(c=>{ if(c.m===mo.uuid&&nb){ c.color=nb.color.replace('#','').toUpperCase(); ch=true; } }); if(ch) savePl(pl); });
     saveTl(C.t); updateSel(); openMomentPanel(mo); toast('Verplaatst naar '+(nb?nb.name:'rij')); };
+  const next=C.t.moments.filter(x=>x.b===mo.b&&x!==mo&&(x.s>mo.s||x.s===mo.s&&x.made>mo.made)).sort((a,c)=>a.s-c.s)[0]; if(mo.b==='__start'||!next) $('#mpJoin',mp).remove(); if(mo.b==='__start') $('#mpSplit',mp).remove();
+  if($('#mpSplit',mp)) $('#mpSplit',mp).onclick=()=>{ const at=vid.currentTime; if(at<mo.s+.3||at>mo.e-.3) return toast('Zet de video eerst op de plek in deze clip waar je wilt splitsen'); const q=splitClip(C.t,mo,at); saveTl(C.t); openMomentPanel(q); toast('Gesplitst. Je ziet nu het tweede deel.'); };
+  if($('#mpJoin',mp)) $('#mpJoin',mp).onclick=async()=>{ const gap=next.s-mo.e; if(gap>1&&!await ask('Samenvoegen?',`De volgende clip in deze rij begint pas ${inSecs(gap)} later, op ${fmt(next.s)}. Wat ertussen zit, hoort er dan ook bij.`,'Voeg samen')) return; joinClips(C.t,[mo,next]); saveTl(C.t); updateSel(); openMomentPanel(mo); toast('Samengevoegd'); };
   $('#mpDup',mp).onclick=()=>{ const cp=Object.assign(JSON.parse(JSON.stringify(mo)),{uuid:uuid(),made:Date.now()}); C.t.moments.push(cp); saveTl(C.t); openMomentPanel(cp); toast('Kopie gemaakt'); };
   $('#mpDel',mp).onclick=async()=>{ if(!await ask('Moment verwijderen?','Het moment verdwijnt ook uit de playlists.','Verwijder',true)) return;
     C.t.moments=C.t.moments.filter(x=>x!==mo); removeClipsOf(mo.uuid); C.selected=null; saveTl(C.t); updateSel(); closeMomentPanel(); };
@@ -3600,11 +3605,39 @@ function openMomentPanel(mo){
 // Filter per tijdlijn (alleen deze sessie): rijen, labels en zoektekst. In de tijdlijn worden andere clips gedimd.
 const FILTERS={};
 const filterOf=t=>FILTERS[t.id]||(FILTERS[t.id]={rows:[],labels:[],q:''});
-const filterActive=t=>{ const f=FILTERS[t.id]; return !!f && (f.rows.length||f.labels.length||f.q.trim()); };
+const filterActive=t=>{ const f=FILTERS[t.id]; return !!f && (f.rows.length||f.labels.length||f.q.trim()||f.check); };
+/* ---------- nakijken: clips die waarschijnlijk niet kloppen ---------- */
+const CHECKS=[['kort','Heel kort'],['lang','Heel lang'],['dubbel','Dubbel in één rij'],['event','Zonder event'],['speler','Zonder speler']];
+function checkClips(t,m){ // geeft per soort een Set met uuids; 'gat' is een lijst met stukken waar niets is gecodeerd
+  const out=Object.fromEntries(CHECKS.map(([k])=>[k,new Set()])), people=new Set(squadsOf(m).flatMap(q=>q.players.map(playerName))), rows=rowsOf(t).filter(b=>b.id!=='__start');
+  for(const b of rows){ const l=t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s), len=l.map(x=>x.e-x.s).sort((a,c)=>a-c), mid=len[len.length>>1]||0, tagged=l.filter(x=>(x.l||[]).some(e=>!people.has(e))).length;
+    l.forEach((x,i)=>{ const d=x.e-x.s; if(d<1||l.length>4&&d<mid/5) out.kort.add(x.uuid); if(l.length>4&&d>mid*4&&d>mid+20) out.lang.add(x.uuid);
+      const y=l[i-1]; if(y&&Math.min(y.e,x.e)-x.s>.6*Math.min(d,y.e-y.s)&&d>0){ out.dubbel.add(x.uuid); out.dubbel.add(y.uuid); }
+      if(l.length>4&&tagged>=l.length*.6&&!(x.l||[]).some(e=>!people.has(e))) out.event.add(x.uuid); // in deze rij hebben de meeste clips er wel een
+      if(b.ask&&people.size&&!(x.l||[]).some(e=>people.has(e))) out.speler.add(x.uuid); }); }
+  const all=coded(t).slice().sort((a,c)=>a.s-c.s), kicks=t.moments.filter(x=>x.b==='__start').map(x=>x.s); out.gat=[]; let end=null; for(const x of all){ if(end!==null&&x.s-end>=60&&!kicks.some(k=>k>end-5&&k<x.s+5)) out.gat.push([end,x.s]); end=Math.max(end??0,x.e); } return out; }
+/* ---------- meerdere clips tegelijk wijzigen, met één stap terug ---------- */
+const PICK={tl:'',on:false,ids:new Set(),back:null,found:null};
+async function bulk(t,fn,say){ const pls=playlistsOf(t.matchId), was={moments:JSON.stringify(t.moments),pls:pls.map(p=>JSON.stringify(p)),ids:[...PICK.ids]}; fn(t.moments.filter(x=>PICK.ids.has(x.uuid))); PICK.back=was; await saveTl(t); render(); toast(say); }
+async function bulkBack(t){ const b=PICK.back; if(!b) return; PICK.back=null; t.moments=JSON.parse(b.moments); for(const j of b.pls){ const p=JSON.parse(j); S.pls[p.id]=p; await savePl(p); } PICK.ids=new Set(b.ids); await saveTl(t); render(); toast('Teruggedraaid'); }
+function moveRow(t,mo,nb){ const ob=rowsOf(t).find(x=>x.id===mo.b), before=clipName(mo,ob); mo.b=nb.id; Object.values(S.pls).forEach(pl=>{ let ch=false; allClips(pl).forEach(c=>{ if(c.m===mo.uuid){ c.color=nb.color.replace('#','').toUpperCase(); ch=true; } }); if(ch) savePl(pl); }); renameClips(mo,before,clipName(mo,nb)); }
+function joinClips(t,l){ const q=l.slice().sort((a,c)=>a.s-c.s), a=q[0], b=rowsOf(t).find(x=>x.id===a.b), before=clipName(a,b); a.e=Math.max(...q.map(x=>x.e)); a.l=[...new Set(q.flatMap(x=>x.l||[]))]; a.c=[...new Set(q.map(x=>(x.c||'').trim()).filter(Boolean))].join(' / '); const gone=new Set(q.slice(1).map(x=>x.uuid)); t.moments=t.moments.filter(x=>!gone.has(x.uuid)); gone.forEach(removeClipsOf); syncClips(a); renameClips(a,before,clipName(a,b)); return a; }
+function splitClip(t,mo,at){ const b=JSON.parse(JSON.stringify(mo)); Object.assign(b,{uuid:uuid(),s:+at.toFixed(3),made:Date.now()}); mo.e=+at.toFixed(3); t.moments.push(b); syncClips(mo); return b; }
+function bulkEvents(t,m,l){ const own=labelsOf(t), people=squadsOf(m).flatMap(q=>q.players.map(playerName)), names=[...new Set([...own,...eventNames(t.sheet),...people])], add=new Set(), del=new Set(), n=e=>add.has(e)?l.length:del.has(e)?0:l.filter(x=>(x.l||[]).includes(e)).length;
+  modal(`<h3>Events en spelers</h3><p class="muted small">Tik om een event op alle ${l.length} clips te zetten, tik nog eens om het overal weg te halen. Het getal is op hoeveel van je gekozen clips het staat.</p><div id="beL"></div><div class="actions"><button id="beNew">＋ Nieuw event</button><span class="spacer"></span><button class="ghost" id="beX">Annuleren</button><button class="primary" id="beOk">Opslaan</button></div>`,(w,close)=>{
+    const chip=e=>{ const k=n(e); return `<button class="chip small${k===l.length?' on':''}" data-be="${esc(e)}"${k&&k<l.length?' style="box-shadow:inset 0 0 0 2px var(--accent)"':''}>${esc(e)}${k?` ${k}`:''}</button>`; }, part=(h,x)=>x.length?`<div class="muted small" style="margin:10px 0 6px">${h}</div><div class="row" style="gap:6px;flex-wrap:wrap">${x.map(chip).join('')}</div>`:'';
+    const draw=()=>{ $('#beL',w).innerHTML=part('Events',names.filter(x=>!people.includes(x)))+part('Spelers',names.filter(x=>people.includes(x))); w.querySelectorAll('[data-be]').forEach(b=>b.onclick=()=>{ const e=b.dataset.be; if(n(e)===l.length){ add.delete(e); del.add(e); } else { del.delete(e); add.add(e); } draw(); }); }; draw();
+    $('#beNew',w).onclick=async()=>{ const e=await prompt2('Nieuw event',''); if(!e) return; if(!names.includes(e)) names.push(e); del.delete(e); add.add(e); draw(); }; $('#beX',w).onclick=close;
+    $('#beOk',w).onclick=()=>{ close(); if(!add.size&&!del.size) return; bulk(t,q=>{ add.forEach(e=>{ if(!people.includes(e)&&!own.includes(e)&&!t.sheet.labels.includes(e)) t.sheet.labels.push(e); }); q.forEach(x=>{ x.l=[...(x.l||[]).filter(e=>!del.has(e)),...[...add].filter(e=>!(x.l||[]).includes(e))]; }); },`Events aangepast op ${many(l.length,'clip','clips')}`); }; }); }
+function bulkEdges(t,m,l){ let a=0, b=0; modal(`<h3>Begin en einde</h3><p class="muted small">Geldt voor ${many(l.length,'clip','clips')}. Een min is eerder, een plus is later.</p>${[['a','Begin'],['b','Einde']].map(([k,n])=>`<div class="edge" style="margin-top:10px"><span class="lab">${n}</span><button data-k="${k}" data-d="-5">−5</button><button data-k="${k}" data-d="-1">−1</button><span class="val" id="bg${k}">0 s</span><button data-k="${k}" data-d="1">+1</button><button data-k="${k}" data-d="5">+5</button></div>`).join('')}<div class="actions"><button class="ghost" id="bgX">Annuleren</button><button class="primary" id="bgOk">Opslaan</button></div>`,(w,close)=>{
+    const sign=v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+' s'; w.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{ if(x.dataset.k==='a') a=clamp(a+ +x.dataset.d,-120,120); else b=clamp(b+ +x.dataset.d,-120,120); $('#bga',w).textContent=sign(a); $('#bgb',w).textContent=sign(b); }); $('#bgX',w).onclick=close;
+    $('#bgOk',w).onclick=()=>{ close(); if(!a&&!b) return; const top=m.duration||1e9; let odd=0; bulk(t,q=>q.forEach(x=>{ const s0=+clamp(x.s+a,0,top).toFixed(3), e0=+clamp(x.e+b,0,top).toFixed(3); if(e0-s0<.5){ odd++; return; } const row=rowsOf(t).find(y=>y.id===x.b), before=clipName(x,row); x.s=s0; x.e=e0; syncClips(x); renameClips(x,before,clipName(x,row)); }),'').then(()=>toast(odd?`${odd} te korte ${odd===1?'clip':'clips'} overgeslagen`:`${many(l.length,'clip','clips')} aangepast`)); }; }); }
+function bulkRow(t,l){ const rows=rowsOf(t).filter(b=>b.id!=='__start'); modal(`<h3>Naar welke rij?</h3><div class="row" style="gap:8px;flex-wrap:wrap">${rows.map(b=>`<button class="small" data-br="${b.id}"><span class="dot" style="background:${b.color}"></span> ${esc(b.name)}</button>`).join('')}</div><div class="actions"><button class="ghost" id="brX">Annuleren</button></div>`,(w,close)=>{ $('#brX',w).onclick=close; w.querySelectorAll('[data-br]').forEach(x=>x.onclick=()=>{ close(); const nb=rows.find(b=>b.id===x.dataset.br); bulk(t,q=>q.forEach(mo=>moveRow(t,mo,nb)),`${many(l.length,'clip','clips')} naar ${nb.name}`); }); }); }
 function matchesFilter(t,mo){
   const f=FILTERS[t.id]; if(!f) return true;
   if(f.rows.length && !f.rows.includes(mo.b)) return false;
   if(f.labels.length && !(mo.l||[]).some(l=>f.labels.includes(l))) return false;
+  if(f.check && PICK.found && PICK.found[f.check] && !PICK.found[f.check].has(mo.uuid)) return false;
   const q=f.q.trim().toLowerCase(); if(q && !String(mo.c||'').toLowerCase().includes(q)) return false;
   return true;
 }
@@ -3612,25 +3645,37 @@ function renderClips(){
   const t=S.tls[view.arg]; if(!t) return go('home');
   const m=S.matches.find(x=>x.id===t.matchId); const f=filterOf(t);
   const rows=rowsOf(t).filter(b=>b.id!=='__start'||t.moments.some(x=>x.b==='__start'));
-  const labels=labelsOf(t);
+  const labels=labelsOf(t), P=PICK; if(P.tl!==t.id) Object.assign(P,{tl:t.id,on:false,ids:new Set(),back:null}); const found=P.found=checkClips(t,m); if(f.check&&!found[f.check].size) f.check='';
   const cnt=id=>t.moments.filter(x=>x.b===id).length, lcnt=l=>t.moments.filter(x=>(x.l||[]).includes(l)).length;
   $('#app').innerHTML=`<div class="topnav"><button id="back">‹ ${esc(m.name)}</button><span class="spacer"></span><button class="white" id="toCode">Open tijdlijn</button></div>
     <h1>Clips filteren</h1><div class="muted small" style="margin-top:-10px">${esc(tlName(t,m))}</div>
     <h2>Rijen</h2><div class="row" style="gap:6px">${rows.map(b=>`<button class="small flt-chip${f.rows.includes(b.id)?' on':''}" data-fr="${b.id}"><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)} <span class="muted">${cnt(b.id)}</span></button>`).join('')}</div>
     ${labels.length?`<h2>Events</h2><div class="row" style="gap:6px">${labels.map(l=>`<button class="small flt-chip${f.labels.includes(l)?' on':''}" data-fl="${esc(l)}">${esc(l)} <span class="muted">${lcnt(l)}</span></button>`).join('')}</div>`:''}
+    ${CHECKS.some(([k])=>found[k].size)||found.gat.length?`<h2>Nakijken</h2><div class="row" style="gap:6px">${CHECKS.filter(([k])=>found[k].size).map(([k,n])=>`<button class="small flt-chip${f.check===k?' on':''}" data-fc="${k}">${n} <span class="muted">${found[k].size}</span></button>`).join('')}${found.gat.length?`<button class="small flt-chip" id="fGaps">Niets gecodeerd <span class="muted">${found.gat.length}</span></button>`:''}</div>`:''}
     <div class="row" style="margin-top:14px"><input type="text" id="fq" placeholder="Zoek in comments" value="${esc(f.q)}" style="flex:1;min-width:200px">
-      <button class="primary" id="fplay">▶︎ Speel deze clips af</button><button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button></div>
+      <button class="primary" id="fplay">▶︎ Speel deze clips af</button><button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button><button id="fpick" class="${P.on?'on':''}">${P.on?'Klaar met kiezen':'Clips kiezen'}</button></div>
     <div class="muted small" id="fcount" style="margin:10px 0"></div>
-    <div class="tiles" id="clist"></div>`;
+    <div class="tiles${P.on?' picking':''}" id="clist"></div>${P.on?'<div id="pickBar"></div>':''}`;
   const list=()=>{
     const all=t.moments.filter(mo=>matchesFilter(t,mo)).sort((a,c)=>a.s-c.s);
     $('#fcount').textContent=`${all.length} van ${t.moments.length} clips`+(filterActive(t)?' (gefilterd)':'');
     $('#clist').innerHTML=all.map(mo=>momentTile(t,m,mo,true)).join('')
       || '<div class="muted" style="padding:14px">Geen clips met dit filter.</div>';
-    bindMoments(m,()=>all,'Clips'); fillPics();
+    bindMoments(m,()=>all,'Clips'); fillPics(); if(P.on) picking(all);
     return all;
   };
-  list();
+  const picking=all=>{ const live=new Set(t.moments.map(x=>x.uuid)); P.ids.forEach(u=>live.has(u)||P.ids.delete(u)); const mine=()=>t.moments.filter(x=>P.ids.has(x.uuid)&&x.b!=='__start'), open=all.filter(x=>x.b!=='__start');
+    const bar=()=>{ const l=mine(), n=l.length, full=open.length&&open.every(x=>P.ids.has(x.uuid)), same=n>1&&l.every(x=>x.b===l[0].b), no=n?'':'disabled'; $('#clist').querySelectorAll('[data-mo]').forEach(x=>x.classList.toggle('sel',P.ids.has(x.dataset.mo)));
+      $('#pickBar').innerHTML=`<b>${many(n,'clip','clips')}</b><button class="small" id="pkAll">${full?'Niets kiezen':'Alles kiezen'}</button><span class="spacer"></span><button class="small" id="pkRow" ${no}>Andere rij</button><button class="small" id="pkEv" ${no}>Events en spelers</button><button class="small" id="pkEdge" ${no}>Begin en einde</button><button class="small" id="pkPl" ${no}>Naar playlist</button>${same?'<button class="small" id="pkJoin">Voeg samen</button>':''}<button class="small danger" id="pkDel" ${no}>Verwijder</button>${P.back?'<button class="small" id="pkBack">Ongedaan maken</button>':''}`;
+      const on=(id,fn)=>{ const e=$(id); if(e) e.onclick=fn; };
+      on('#pkAll',()=>{ open.forEach(x=>full?P.ids.delete(x.uuid):P.ids.add(x.uuid)); bar(); }); on('#pkRow',()=>bulkRow(t,mine())); on('#pkEv',()=>bulkEvents(t,m,mine())); on('#pkEdge',()=>bulkEdges(t,m,mine())); on('#pkBack',()=>bulkBack(t));
+      on('#pkJoin',async()=>{ const q=mine().sort((a,c)=>a.s-c.s), secs=q[0]&&Math.max(...q.map(x=>x.e))-q[0].s; if(await ask('Samenvoegen?',`${many(q.length,'clip wordt','clips worden')} één clip van ${inSecs(secs)}, van ${fmt(q[0].s)} tot ${fmt(q[0].s+secs)}. Ook wat ertussen zit, hoort er dan bij.`,'Voeg samen')) bulk(t,x=>{ const a=joinClips(t,x); P.ids=new Set([a.uuid]); },'Samengevoegd'); });
+      on('#pkDel',async()=>{ const q=mine(); if(await ask(`${many(q.length,'clip','clips')} verwijderen?`,'Ze verdwijnen ook uit de playlists.','Verwijder',true)) bulk(t,x=>{ const g=new Set(x.map(y=>y.uuid)); t.moments=t.moments.filter(y=>!g.has(y.uuid)); g.forEach(removeClipsOf); },`${many(q.length,'clip','clips')} verwijderd`); });
+      on('#pkPl',e=>{ const q=mine().sort((a,c)=>a.s-c.s), put=async pl=>{ q.forEach(mo=>addToPlaylist(pl,'',mo,rowsOf(t).find(x=>x.id===mo.b))); await savePl(pl); toast(`${many(q.length,'clip','clips')} in ${pl.name}`); }; popMenu(e.currentTarget,[...playlistsOf(m.id).map((pl,i)=>['pk-pl'+i,pl.name,()=>put(pl)]),['pk-new','＋ Nieuwe playlist',async()=>{ const n=await prompt2('Naam van de playlist',m.name+' - Playlist'); if(n) put(newPlaylist(m.id,n)); }]]); }); };
+    $('#clist').querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{ const u=x.dataset.mo, mo=t.moments.find(y=>y.uuid===u); if(mo.b==='__start') return toast('Een aftrap pas je aan in de tijdlijn'); P.ids.has(u)?P.ids.delete(u):P.ids.add(u); bar(); }); bar(); };
+  list(); $('#fpick').onclick=()=>{ P.on=!P.on; if(!P.on){ P.ids.clear(); P.back=null; } render(); };
+  document.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{ f.check=f.check===b.dataset.fc?'':b.dataset.fc; render(); });
+  if($('#fGaps')) $('#fGaps').onclick=()=>modal(`<h3>Hier is niets gecodeerd</h3><p class="muted small">Stukken van een minuut of langer zonder clip. Tik om te kijken of je iets mist.</p><div class="row" style="gap:8px;flex-wrap:wrap">${found.gat.map(([a,b],i)=>`<button class="small" data-gp="${i}">${fmt(a)} tot ${fmt(b)} <span class="muted">${fmt(b-a)}</span></button>`).join('')}</div><div class="actions"><button class="ghost" id="gpX">Sluiten</button></div>`,(w,close)=>{ $('#gpX',w).onclick=close; w.querySelectorAll('[data-gp]').forEach(x=>x.onclick=()=>{ close(); m.lastPos=found.gat[x.dataset.gp][0]; go('code',t.id); }); });
   $('#back').onclick=()=>go('match', m.id);
   $('#toCode').onclick=()=>go('code', t.id);
   document.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{ const id=b.dataset.fr; f.rows.includes(id)?f.rows.splice(f.rows.indexOf(id),1):f.rows.push(id); render(); });
