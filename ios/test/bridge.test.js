@@ -15,11 +15,17 @@ function fakeNative() {
   // een standalone playlist zoals StandaloneLibrary.swift hem teruggeeft; de tweede clip mist zijn filmpje
   const solo = (id, name) => { binds[id] = 1; localStorage.binds = JSON.stringify(binds); const clip = (n, f, s) => ({ type: 0, uuid: id + f, name: n, color: 'FF2600', start: s, end: s + 6, standaloneFile: f, standaloneAngles: [{ title: 'Angle 1', videos: [{ filename: f, duration: 6 }] }] });
     return [{ id, name, files: ['part 1.mov'], json: JSON.stringify({ name, highlights: [clip('Kans', 'part 1.mov', 600), clip('Zonder', 'weg.mov', 700)] }) }]; };
+  // een heel MyVA-project zoals ProjectLibrary.swift het teruggeeft: tekst uit de map, en twee hoeken waarvan één in twee stukken
+  const sync = { syncAnchors: [['global', '', 0], ['angle', 'A1', 0], ['angle', 'A2', 20], ['timeline', 'T1', 0]].map(([type, id, time]) => ({ domain: { type, id }, time, syncPointId: 'P' })) }, vid = (filename, start, duration) => ({ filename, start, duration, trimStart: 0, trimEnd: 0, fakeVideo: false });
+  const proj = { token: 'pr1', name: 'Ajax vs FC Twente.MyVAproject', plist: JSON.stringify({ uuid: 'U', lastLoadedTimeline: 'T1', creationDate: '2026-11-07T10:00:00Z', angles: [{ uuid: 'A1', title: 'Overview', videos: [vid('h1.mp4', 0, 100), vid('h2.mp4', 150, 150)] }, { uuid: 'A2', title: 'TV', videos: [vid('tv.mp4', 0, 320)] }] }), sync: JSON.stringify(sync), match: '',
+    timelines: [{ id: 'T1', info: '', json: JSON.stringify({ uuid: 'T1', name: 'Algemeen', rows: [{ uuid: 'R', name: 'Kans', color: 'FF0000', highlights: [{ uuid: 'P1', start: 160, end: 170 }] }] }) }], playlists: [], videos: [{ name: 'h1.mp4', size: 1e9 }, { name: 'h2.mp4', size: 1e9 }, { name: 'tv.mp4', size: 3e9 }] }, hoek = key => ({ token: 'hoek:' + key, name: binds[key][0].f, size: 2e9 });
   const h = {
+    pickProject: async () => { emit({ type: 'import', part: 0 }); await new Promise(r => setTimeout(r, 250)); return proj; },
+    bindParts: m => { binds[m.key] = m.parts; localStorage.binds = JSON.stringify(binds); return m.now ? hoek(m.key) : true; },
     pickVideo: () => video,
     pickPlaylist: async m => { emit({ type: 'import', part: .5 }); await new Promise(r => setTimeout(r, 250)); return solo('sol1', 'Bespreking'); },
     pickFiles: () => [video, { name: 'Test wedstrijd.json', data: btoa(JSON.stringify({ name: 'Algemeen', rows: [{ uuid: 'R', name: 'Kans', color: 'FF0000', highlights: [{ uuid: 'H', start: 5, end: 9 }] }] })) }, { name: 'kapot.json', error: 'geen toegang' }],
-    takeFiles: () => { const x = localStorage.inFiles; delete localStorage.inFiles; return x ? JSON.parse(x) : null; },
+    takeFiles: () => { const x = localStorage.inFiles; delete localStorage.inFiles; if (x === 'project') { emit({ type: 'import', part: 0 }); return new Promise(r => setTimeout(r, 250, [{ name: proj.name, project: proj }])); } return x ? JSON.parse(x) : null; },
     takeIncoming: () => { const n = localStorage.incoming; delete localStorage.incoming; return n ? solo('sol2', n) : null; },
     dropPlaylist: m => { delete binds[m.key]; localStorage.binds = JSON.stringify(binds); return true; }, hasFile: m => !!binds[m.key.split('~')[1]] && !m.key.endsWith('weg.mov'),
     load: m => { P[m.id] = { id: m.id, t: 0, at: 0, rate: 1, seq: 0 }; setTimeout(() => emit({ type: 'loaded', id: m.id, duration: 300, w: 1920, h: 1080 }), 20); },
@@ -30,7 +36,7 @@ function fakeNative() {
     seek: (m, p) => { p.seq = m.seq; p.goal = m.t; p.seeking = (p.seeking || 0) + 1; setTimeout(() => { p.seeking--; p.t = p.goal; p.at = Date.now(); report(p); }, 40); },
     backupState: () => null, layout: () => {}, screen: () => {}, beam: () => {}, awake: () => {}, airplay: () => {},
     bind: m => { binds[m.key] = m.token; localStorage.binds = JSON.stringify(binds); return true; },
-    resolve: m => binds[m.key] ? video : null,
+    resolve: m => Array.isArray(binds[m.key]) ? hoek(m.key) : binds[m.key] ? video : null,
     unbind: m => { delete binds[m.key]; return true; },
     filmStart: m => { window.__film = [m]; return true; }, filmVideo: m => { __film.push(m); return true; }, filmStill: m => { __film.push(m); return true; }, filmEnd: () => { __film.push({ cmd: 'filmEnd' }); return true; }, filmStop: () => true,
     share: m => { window.__shared = m.files; return true; },
@@ -126,6 +132,16 @@ function fakeNative() {
   await ev(() => { localStorage.inFiles = JSON.stringify([{ name: 'spelers.csv', data: btoa('Nr;Naam\n9;Jan Spits\n10;Piet Tien') }]); __ana.on({ type: 'incoming' }); }); await page.waitForSelector('#afOk'); assert.match(await page.textContent('.modal'), /2 spelers: 9 Jan Spits/); await page.click('#afOk'); await wait(200); assert.equal(await ev(() => __app.S.squads.pop().players.length), 2); ok('csv van buiten geopend, met controle vooraf');
   await ev(() => { localStorage.incoming = 'Koude start'; }); await page.reload(); await page.waitForSelector('#plAll'); assert.match(await page.textContent('#app'), /Koude start/); ok('van buiten geopend terwijl de app dicht was');
   await page.click('#plMore'); await page.click('#del'); await page.click('.modal [data-a="1"]'); await wait(200); assert.equal(await ev(() => __log.filter(m => m.cmd === 'dropPlaylist').pop().key), 'sol2'); ok('verwijderen ruimt ook de filmpjes op');
+
+  // een heel MyVA-project: kiezen, van hoek wisselen, na een herstart, en nog eens vanuit Bestanden
+  await ev(() => go('home')); await page.click('#homeMore'); await page.click('#openProj'); await page.waitForSelector('.dbusy.film'); await page.waitForSelector('#pjOk'); assert.equal(await page.$('.dbusy.film'), null); await page.click('#pjOk'); await page.waitForSelector('#mMore'); await wait(200);
+  const mp = await ev(() => { const m = __app.S.matches.find(m => m.proj); return { id: m.id, d: m.duration, stored: m.stored, tl: tlsOf(m.id)[0].id, s: tlsOf(m.id)[0].moments[0].s, b: __log.filter(x => x.cmd === 'bindParts').map(x => [x.key.replace(m.id, 'M'), x.project, x.now, x.parts]) }; });
+  assert.deepEqual([mp.d, mp.stored, mp.s, mp.b], [300, true, 160, [['M', 'pr1', true, [{ f: 'h1.mp4', from: 0, len: 100, at: 0 }, { f: 'h2.mp4', from: 0, len: 150, at: 150 }]], ['M~A2', 'pr1', false, [{ f: 'tv.mp4', from: 20, len: 300, at: 0 }]]]]);
+  const loaded = () => ev(() => __log.filter(m => m.cmd === 'load').pop().token); await ev(id => go('code', id), mp.tl); await wait(300); assert.equal(await loaded(), 'hoek:' + mp.id);
+  await ev(() => { __app.vid.currentTime = 42; }); await wait(100); await page.click('#angBtn'); await page.click('#cam-1'); await wait(400); assert.equal(await loaded(), `hoek:${mp.id}~A2`); assert.equal(await ev(() => __app.vid.currentTime), 42); await page.click('#backBtn'); await wait(200); ok('MyVA-project gekozen: twee helften achter elkaar en wisselen van hoek');
+  await page.reload(); await wait(300); await ev(id => go('code', id), mp.tl); await wait(400); assert.equal(await ev(() => __app.vid.duration), 300); await page.click('#backBtn'); await wait(200);
+  await ev(() => { localStorage.inFiles = 'project'; __ana.on({ type: 'incoming' }); }); await page.waitForSelector('.dbusy.film'); await page.waitForSelector('#pjOk'); assert.match(await page.textContent('.modal'), /Staat al in de app/); await page.click('#pjX'); assert.equal(await ev(() => __app.S.matches.filter(m => m.proj).length), 1); ok('MyVA-project na een herstart, en nog eens geopend vanuit Bestanden');
+  await ev(id => go('match', id), mp.id); assert.match(await page.textContent('#app'), /onthoudt waar het MyVA-project/); await page.click('#mMore'); await page.click('#delM'); await page.click('.modal [data-a="1"]'); await wait(200); assert.deepEqual(await ev(() => __log.filter(m => m.cmd === 'unbind').map(m => m.key).sort()), [mp.id, mp.id + '~A2'].sort()); ok('verwijderen vergeet de plek van elke hoek');
 
   assert.deepEqual(errors, []); console.log('Alles goed');
   await browser.close(); srv.close();

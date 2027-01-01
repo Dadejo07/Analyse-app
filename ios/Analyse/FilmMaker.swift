@@ -104,10 +104,9 @@ actor FilmMaker {
     }
 
     /// Een stuk van de wedstrijdvideo, met eventueel meelopende markeringen eroverheen.
-    func clip(_ source: URL, from: Double, to: Double, overlays: [Overlay]) async throws {
+    func clip(_ asset: AVAsset, from: Double, to: Double, overlays: [Overlay]) async throws {
         let count = claim(to - from)
         guard count > 0 else { return }
-        let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("geen beeld in de video") }
         let turn = Self.orientation(try await track.load(.preferredTransform))
 
@@ -256,7 +255,7 @@ private final class SoundReader {
     private var started = false
     private var ended = false
 
-    init?(asset: AVURLAsset, from: Double, to: Double, rate: Int) async throws {
+    init?(asset: AVAsset, from: Double, to: Double, rate: Int) async throws {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
         output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 2,

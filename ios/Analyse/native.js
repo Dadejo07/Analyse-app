@@ -87,9 +87,15 @@
   const bring = cmd => async say => { importing = say; try { return await call({ cmd }) || []; } finally { importing = null; } };
   const incoming = bring('takeIncoming');     // geopend vanuit Bestanden of AirDrop
   // gewone bestanden (tijdlijn, codeblad, playlist, csv): tekst komt als base64 binnen, een video als plek in Bestanden
-  const asFile = d => d.token ? fileFor(d) : d.error ? { name: d.name, error: d.error } : new File([Uint8Array.from(atob(d.data), c => c.charCodeAt(0))], d.name);
+  const asProject = d => d && { ...d, plist: JSON.parse(d.plist) };
+  const asFile = d => d.project ? { name: d.name, project: asProject(d.project) } : d.token ? fileFor(d) : d.error ? { name: d.name, error: d.error } : new File([Uint8Array.from(atob(d.data), c => c.charCodeAt(0))], d.name);
+  // een MyVA-project lezen kan even duren: dan komt er een melding in beeld
+  async function bringFiles(cmd) {
+    let w = null; importing = () => { w = w || waitBox('Project bekijken…'); };
+    try { return await call({ cmd }); } finally { importing = null; if (w) w.remove(); }
+  }
   async function takeIn() {
-    const list = await call({ cmd: 'takeFiles' }).catch(e => { console.error('openen', e); return null; });
+    const list = await bringFiles('takeFiles').catch(e => { console.error('openen', e); return null; });
     return list && list.length ? addFiles(list.map(asFile)) : takeSolo(incoming);
   }
   function on(m) {
@@ -179,7 +185,13 @@
       send(out);
     };
     window.pickSolo = bring('pickPlaylist');
-    window.pickMany = async () => (await call({ cmd: 'pickFiles' }) || []).map(asFile);
+    // een heel MyVA-project: de iPad leest de map, de webapp zet alles op één klok. Bij het koppelen zet de iPad de stukken video
+    // van een camerahoek op hun plek; van de hoek waar je mee begint gaat de video meteen open.
+    window.projectIO = {
+      pick: async say => { importing = say; try { return asProject(await call({ cmd: 'pickProject' })); } finally { importing = null; } },
+      bind: async (key, token, parts, now) => { const d = await call({ cmd: 'bindParts', key, project: token, parts, now: !!now }); return d && d.token ? fileFor(d) : d; }
+    };
+    window.pickMany = async () => (await bringFiles('pickFiles') || []).map(asFile);
     window.dropSoloFiles = pl => call({ cmd: 'dropPlaylist', key: pl.solo });
     window.appReady = () => { ready = true; takeIn(); };
     window.storeVideo = async (m, file) => {
@@ -189,8 +201,8 @@
       m.storing = false; await saveMatch(m); refreshStoreInfo();
     };
     window.storeInfoHtml = m => m.stored
-      ? `De app onthoudt waar de video in Bestanden staat (${gb(m.storedSize || 0)}, geen kopie). <button class="small danger" id="vDel">Vergeten</button>`
-      : `De app weet nog niet waar de video staat. <button class="small" id="vKeep">Video kiezen</button>`;
+      ? m.proj ? `De app onthoudt waar het MyVA-project in Bestanden staat (geen kopie). <button class="small danger" id="vDel">Vergeten</button>` : `De app onthoudt waar de video in Bestanden staat (${gb(m.storedSize || 0)}, geen kopie). <button class="small danger" id="vDel">Vergeten</button>`
+      : `De app weet nog niet waar de video staat. <button class="small" id="vKeep">${m.proj ? 'Project' : 'Video'} kiezen</button>`;
     window.grabFrame = async v => {
       const s = byEl.get(v), img = new Image();
       img.src = 'data:image/jpeg;base64,' + await call({ cmd: 'frame', id: s.id, t: timeOf(s) });

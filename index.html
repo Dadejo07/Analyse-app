@@ -576,6 +576,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
     <select id="rateSel">
       <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option>
     </select>
+    <button id="angBtn" class="hidden" title="Camerahoek kiezen"></button>
     <span id="timecode">00:00</span>
   </div>
   <div id="pad"></div>
@@ -606,7 +607,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.24.0';
+const APP_VERSION = '4.25.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -690,7 +691,11 @@ const saveTl = t => { t.changed=Date.now(); return DB.set('tl:'+t.id, t); };
 const isExclusive = sh => sh.exclusive!==false;
 // is er gecodeerd sinds de laatste back-up?
 const needsBackup = m => tlsOf(m.id).some(t=>t.moments.length && (t.changed||t.created||0) > Math.max(m.backupAt||0,S.settings.autoAt||0));
-const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid).sort((a,b)=>a.version-b.version);
+const tlsOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid&&!t.loose).sort((a,b)=>a.version-b.version);
+// clips uit een MyVA-playlist die op geen tijdlijn staan, houden hun notitie en tekening op een tijdlijn die je niet ziet (t.loose = de playlist)
+const looseOf = mid => Object.values(S.tls).filter(t=>t.matchId===mid&&t.loose), dropLoose = async pid => { for(const t of Object.values(S.tls).filter(t=>t.loose===pid)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } };
+// kloktijden uit MyVA: [[vanaf, erbij], …]
+const offAt=(clock,x)=>{ let o=0; for(const [from,d] of clock||[]) if(x>=from-1e-6) o=d; return o; }, inClock=(x,o)=>o?+(x+o).toFixed(6):x;
 // vaste Start-rij (aftrap): niet in het codeblad, wel in elke tijdlijn
 function startRow(t){ if(!t.startUuid) t.startUuid=uuid(); return {id:'__start',uuid:t.startUuid,name:'Start',color:'#000000',mode:'tap',pre:1,post:1,key:''}; }
 // soorten knoppen: tap = highlight die vanzelf stopt, toggle = highlight die loopt tot je hem uitzet (beide een rij in MyVA); event = event op een clip; switch = Toggle, een schakelaar die niets op de tijdlijn zet; text en clock staan er alleen voor het overzicht
@@ -835,13 +840,17 @@ async function readAny(f){ const name=f.name||'bestand', bad=why=>({k:'bad',name
   const rep=orRead(JSON.stringify(d)); if(rep) return {k:'report',name,rep}; if(Array.isArray(d.rows)) return {k:'tl',name,d,clips:d.rows.flatMap(x=>x.highlights||[])}; if(Array.isArray(d.highlights)) return {k:'pl',name,d,clips:d.highlights.flatMap(h=>h.type===1?h.children||[]:[h])};
   const q=readSheet(d,name); return q?{k:'sheet',name,...q}:bad('Dit soort bestand kent de app niet'); }
 // een gewone playlist uit MyVA bij een wedstrijd: clips worden gekoppeld aan de clips op de tijdlijn, tekeningen gaan mee
-async function playlistFromMyVA(d,m,name){ const tls=tlsOf(m.id), all=tls.flatMap(t=>t.moments.map(mo=>({t,mo}))), col=c=>String(c||'888888').replace('#','').toUpperCase().slice(0,6), pl=newPlaylist(m.id,String(d.name||baseName(name))), dirty=new Set(); if(d.uuid) pl.uuid=d.uuid; let loose=0;
-  const clip=h=>{ const s=+h.start||0, e=Math.max(+h.end||0,s+.1), near=all.filter(x=>Math.abs(x.mo.s-s)<.06&&Math.abs(x.mo.e-e)<.06), nm=x=>(rowsOf(x.t).find(b=>b.id===x.mo.b)||{name:''}).name, hit=near.find(x=>nm(x)&&String(h.name||'').startsWith(nm(x)))||near[0], got=strokesFromMyVA(h,e-s).list; if(!hit) loose++;
-    else got.forEach(q=>{ q.t=+(q.t+s).toFixed(3); const l=drawingsOf(hit.t); if(!l.some(x=>Math.abs(x.t-q.t)<.06)){ l.push(q); dirty.add(hit.t); } });
-    return {type:0,uuid:h.uuid||uuid(),m:hit?hit.mo.uuid:'',start:s,end:e,name:String(h.name||'Clip'),color:col(h.color)}; }, flat=l=>l.flatMap(h=>h.type===1?flat(h.children||[]):[clip(h)]);
-  pl.items=d.highlights.map(h=>h.type===1?{...newFolder(String(h.name||'Map'),col(h.color)),uuid:h.uuid||uuid(),state:h.state??1,children:flat(h.children||[])}:clip(h)); for(const t of dirty) await saveTl(t); await savePl(pl); return {pl,loose}; }
+async function playlistFromMyVA(d,m,name,clock){ // clock = van de klok van MyVA naar die van de app (bij een heel project)
+  const tls=tlsOf(m.id), all=tls.flatMap(t=>t.moments.map(mo=>({t,mo}))), col=c=>String(c||'888888').replace('#','').toUpperCase().slice(0,6), pl=newPlaylist(m.id,String(d.name||baseName(name))), dirty=new Set(); if(d.uuid) pl.uuid=d.uuid; let loose=0, lt=null;
+  const lone=(h,s,e)=>{ lt=lt||{id:shortId(),matchId:m.id,loose:pl.id,version:0,created:Date.now(),title:pl.name,sheet:{id:shortId(),name:'',buttons:[],labels:[]},extraRows:[],open:{},moments:[],drawings:[]}; const c='#'+col(h.color), n=String(h.name||'Clip'); let b=lt.sheet.buttons.find(x=>x.name===n&&x.color===c); if(!b) lt.sheet.buttons.push(b={id:shortId(),uuid:uuid(),name:n,color:c,mode:'tap',pre:5,post:5,key:''});
+    const mo={uuid:uuid(),b:b.id,s,e,c:String(h.comment||''),l:(h.events||[]).map(x=>String(x&&x.name||'')).filter(Boolean),made:0}; lt.moments.push(mo); return {t:lt,mo}; };
+  const clip=h=>{ const s0=+h.start||0, o=offAt(clock,s0), s=inClock(s0,o), e=Math.max(inClock(+h.end||0,o),s+.1), near=all.filter(x=>Math.abs(x.mo.s-s)<.06&&Math.abs(x.mo.e-e)<.06), nm=x=>(rowsOf(x.t).find(b=>b.id===x.mo.b)||{name:''}).name; let hit=near.find(x=>nm(x)&&String(h.name||'').startsWith(nm(x)))||near[0]; if(!hit){ loose++; hit=lone(h,s,e); }
+    const own=camFrom(m,h.angleLayout), keys=[...new Set([...Object.keys(h.stillFramesInAngle||{}),...Object.keys(h.animatedDrawingInAngle||{})])], got=(keys.length?keys:['']).flatMap(k=>strokesFromMyVA(h,e-s,k).list.map(q=>{ const a=k?camFrom(m,k):own; return a?{...q,a}:q; }));
+    got.forEach(q=>{ q.t=+(q.t+s).toFixed(3); const l=drawingsOf(hit.t); if(!l.some(x=>Math.abs(x.t-q.t)<.06&&(x.a||'')===(q.a||''))){ l.push(q); dirty.add(hit.t); } });
+    return {type:0,uuid:h.uuid||uuid(),m:hit.mo.uuid,start:s,end:e,name:String(h.name||'Clip'),color:col(h.color),...(own?{a:own}:{}),...(o&&Math.abs(offAt(m.clock,s)+o)>1e-5?{ck:-o}:{})}; }, flat=l=>l.flatMap(h=>h.type===1?flat(h.children||[]):[clip(h)]);
+  pl.items=d.highlights.map(h=>h.type===1?{...newFolder(String(h.name||'Map'),col(h.color)),uuid:h.uuid||uuid(),state:h.state??1,children:flat(h.children||[])}:clip(h)); if(lt){ S.tls[lt.id]=lt; dirty.add(lt); } for(const t of dirty) await saveTl(t); await savePl(pl); return {pl,loose}; }
 async function addFiles(files,home){ // home = de wedstrijd waar je vandaan komt
-  if(!files||!files.length) return; const wait=document.createElement('div'); wait.className='dbusy film'; wait.innerHTML='<div><b>Bestanden bekijken…</b></div>'; document.body.appendChild(wait); const L=[]; try{ for(const f of files) L.push(await readAny(f)); } finally { wait.remove(); }
+  if(!files||!files.length) return; const projs=files.filter(f=>f.project); if(projs.length){ for(const f of projs) await addProject(f.project); files=files.filter(f=>!f.project); if(!files.length) return; } const wait=waitBox('Bestanden bekijken…'), L=[]; try{ for(const f of files) L.push(await readAny(f)); } finally { wait.remove(); }
   const of=k=>L.map((x,i)=>({x,i})).filter(q=>q.x.k===k), ends=x=>x.clips.reduce((a,h)=>Math.max(a,+h.end||0),0), best=(n,l,nameOf)=>l.map(q=>[alike(n,nameOf(q)),q]).filter(q=>q[0]>.6).sort((a,b)=>b[0]-a[0]).map(q=>q[1])[0];
   const known=x=>{ const u=x.clips.find(h=>h.uuid); return u&&S.matches.find(m=>tlsOf(m.id).some(t=>t.moments.some(mo=>mo.uuid===u.uuid))); }, free=S.matches.filter(m=>!unlinked(m)||m.dataOnly);
   L.forEach(x=>{ x.on=x.k!=='bad'; });
@@ -875,6 +884,77 @@ async function addFiles(files,home){ // home = de wedstrijd waar je vandaan komt
   for(const x of use('pl')){ const m=where(x.to); if(!m) continue; const q=await playlistFromMyVA(x.d,m,x.name); loose+=q.loose; show=show||m; say.push('playlist '+q.pl.name); }
   const busy=document.querySelector('.modalbg')||DR.on||view.name==='code'; if(!busy){ if(show) go('match',show.id); else render(); } if(say.length) toast('Toegevoegd: '+say.join(', ')+(loose?`. ${many(loose,'clip staat','clips staan')} niet op de tijdlijn`:''));
   for(const x of use('backup')) await restoreBackupData(x.d); }
+/* ---------- een heel MyVA-project ---------- */
+// Een .MyVAproject is een map met alles van één wedstrijd: camerahoeken, tijdlijnen, playlists, ploegen en syncpunten. De iPad leest hem (ProjectLibrary.swift),
+// hier komt alles op één klok. In MyVA heeft elke hoek en elke tijdlijn een eigen klok; per syncpunt staat vast hoe ze op elkaar liggen (een anker).
+// De klok van de app is de tijd in de video van de hoofdhoek. t.clock en m.clock onthouden het verschil, zodat een export weer de tijden van MyVA heeft.
+const upId=x=>String(x||'').toUpperCase();
+function readProject(p){ const J=x=>{ try{ return typeof x==='string'?JSON.parse(x):x||null; }catch(e){ return null; } }, nf=x=>String(x||'').normalize('NFC'), P=p.plist||{}, files=new Map((p.videos||[]).map(v=>[nf(v.name),v])), flat=l=>l.flatMap(h=>h&&h.type===1?flat(h.children||[]):h?[h]:[]);
+  const cams=(P.angles||[]).map((a,i)=>({id:upId(a.uuid)||'HOEK'+i,title:String(a.title||'Camera '+(i+1)),vids:(a.videos||[]).filter(v=>v&&v.filename&&!v.fakeVideo).map(v=>{ const f=files.get(nf(v.filename)), trim=+v.trimStart||0, dur=+v.duration||0; return {f:f?f.name:'',size:f?+f.size||0:0,start:+v.start||0,trim,dur,len:dur?dur-trim-(+v.trimEnd||0):1e6}; }).sort((x,y)=>x.start-y.start)}));
+  const pts={}; ((J(p.sync)||{}).syncAnchors||[]).forEach(x=>{ const d=x&&x.domain||{}, k=d.type==='global'?'G':upId(d.id); (pts[k]=pts[k]||{})[upId(x.syncPointId)]=+x.time||0; });
+  const G=pts.G||{}, rule=k=>{ const l=Object.keys(pts[k]||{}).filter(q=>q in G).map(q=>({q,d:pts[k][q],g:G[q]})).sort((a,b)=>a.g-b.g); return l.length?l:[{q:'',d:0,g:0}]; }; // een klok: per syncpunt zijn eigen tijd (d) en de gezamenlijke tijd (g)
+  const last=(l,k,x)=>l.reduce((r,o)=>o[k]<=x+1e-6&&(!r||o[k]>=r[k])?o:r,null)||l.reduce((r,o)=>o[k]<r[k]?o:r); // het laatste syncpunt op of voor dit moment, anders het eerste
+  // het verschil tussen twee klokken als trapjes [[vanaf, erbij], …], in de tijd van F
+  const steps=(F,T)=>{ const out=[]; [...F.map(o=>o.d),...T.filter(o=>!F.some(q=>q.q===o.q)).map(o=>{ const f=last(F,'g',o.g); return o.g-f.g+f.d; })].sort((a,b)=>a-b).forEach((x,i)=>{ const f=last(F,'d',x), g=x-f.d+f.g, n=last(T,'g',g), t=F.some(q=>q.q===n.q)&&T.find(q=>q.q===f.q)||n, o=+(g-t.g+t.d-x).toFixed(6); if(!i||Math.abs(out[out.length-1][1]-o)>1e-5) out.push([i?x:-1e9,o]); }); return out; };
+  const tls=(p.timelines||[]).map(x=>{ const d=J(x.json), i=J(x.info)||{}; if(!d||typeof d!=='object') return null; d.rows=(Array.isArray(d.rows)?d.rows:[]).filter(r=>r&&typeof r==='object').map(r=>({...r,highlights:(Array.isArray(r.highlights)?r.highlights:[]).filter(Boolean)})); const id=upId(x.id||d.uuid||i.uuid); return {id,d,name:String(d.name||i.name||'Tijdlijn'),n:d.rows.reduce((a,r)=>a+r.highlights.length,0),main:id===upId(P.lastLoadedTimeline)}; }).filter(Boolean).sort((a,b)=>b.main-a.main||b.n-a.n);
+  const pls=(p.playlists||[]).map(x=>{ const d=J(x.json); return d&&Array.isArray(d.highlights)?{d:{...d,highlights:d.highlights.filter(Boolean)},name:String(d.name||x.name||'Playlist'),n:flat(d.highlights).length,maps:d.highlights.filter(h=>h&&h.type===1).length}:null; }).filter(Boolean);
+  const M=J(p.match)||{}, tm=k=>String((M[k]||{}).name||'').trim(), teams=M.isConfigured&&tm('homeTeam')&&tm('awayTeam')?[tm('homeTeam'),tm('awayTeam')]:[], has=c=>c.vids.some(v=>v.f), full=c=>has(c)&&c.vids.every(v=>v.f);
+  // alles op de klok van deze hoofdhoek; was = het nulpunt van een wedstrijd die al in de app staat
+  const on=(main,was)=>{ const c0=cams.find(c=>c.id===main), v0=c0&&c0.vids[0], base=was??(v0?v0.start-v0.trim:0), own=rule(main), r=x=>+x.toFixed(4), GG=Object.keys(G).map(q=>({q,d:G[q],g:G[q]})).sort((a,b)=>a.g-b.g);
+    const clock=k=>{ const l=steps(k?rule(k):GG.length?GG:[{q:'',d:0,g:0}],own).map(([x,o])=>[x,+(o-base).toFixed(6)]); return l.some(q=>q[1])?l:null; };
+    const parts=c=>{ const me=c.id===main, S=me?[[-1e9,0]]:steps(own,rule(c.id)), l=[]; if(me&&c.vids.length===1) return c.vids[0].f?[{f:c.vids[0].f}]:[];
+      c.vids.forEach((v,n)=>{ if(v.f) S.forEach(([x,o],i)=>{ const a=Math.max(me&&!n?v.start-v.trim:v.start,x+o,base+o), b=Math.min(v.start+v.len,(S[i+1]?S[i+1][0]:1e9)+o); if(b-a>.04) l.push({f:v.f,from:a-v.start+v.trim,len:b-a,at:a-o-base}); }); });
+      l.sort((a,b)=>a.at-b.at).forEach((q,i)=>{ if(l[i+1]) q.len=Math.min(q.len,l[i+1].at-q.at); }); const out=l.filter(q=>q.len>.04);
+      return out.length===1&&c.vids.length===1&&Math.abs(out[0].at-out[0].from)<.002?[{f:out[0].f}]:out.map(q=>({f:q.f,from:r(q.from),len:r(q.len),at:r(q.at)})); };
+    const angles=cams.map(c=>({id:c.id,title:c.title,parts:parts(c)})), mine=(angles.find(a=>a.id===main)||{parts:[]}).parts, z=mine[mine.length-1]; return {base,clock,angles,file:v0?v0.f:'',dur:z?z.len?r(z.at+z.len):v0.dur:0}; };
+  return {token:p.token,uuid:upId(P.uuid),name:String(p.name||'MyVA-project').replace(/(\.myvaproject)+$/i,''),cams,tls,pls,teams,has,full,best:(cams.find(full)||cams.find(has)||cams[0]||{id:''}).id,on}; }
+// rijen uit MyVA naast een codeblad leggen: [Tegenstander] in een knop mag van alles zijn, en zo vinden we meteen wie dat is
+const asRe=n=>new RegExp('^'+String(n).trim().split(/(\[[^\[\]]+\])/).map((x,i)=>i%2?'(.+)':x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('')+'$','i');
+function fitSheet(sheet,names){ const res=sheet.buttons.filter(b=>isRow(b)&&/\p{L}{3}/u.test(b.name.replace(/\[[^\[\]]+\]/g,''))).map(b=>({re:asRe(b.name),v:namesIn(b.name)})), vars={}; let n=0;
+  for(const x of names){ const q=res.find(r=>r.re.test(x)&&!r.v.length)||res.find(r=>r.re.test(x)); if(!q) continue; n++; if(q.v.length===1&&/tegenstander/i.test(q.v[0])){ const w=q.re.exec(x)[1].trim(), c=vars[q.v[0]]=vars[q.v[0]]||{}; if(!/^\[/.test(w)) c[w]=(c[w]||0)+1; } }
+  return {part:names.length?n/names.length:0,vars:Object.fromEntries(Object.entries(vars).map(([k,c])=>[k,(Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[''])[0]]).filter(q=>q[1]))}; }
+const waitBox=say=>{ const w=document.createElement('div'); w.className='dbusy film'; w.innerHTML=`<div><b>${esc(say)}</b></div>`; document.body.appendChild(w); return w; };
+async function pickProject(){ let w=null; try{ return await window.projectIO.pick(()=>{ w=w||waitBox('Project bekijken…'); }); }catch(e){ toast('Dit project openen is niet gelukt: '+(e.message||e)); return null; } finally{ if(w) w.remove(); } }
+async function openProject(){ const p=await pickProject(); if(p) return addProject(p); }
+// de video's van alle hoeken koppelen; ze blijven staan waar ze staan
+async function linkCams(m,token,angles,file){ m.angles=angles; let bad='';
+  for(const a of angles){ const k=camKey(m,a.id), own=a.id===m.angle; delete videoFiles[k]; if(!a.parts.length) continue;
+    try{ const f=await window.projectIO.bind(k,token,a.parts,own); if(own){ videoFiles[k]={url:URL.createObjectURL(f),name:file||f.name,size:f.size,file:f}; Object.assign(m,{stored:true,storedSize:f.size,videoName:file||f.name,videoSize:f.size,storeFailed:false}); delete m.dataOnly; } }catch(e){ console.error(e); if(own) bad=String(e.message||e); } }
+  picBad.clear(); await saveMatch(m); if(bad) toast('De video openen is niet gelukt: '+bad); return !bad; }
+const dropVideos=async m=>{ for(const a of m.angles||[]) if(a.id!==m.angle) await VStore.del(camKey(m,a.id)); await VStore.del(m.id); };
+// een wedstrijd uit een project zonder video, bijvoorbeeld op je andere iPad of na het verplaatsen: het project opnieuw aanwijzen
+async function relink(m){ const p=await pickProject(); if(!p) return false; let q; try{ q=readProject(p); }catch(e){ toast('Dit MyVA-project kan niet worden gelezen'); return false; } if(q.uuid!==m.proj.uuid){ toast('Dit is een ander project. Kies '+m.proj.name); return false; } const w=q.on(m.angle,m.proj.base); if(!w.angles.some(a=>a.id===m.angle&&a.parts.length)){ toast(`De video van ${camName(m,'')} zit niet in dit project`); return false; } return linkCams(m,p.token,w.angles,w.file); }
+// geeft true of false als het project gekozen is (of niet), en null als je liever een los videobestand kiest
+function askProject(m){ if(!m.proj||!window.projectIO) return Promise.resolve(null); const a=(m.angles||[]).find(x=>x.id===m.angle), one=!a||a.parts.length<2; return new Promise(res=>modal(`<h3>Kies het MyVA-project</h3><p>De app weet op deze iPad nog niet waar de video's van <b>${esc(m.name)}</b> staan. Kies het project <b>${esc(m.proj.name)}</b> in Bestanden, dan staan alle camerahoeken weer goed.</p><div class="actions"><button class="ghost" id="apjX">Annuleren</button>${one?'<button id="apjV">Los videobestand</button>':''}<button class="primary" id="apjP">Project kiezen</button></div>`,(w,close)=>{ $('#apjX',w).onclick=()=>{ close(); res(false); }; if(one) $('#apjV',w).onclick=()=>{ close(); res(null); }; $('#apjP',w).onclick=()=>{ close(); res(relink(m)); }; })); }
+async function addProject(p){ let q; try{ q=readProject(p); }catch(e){ console.error(e); return toast('Dit MyVA-project kan niet worden gelezen'); } if(!q.cams.length&&!q.tls.length&&!q.pls.length) return toast('In dit MyVA-project staat nog niets');
+  const old=S.matches.find(m=>m.proj&&q.uuid&&m.proj.uuid===q.uuid), some=q.tls.some(x=>x.n), G=n=>gb(n); let main=old?old.angle:q.best, name=q.name;
+  q.tls.forEach(x=>{ x.was=!!old&&Object.values(S.tls).some(t=>t.matchId===old.id&&t.src&&t.src.id===x.id); x.on=!x.was&&(x.n>0||!some&&x.main); x.names=[...new Set(x.d.rows.map(r=>String(r.name||'').trim()))].filter(n=>n&&!/^start$/i.test(n)); });
+  q.pls.forEach(x=>{ x.was=!!old&&playlistsOf(old.id).some(pl=>pl.uuid&&pl.uuid===x.d.uuid); x.on=!x.was; });
+  const names=[...new Set(q.tls.filter(x=>x.on).flatMap(x=>x.names))], top=S.sheets.map(h=>[fitSheet(h,names).part,h]).sort((a,b)=>b[0]-a[0])[0]; let pad=top&&top[0]>=.25?top[1].id:names.length||!S.sheets[0]?'':S.sheets[0].id;
+  const camInfo=c=>!q.has(c)?'Video niet gevonden in dit project':[fmt(c.vids.reduce((n,v)=>n+(v.dur?v.len:0),0)),c.vids.length>1?c.vids.length+' delen':'',G([...new Map(c.vids.map(v=>[v.f,v.size])).values()].reduce((a,b)=>a+b,0)),q.full(c)?'':'niet alle delen gevonden'].filter(Boolean).join(', ');
+  const box=(k,i,x,say)=>`<label style="display:flex;gap:12px;align-items:flex-start;padding:7px 0"><input type="checkbox" data-pj="${k}${i}" ${x.on?'checked':''} style="width:22px;height:22px;flex:none;margin:1px 0 0"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(x.name)}</b> <span class="muted small">${esc(say)}</span>${x.was?'<br><span class="small" style="color:#ffd977">Staat al in de app</span>':''}</span></label>`;
+  const ok=await new Promise(res=>modal(`<h3>${old?'MyVA-project bijwerken':'MyVA-project toevoegen'}</h3><p class="muted small">${old?`Dit project staat al in de app als <b>${esc(old.name)}</b>. Wat nieuw is, kun je erbij zetten. De video's worden opnieuw gekoppeld.`:'Alles komt in één wedstrijd en loopt meteen gelijk. De video\'s blijven staan waar ze staan, en aan het project zelf verandert niets.'}</p>
+    ${old?'':`<input type="text" id="pjN" value="${esc(name)}" style="width:100%" aria-label="Naam van de wedstrijd">${q.teams.length?`<p class="small" style="margin:8px 0 0">Ploegen: ${q.teams.map(esc).join(' en ')}</p>`:''}`}
+    <div class="rhead">Camerahoeken</div><div class="card">${q.cams.map((c,i)=>`<label style="display:flex;gap:12px;align-items:center;padding:7px 0;${q.has(c)?'':'opacity:.6'}"><input type="radio" name="pjA" value="${i}" ${c.id===main&&q.has(c)?'checked':''} ${q.has(c)&&!old?'':'disabled'} style="width:22px;height:22px;flex:none;margin:0"><span><b>${esc(c.title)}</b> <span class="muted small">${esc(camInfo(c))}</span></span></label>`).join('')||'<span class="muted small">Geen camerahoeken in dit project.</span>'}<p class="muted small" style="margin:6px 0 0">${q.cams.some(q.has)?q.cams.filter(q.has).length>1?'Het bolletje is de hoek waar je mee begint. De andere hoeken kies je straks bij het beeld.':'':'Er zit geen video in dit project. De clips en cijfers komen er wel in; de video koppel je later.'}</p></div>
+    ${q.tls.length?`<div class="rhead">Tijdlijnen</div><div class="card">${q.tls.map((x,i)=>box('t',i,x,x.n?`${many(x.d.rows.length,'rij','rijen')}, ${many(x.n,'clip','clips')}`:'nog leeg')).join('')}</div>`:''}
+    ${q.pls.length?`<div class="rhead">Playlists</div><div class="card">${q.pls.map((x,i)=>box('p',i,x,[x.n?many(x.n,'clip','clips'):'nog geen clips',x.maps?many(x.maps,'map','mappen'):''].filter(Boolean).join(', '))).join('')}</div>`:''}
+    ${q.tls.length||!old?`<div class="row" style="margin-top:14px;flex-wrap:nowrap"><span class="small">Codeblad om mee verder te coderen</span><select id="pjS" class="small" style="flex:1;min-width:0">${[...S.sheets.map(h=>[h.id,h.name]),['','Geen codeblad']].map(([v,t])=>`<option value="${v}" ${v===pad?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`:''}
+    <div class="actions" style="position:sticky;bottom:-20px;margin-bottom:-20px;padding:12px 0 20px;background:var(--panel)"><button class="ghost" id="pjX">Annuleren</button><button class="primary" id="pjOk">${old?'Bijwerken':'Toevoegen'}</button></div>`,(w,close)=>{
+      w.querySelectorAll('[name="pjA"]').forEach(b=>b.onchange=()=>{ main=q.cams[+b.value].id; }); w.querySelectorAll('[data-pj]').forEach(b=>b.onchange=()=>{ const k=b.dataset.pj; (k[0]==='t'?q.tls:q.pls)[+k.slice(1)].on=b.checked; });
+      $('#pjX',w).onclick=()=>{ close(); res(false); }; $('#pjOk',w).onclick=()=>{ if($('#pjN',w)) name=$('#pjN',w).value.trim()||q.name; if($('#pjS',w)) pad=$('#pjS',w).value; close(); res(true); }; }));
+  if(!ok) return; const wait=waitBox(old?'Project bijwerken…':'Project toevoegen…'); let m=old, loose=0, nt=0, np=0;
+  try{ const on=q.on(main,old?old.proj.base:undefined), clock=on.clock(''), sheet=S.sheets.find(h=>h.id===pad)||null, back=(l,f)=>l?l.map(([x,o],i)=>[i?x+o:-1e9,-o]):undefined;
+    if(!m){ m={id:shortId(),name,videoName:on.file,videoSize:0,duration:on.dur,created:Date.now(),lastPos:0,dataOnly:true,proj:{uuid:q.uuid,name:q.name,base:on.base},angle:main,angles:on.angles}; if(clock) m.clock=back(clock); if(q.teams.length) m.teams=sameClub(q.teams[1],S.settings.team1)?[q.teams[1],q.teams[0]]:q.teams.slice(); S.matches.unshift(m); }
+    const opp=q.teams.length&&S.settings.team1&&q.teams.some(x=>sameClub(x,S.settings.team1))?q.teams.find(x=>!sameClub(x,S.settings.team1)):'';
+    // de tijdlijn waar je in MyVA mee bezig was als laatste: die staat dan bovenaan
+    for(const x of q.tls.filter(x=>x.on).reverse()){ const c=on.clock(x.id), fit=sheet?fitSheet(sheet,x.names):null, sh=sheet&&(fit.part>0||x.main||!x.n)?JSON.parse(JSON.stringify(sheet)):null, vars=sh?{...fit.vars}:{}; if(sh){ varsOf(sh).filter(k=>/tegenstander/i.test(k)&&!vars[k]&&opp).forEach(k=>{ vars[k]=opp; }); if(Object.keys(vars).length) useVars(sh,vars); }
+      const was=x.d.rows.flatMap(r=>r.highlights.map(h=>+h.start||0)), d=c?{...x.d,rows:x.d.rows.map(r=>({...r,highlights:r.highlights.map(h=>{ const o=offAt(c,+h.start||0); return {...h,start:inClock(+h.start||0,o),end:inClock(+h.end||0,o)}; })}))}:x.d, t=timelineFromMyVA(d,m,sh); t.src.file=q.name; t.src.id=x.id; if(Object.keys(vars).length) t.vars=vars;
+      if(c){ t.clock=back(c); t.moments.forEach((mo,i)=>{ const o=offAt(c,was[i]); if(Math.abs(offAt(t.clock,mo.s)+o)>1e-5) mo.ck=-o; }); } S.tls[t.id]=t; await saveTl(t); if(x.main||!pickedTl[m.id]||!old) pickedTl[m.id]=t.id; nt++; }
+    if(!old&&!tlsOf(m.id).length) await saveTl(newTimeline(m,sheet||{id:shortId(),name:'Geen codeblad',buttons:[],labels:[]}));
+    for(const x of q.pls.filter(x=>x.on)){ const r=await playlistFromMyVA(x.d,m,x.name,clock); loose+=r.loose; np++; } if(!old) await applyTemplates(m);
+    if(m.dataOnly) m.duration=Math.max(m.duration||0,...[...tlsOf(m.id),...looseOf(m.id)].flatMap(t=>t.moments.map(x=>x.e))); await saveMatch(m); await linkCams(m,q.token,on.angles,on.file);
+  }catch(e){ console.error(e); toast('Niet alles is gelukt: '+(e.message||e)); } finally{ wait.remove(); }
+  go('match',m.id); const l=[nt&&many(nt,'tijdlijn','tijdlijnen'),np&&many(np,'playlist','playlists'),camsOf(m).length&&camsOf(m).length+' camerahoeken'].filter(Boolean); toast((old?'Bijgewerkt':'Toegevoegd')+(l.length?': '+l.join(', '):'')); return m; }
 async function openMyVAProject(){
   const f=await pickFile($('#fileJson')); if(!f) return;
   const text=await f.text(); if(await maybeBackup(text)) return;
@@ -991,7 +1071,7 @@ async function drawPic(v,s){
   if(s.d){ await drawingReady(s.d); clock=.35; const full=boardAlpha(s.d,false,null); if(full<1) paintStrokes(g,s.d.strokes,R,maskOf(s.d)); paintMini(g,s.d,R,false,full); }
   return c.toDataURL('image/jpeg',.8); }
 // hetzelfde beeld buiten het scherm om, voor de pdf; null als de video er niet is
-async function picSrc(s){ const sig=s.t.toFixed(2)+drawSig(s.d), old=await Pics.get(s.key); if(old&&old.sig===sig) return old.src; const u=await s.src(); if(!u) return old?old.src:null;
+async function picSrc(s){ const sig=s.t.toFixed(2)+drawSig(s.d)+(s.a||''), old=await Pics.get(s.key); if(old&&old.sig===sig) return old.src; const u=await s.src(); if(!u) return old?old.src:null;
   const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto';
   try{ await new Promise((yes,no)=>{ v.addEventListener('canplay',yes,{once:true}); v.onerror=()=>no(new Error('video')); setTimeout(v.onerror,9000); v.src=u; }); const src=await drawPic(v,s); await Pics.put(s.key,{sig,src}); return src; }catch(e){ return old?old.src:null; } finally{ v.onerror=null; v.removeAttribute('src'); v.load(); } }
 const picWait=()=>document.body.classList.contains('playing')||view.name==='code'||filming||DR.on||document.querySelector('#field');
@@ -1000,7 +1080,7 @@ async function picWork(){ if(picBusy) return; picBusy=true; let v=null, now='';
   const open=u=>u===now?null:new Promise((yes,no)=>{ shut(); v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; now=u; const bad=()=>no(new Error('video')); v.addEventListener('canplay',yes,{once:true}); v.onerror=bad; setTimeout(bad,9000); v.src=u; });
   while(picQueue.length){ const el=picQueue.shift(), s=picSpecs[+el.dataset.th]; if(!el.isConnected||!s) continue;
     const show=x=>{ el.style.backgroundImage=`url("${x}")`; el.classList.remove('leeg'); };
-    try{ const sig=s.t.toFixed(2)+drawSig(s.d), old=await Pics.get(s.key); if(old){ show(old.src); if(old.sig===sig) continue; }
+    try{ const sig=s.t.toFixed(2)+drawSig(s.d)+(s.a||''), old=await Pics.get(s.key); if(old){ show(old.src); if(old.sig===sig) continue; }
       if(picWait()){ shut(); picQueue=[]; break; } // eerst de speler of het coderen; daarna wordt het scherm opnieuw getekend
       const u=await s.src(); if(!u||picBad.has(u)){ if(!old) el.classList.add('leeg'); continue; }
       try{ await open(u); }catch(e){ picBad.add(u); shut(); if(!old) el.classList.add('leeg'); continue; }
@@ -1020,16 +1100,16 @@ const lastUsed=m=>Math.max(m.created||0,...tlsOf(m.id).map(t=>t.changed||t.creat
 const pickedTl={}, mainTl=m=>{ const l=tlsOf(m.id); return l.find(t=>t.id===pickedTl[m.id])||l.slice().sort((a,b)=>(b.changed||b.created||0)-(a.changed||a.created||0))[0]||null; };
 const coded=t=>t?t.moments.filter(x=>x.b!=='__start'):[];
 const matchPic=(m,inner,big)=>pic({key:m.id+'|w',t:m.lastPos||Math.min(60,(m.duration||0)/4),src:()=>videoUrlOf(m)},inner,big);
-const drawnIn=(t,a,b)=>t&&drawingsOf(t).find(d=>d.t>=a-.05&&d.t<=b&&(d.strokes.length||d.board&&d.board.show))||null;
+const drawnIn=(t,a,b,ang)=>{ const l=t?drawingsOf(t).filter(d=>d.t>=a-.05&&d.t<=b&&(d.strokes.length||d.board&&d.board.show)):[]; return l.find(d=>(d.a||'')===(ang||''))||l[0]||null; };
 const dots=(attr)=>`<button class="dots" ${attr} aria-label="Meer">···</button>`;
 const inSecs=n=>Math.max(1,Math.round(n))+' s';
 function momentTile(t,m,mo,withRow){ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, d=drawnIn(t,mo.s,mo.e), c=(mo.c||'').trim();
-  return `<div class="tile" data-mo="${mo.uuid}">${pic({key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,src:()=>videoUrlOf(m)},`${d?'<u>✎</u>':''}<em>${inSecs(mo.e-mo.s)}</em>`)}
+  return `<div class="tile" data-mo="${mo.uuid}">${pic({key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,a:d&&d.a,src:()=>videoUrlOf(m,d&&d.a)},`${d?'<u>✎</u>':''}<em>${inSecs(mo.e-mo.s)}</em>`)}
     <div class="tn">${withRow?`<span class="dot" style="flex:none;border-radius:50%;background:${b.color}"></span>`:''}<span>${esc(c||(withRow?b.name:timeIn(m,mo)))}</span>${dots(`data-mom="${mo.uuid}"`)}</div><div class="ts">${esc([withRow==='all'?m.name:'',c||withRow?timeIn(m,mo):'',(mo.l||[]).join(', ')].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>`; }
 async function playMoments(m,t,list,at,title,draw,present){ if(!list.length) return toast('Geen clips om af te spelen'); const src=await videoUrlOf(m); if(!src) return needVideo(m,()=>playMoments(m,t,list,at,title,draw,present)); const sorted=list.slice().sort((a,c)=>a.s-c.s);
   openClipList(clipsOfMoments(t,sorted),Math.max(0,sorted.indexOf(at)),{src,title,draw,present,onGo:c=>{ t.jumpTo=c.m; go('code',t.id); }}); }
 // de app weet niet waar de video is: hier meteen kiezen
-async function needVideo(m,then){ if(unlinked(m)) return linkVideo(m); if(!await ask('Kies de video',`De app weet nog niet waar de video van <b>${esc(m.name)}</b> staat${m.videoName?': '+esc(m.videoName):'. Kies de mp4 van dezelfde camerahoek als in MyVA.'}`,'Video kiezen')) return; const f=await pickFile($('#fileVideo')); if(!f) return; let meta; try{ meta=await videoMeta(f); }catch(e){ return toast(e.message); }
+async function needVideo(m,then){ if(unlinked(m)) return linkVideo(m); { const r=await askProject(m); if(r!==null){ if(r){ render(); if(then) then(); } return; } } if(!await ask('Kies de video',`De app weet nog niet waar de video van <b>${esc(m.name)}</b> staat${m.videoName?': '+esc(m.videoName):'. Kies de mp4 van dezelfde camerahoek als in MyVA.'}`,'Video kiezen')) return; const f=await pickFile($('#fileVideo')); if(!f) return; let meta; try{ meta=await videoMeta(f); }catch(e){ return toast(e.message); }
   if(m.dataOnly){ if(!await firstVideo(m,f,meta)){ URL.revokeObjectURL(meta.url); return; } }
   else if((f.name!==m.videoName||m.duration&&Math.abs(meta.duration-m.duration)>=.5)&&!await ask('Is dit dezelfde video?',`Je koos <b>${esc(f.name)}</b> (${fmt(meta.duration)}). Bij deze wedstrijd hoort ${esc(m.videoName)} (${fmt(m.duration)}). Bij een andere video kloppen de tijden niet.`,'Toch gebruiken',true)){ URL.revokeObjectURL(meta.url); return; }
   videoFiles[m.id]={url:meta.url,name:f.name,size:f.size,file:f}; if(S.settings.keepVideo&&!m.stored) storeVideo(m,f); render(); if(then) then(); }
@@ -1049,14 +1129,14 @@ function renderHome(){ picSpecs=[]; const [m,...rest]=byUse(), t=m&&mainTl(m), n
     ${rest.length?`<div class="rhead">Eerdere wedstrijden</div><div class="hrow big" data-g="eerder">${rest.map(x=>{ const y=mainTl(x); return `<div class="tile" data-m="${x.id}">${matchPic(x)}<div class="tn"><span><b>${esc(x.name)}</b></span></div><div class="ts">${dayOf(x)}, ${many(coded(y).length,'clip','clips')}</div></div>`; }).join('')}</div>`:''}`
     :`<div class="hero" style="min-height:70vh"><div class="pic leeg"></div>${tools}<div class="bot"><div><h1>Welkom</h1><p style="max-width:520px">Nog geen wedstrijden. Tik op Nieuwe wedstrijd en kies de video uit Bestanden. Onder ··· open je een tijdlijn uit MyVA, een standalone playlist of een back-up.</p></div></div></div>`;
   $('#newMatch').onclick=newMatch; $('#newLive').onclick=newLive; if($('#bkHome')) $('#bkHome').onclick=backupAll;
-  $('#homeMore').onclick=e=>popMenu(e.currentTarget,[['addFiles','Bestanden toevoegen',async()=>addFiles(await pickMany())],['openMyVA','MyVA-tijdlijn openen',openMyVAProject],['openSolo','Standalone playlist openen',openSolo],['bkAll','Back-up van alles maken',backupAll],['restoreHome','Back-up terugzetten',restoreBackup]]);
+  $('#homeMore').onclick=e=>popMenu(e.currentTarget,[['addFiles','Bestanden toevoegen',async()=>addFiles(await pickMany())],window.projectIO&&['openProj','MyVA-project toevoegen',openProject],['openMyVA','MyVA-tijdlijn openen',openMyVAProject],['openSolo','Standalone playlist openen',openSolo],['bkAll','Back-up van alles maken',backupAll],['restoreHome','Back-up terugzetten',restoreBackup]]);
   document.querySelectorAll('#app [data-m]').forEach(c=>c.onclick=()=>go('match',c.dataset.m)); document.querySelectorAll('#app [data-code]').forEach(c=>c.onclick=()=>go('code',c.dataset.code)); }
 
 /* ---------- Alle playlists ---------- */
 const plSecs=pl=>allClips(pl).reduce((n,c)=>n+clipLen(c,clipMoment(c).t),0), plInfo=pl=>{ const n=allClips(pl).length; return n?many(n,'clip','clips')+', '+fmt(plSecs(pl)):'Nog leeg'; };
 const picKeyOf=(pl,c)=>(pl.solo?'pl-'+pl.id:pl.matchId)+'|'+(pl.solo?c.uuid||c.m:c.m||c.uuid);
-function clipPic(pl,c,inner,big){ if(c.anim) return animPic(c.anim,inner); const m=S.matches.find(x=>x.id===pl.matchId), {t}=clipMoment(c), d=drawnIn(t,c.start,c.end);
-  return pic({key:picKeyOf(pl,c),t:d?d.t:c.start+(c.end-c.start)*.4,d,src:async()=>pl.solo?(await soloSrc(pl))(c):m?videoUrlOf(m):null},inner,big); }
+function clipPic(pl,c,inner,big){ if(c.anim) return animPic(c.anim,inner); const m=S.matches.find(x=>x.id===pl.matchId), {t}=clipMoment(c), d=drawnIn(t,c.start,c.end,c.a), a=d?d.a:c.a;
+  return pic({key:picKeyOf(pl,c),t:d?d.t:c.start+(c.end-c.start)*.4,d,a,src:async()=>pl.solo?(await soloSrc(pl))(c):m?await videoUrlOf(m,a)||(d?null:videoUrlOf(m)):null},inner,big); }
 const plPic=pl=>{ const c=allClips(pl)[0]; return c?clipPic(pl,c):'<div class="pic leeg"></div>'; };
 let listQ='';
 function renderLists(){ picSpecs=[]; const has=byUse().map(m=>[m,playlistsOf(m.id)]).filter(x=>x[1].length);
@@ -1114,7 +1194,7 @@ function repData(m,t,only){ const K=kicksOf(m,t), Q=K.length>2?8:6, list=coded(t
 // vergelijken: seconden per fase (op naam) van een andere wedstrijd, of het gemiddelde van de laatste 5 andere
 function repCompare(m){ if(!RP.cmp||RP.cmp===m.id) return null; const l=RP.cmp==='avg'?byDate().filter(x=>x!==m).slice(0,5):S.matches.filter(x=>x.id===RP.cmp); if(!l.length) return null; const sum=new Map();
   l.forEach(x=>repData(x,mainTl(x)).phases.forEach(r=>{ const k=normName(r.b.name); sum.set(k,(sum.get(k)||0)+r.secs/l.length); })); return {name:RP.cmp==='avg'?(l.length===1?l[0].name:`Gemiddelde van ${l.length} andere`):l[0].name,of:r=>sum.get(normName(r.b.name))||0}; }
-const repSpec=(m,it)=>{ for(const t of tlsOf(m.id)){ const mo=t.moments.find(x=>x.uuid===it.mo); if(mo){ const d=drawnIn(t,mo.s,mo.e), b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}; return {t,mo,b,title:b.name+', '+timeIn(m,mo),sub:(mo.l||[]).join(', '),spec:{key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,src:()=>videoUrlOf(m)}}; } } return null; };
+const repSpec=(m,it)=>{ for(const t of tlsOf(m.id)){ const mo=t.moments.find(x=>x.uuid===it.mo); if(mo){ const d=drawnIn(t,mo.s,mo.e), b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}; return {t,mo,b,title:b.name+', '+timeIn(m,mo),sub:(mo.l||[]).join(', '),spec:{key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,a:d&&d.a,src:()=>videoUrlOf(m,d&&d.a)}}; } } return null; };
 const repItems=m=>repOf(m).items.map(it=>it.an?S.anims[it.an]&&{it,an:S.anims[it.an],title:S.anims[it.an].name,sub:'2D-animatie'}:(x=>x&&{it,...x})(repSpec(m,it))).filter(Boolean);
 const repNote=x=>x.it.note!==undefined?x.it.note:x.mo&&x.mo.c||'';
 async function inReport(m,mo){ const R=repOf(m), i=R.items.findIndex(x=>x.mo===mo.uuid); if(i<0) R.items.push({mo:mo.uuid}); else R.items.splice(i,1); await saveMatch(m); toast(i<0?'Staat in het rapport':'Uit het rapport gehaald'); if(view.name==='reports') render(); }
@@ -1149,7 +1229,7 @@ function teamPair(names){ const own=new Set(names.map(normName)), by=new Map(); 
   const l=[...by].filter(x=>x[1].size>2); let best=null, top=2; for(let i=0;i<l.length;i++) for(let j=i+1;j<l.length;j++){ let n=0; l[i][1].forEach(k=>{ if(l[j][1].has(k)) n++; }); if(n>top){ top=n; best=[l[i][0],l[j][0]]; } } return best; }
 // datum en teams uit de naam van de wedstrijd, zoals "20261210 Aarhus - FC Twente"
 function nameDate(n){ const ok=(y,m,d)=>{ const x=new Date(Date.UTC(+y,+m-1,+d)); return x.getUTCMonth()===+m-1&&x.getUTCDate()===+d?`${y}-${m}-${d}`:''; }, a=/(?:^|\D)(20\d\d)([-_.]?)(\d\d)\2(\d\d)(?!\d)/.exec(n||''), b=/(?:^|\D)(\d\d)[-_.](\d\d)[-_.](20\d\d)(?!\d)/.exec(n||''); return a&&ok(a[1],a[3],a[4])||b&&ok(b[3],b[2],b[1])||''; }
-function nameTeams(n){ const p=String(n||'').replace(/\.(mp4|mov|m4v|webm)$/i,'').replace(/(20\d\d)[-_.]?\d\d[-_.]?\d\d|\d\d[-_.]\d\d[-_.]20\d\d/g,' ').split(/\s+[-–]\s+/).map(x=>x.replace(/\s+v\d+$/i,'').replace(/\(.*?\)/g,'').trim()).filter(Boolean), l=p.slice(-2); return l.length===2&&l.every(x=>/^\p{L}/u.test(x)&&x.length<31)&&normName(l[0])!==normName(l[1])?l:[]; }
+function nameTeams(n){ const p=String(n||'').replace(/\.(mp4|mov|m4v|webm)$/i,'').replace(/(20\d\d)[-_.]?\d\d[-_.]?\d\d|\d\d[-_.]\d\d[-_.]20\d\d/g,' ').split(/\s+(?:[-–]|vs\.?)\s+/i).map(x=>x.replace(/\s+v\d+$/i,'').replace(/\(.*?\)/g,'').trim()).filter(Boolean), l=p.slice(-2); return l.length===2&&l.every(x=>/^\p{L}/u.test(x)&&x.length<31)&&normName(l[0])!==normName(l[1])?l:[]; }
 const dateOf=m=>m.info&&m.info.date||nameDate(m.name), clubKey=x=>normName(x||'').replace(/^(fc|sc|sv|vv)\s+|\s+(fc|sc|sv|vv)$/g,''), sameClub=(a,b)=>!!a&&!!b&&clubKey(a)===clubKey(b), noTeam=x=>/^Team [12]$/.test(x), oppOf=m=>{ const n=teamsOf(m,mainTl(m)).names[1]; return noTeam(n)?'':n; };
 // de uitslag: zelf ingevuld, anders geteld op de knoppen Doelpunt van beide teams
 function goalsOf(m){ const t=mainTl(m); if(!t) return ''; const T=teamsOf(m,t), n={}; rowsOf(t).forEach(b=>{ const c=T.canon(b.name), w=T_ANY.exec(c); if(w&&/^(doelpunt|doelpunten|goal|goals)$/i.test(tBare(c))) n[w[1]]=(n[w[1]]||0)+coded(t).filter(x=>x.b===b.id).length; }); return n[1]===undefined||n[2]===undefined||!(n[1]+n[2])?'':awayFirst(m,T)?n[2]+'-'+n[1]:n[1]+'-'+n[2]; }
@@ -1561,7 +1641,7 @@ function renderMatch(){
     ${tls.length>1?`<div class="chips" style="margin-top:16px"><span class="muted small">Tijdlijn</span>${tls.map(x=>`<button class="small flt-chip${x===t?' on':''}" data-tl="${x.id}">${esc(tlName(x,m))}</button>`).join('')}</div>`:''}
     <div class="rhead">Playlists</div><div class="hrow" data-g="pls">${pls.map(pl=>`<div class="plc" data-pl="${pl.id}">${plPic(pl)}<div><b>${esc(pl.name)}</b><span class="muted small">${plInfo(pl)}</span></div></div>`).join('')}<button class="plus" id="newPl" aria-label="Nieuwe playlist">＋</button></div>
     ${rows.map(b=>{ const l=t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s); return `<div class="rhead"><span class="dot" style="background:${b.color}"></span>${esc(b.name)} <span class="n">${l.length}</span><span class="spacer"></span><button class="small" data-rowp="${b.id}">▶︎ Speel rij</button></div><div class="hrow" data-g="${esc(b.id)}">${l.map(mo=>momentTile(t,m,mo)).join('')}</div>`; }).join('')||(t?'<p class="muted">Nog geen clips. Tik op Coderen om te beginnen.</p>':'')}
-    <div class="rhead">Video</div>${unlinked(m)?'<div class="card">Live gecodeerd, nog zonder video. Koppel de video als je hem hebt: je wijst per helft de aftrap aan en alle clips schuiven naar de juiste tijd.</div>':m.dataOnly?'<div class="card">Alleen de tijdlijn, zonder video. De cijfers tellen mee in je rapporten. Koppel de video om clips te bekijken of verder te coderen.</div>':`<div class="card" id="storeInfo">${storeInfoHtml(m)}</div>`}<p class="muted small">${m.videoName?esc(m.videoName)+' · '+fmt(m.duration)+' · ':''}${t?`${t.src?'Tijdlijn uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)}`:''}</p>`;
+    <div class="rhead">Video</div>${unlinked(m)?'<div class="card">Live gecodeerd, nog zonder video. Koppel de video als je hem hebt: je wijst per helft de aftrap aan en alle clips schuiven naar de juiste tijd.</div>':m.dataOnly?'<div class="card">Alleen de tijdlijn, zonder video. De cijfers tellen mee in je rapporten. Koppel de video om clips te bekijken of verder te coderen.</div>':`<div class="card" id="storeInfo">${storeInfoHtml(m)}</div>`}<p class="muted small">${m.videoName?esc(m.videoName)+' · '+fmt(m.duration)+' · ':''}${camsOf(m).length?'Camerahoeken: '+esc(camsOf(m).map(a=>a.title).join(', '))+' · ':''}${t?`${t.src?'Tijdlijn uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)}`:''}</p>`;
   const make=async()=>{ if(await addTl(m)) render(); };
   bindMoments(m,(mo,x)=>x.moments.filter(y=>y.b===mo.b),m.name); bindStoreInfo(m); $('#back').onclick=()=>go('home'); if($('#newTl')) $('#newTl').onclick=make; if($('#toRep')) $('#toRep').onclick=()=>{ Object.assign(RP,{m:m.id,mode:'match'}); go('reports'); }; if($('#bkNow')) $('#bkNow').onclick=backupAll; $('#newPl').onclick=()=>makePl(m);
   document.querySelectorAll('#app [data-code]').forEach(b=>b.onclick=()=>go('code',b.dataset.code)); document.querySelectorAll('#app [data-pl]').forEach(c=>c.onclick=()=>go('playlist',c.dataset.pl)); document.querySelectorAll('#app [data-tl]').forEach(b=>b.onclick=()=>{ pickedTl[m.id]=b.dataset.tl; render(); });
@@ -1571,7 +1651,7 @@ function renderMatch(){
     tplsOf().some(tp=>!pls.some(pl=>pl.name===tp.name))&&['addTpl','Vaste playlists toevoegen',async()=>{ const x=await applyTemplates(m); toast(x+' vaste playlist'+(x===1?'':'s')+' toegevoegd'); render(); }],['backup','Back-up van deze wedstrijd',()=>backupMatch(m)],
     t&&['mi-deltl','Tijdlijn verwijderen',async()=>{ if(!await ask('Tijdlijn verwijderen?',`${esc(tlName(t,m))} met ${t.moments.length} momenten wordt verwijderd.`,'Verwijder',true)) return; delete S.tls[t.id]; await DB.del('tl:'+t.id); render(); },true],
     ['delM','Wedstrijd verwijderen',async()=>{ if(!await ask('Wedstrijd verwijderen?',`Alle tijdlijnen en playlists van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`,'Verwijder',true)) return;
-      for(const x of tlsOf(m.id)){ delete S.tls[x.id]; await DB.del('tl:'+x.id); } for(const pl of playlistsOf(m.id)){ delete S.pls[pl.id]; await DB.del('pl:'+pl.id); } await VStore.del(m.id); Pics.drop(m.id); S.matches=S.matches.filter(x=>x!==m); await DB.del('match:'+m.id); go('home'); },true]]);
+      for(const x of tlsOf(m.id)){ delete S.tls[x.id]; await DB.del('tl:'+x.id); } for(const pl of playlistsOf(m.id)){ delete S.pls[pl.id]; await DB.del('pl:'+pl.id); await dropLoose(pl.id); } await dropVideos(m); Pics.drop(m.id); S.matches=S.matches.filter(x=>x!==m); await DB.del('match:'+m.id); go('home'); },true]]);
 }
 
 /* ---------- Wedstrijdgegevens ---------- */
@@ -2037,7 +2117,7 @@ function buildExport(t, m){
   const rows = rowsOf(t).filter(b=> b.id==='__start' ? (t.startKeep||used(b.id)) : (!t.src || b.x || b.fromMyVA || used(b.id))).map(b=>Object.assign({},
     b.id==='__start' ? (t.startX||{}) : (b.x||{}), {
     highlights: t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s).map(x=>{
-      const h=Object.assign({}, x.x||{}, {uuid:x.uuid, start:x.s, end:x.e});
+      const k=x.ck??offAt(t.clock,x.s), h=Object.assign({}, x.x||{}, {uuid:x.uuid, start:inClock(x.s,k), end:inClock(x.e,k)});
       if (x.l && x.l.length) h.events = x.l.map(name=>(x.ev&&x.ev[name])||{name});
       if (x.c && x.c.trim()) h.comment = x.c.trim();
       return h; }),
@@ -2064,7 +2144,7 @@ async function exportTl(t){
   if (await shareOrDownload(name, JSON.stringify(buildExport(t,m)))) toast('Export klaar: '+name);
 }
 async function backupMatch(m){
-  const data={type:'analyse-app-backup', v:1, app:APP_VERSION, made:new Date().toISOString(), match:m, timelines:tlsOf(m.id), playlists:playlistsOf(m.id)};
+  const data={type:'analyse-app-backup', v:1, app:APP_VERSION, made:new Date().toISOString(), match:m, timelines:[...tlsOf(m.id),...looseOf(m.id)], playlists:playlistsOf(m.id)};
   const d=new Date(); const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   if(await shareOrDownload(baseName(m.videoName||m.name)+' back-up '+stamp+'.json', JSON.stringify(data))){
     m.backupAt=Date.now(); await saveMatch(m); toast('Back-up gemaakt. Terugzetten doe je op het beginscherm met Back-up terugzetten.'); if(view.name==='match') render(); }
@@ -2118,7 +2198,7 @@ async function restoreBackupData(d){
   if(!d || d.type!=='analyse-app-backup'||!d.match) return toast('Dit bestand is geen back-up van deze app');
   const exists=S.matches.find(x=>x.id===d.match.id);
   if(exists && !await ask('Wedstrijd bestaat al', `${esc(exists.name)} staat al in de app. Vervangen door de back-up?`, 'Vervangen', true)) return;
-  if(exists){ for(const t of tlsOf(exists.id)){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } S.matches=S.matches.filter(x=>x!==exists); }
+  if(exists){ for(const t of [...tlsOf(exists.id),...looseOf(exists.id)]){ delete S.tls[t.id]; await DB.del('tl:'+t.id); } S.matches=S.matches.filter(x=>x!==exists); }
   S.matches.unshift(d.match); await saveMatch(d.match);
   for(const t of d.timelines){ S.tls[t.id]=t; await saveTl(t); }
   for(const pl of (d.playlists||[])){ S.pls[pl.id]=pl; await savePl(pl); }
@@ -2193,8 +2273,9 @@ function storeInfoHtml(m){
 }
 function bindStoreInfo(m){
   const d=$('#vDel'); if(d) d.onclick=async()=>{ if(!await ask('Video uit de app verwijderen?','Je codering blijft bewaard. Daarna kies je de video weer uit Bestanden.','Verwijder',true)) return;
-    await VStore.del(m.id); m.stored=false; m.storedSize=0; await saveMatch(m); if(videoFiles[m.id]&&videoFiles[m.id].fromStore){ URL.revokeObjectURL(videoFiles[m.id].url); delete videoFiles[m.id]; } refreshStoreInfo(); };
+    await dropVideos(m); for(const a of m.angles||[]) if(a.id!==m.angle) delete videoFiles[camKey(m,a.id)]; if(m.proj) delete videoFiles[m.id]; m.stored=false; m.storedSize=0; await saveMatch(m); if(videoFiles[m.id]&&videoFiles[m.id].fromStore){ URL.revokeObjectURL(videoFiles[m.id].url); delete videoFiles[m.id]; } refreshStoreInfo(); };
   const k=$('#vKeep'); if(k) k.onclick=async()=>{
+    const r=await askProject(m); if(r!==null){ if(r) render(); return; }
     let f=videoFiles[m.id]&&videoFiles[m.id].file;
     if(!f){ f=await pickFile($('#fileVideo')); if(!f) return;
       if(f.name!==m.videoName && !await ask('Is dit dezelfde video?',`De naam is anders (<b>${esc(f.name)}</b>).`,'Toch bewaren',true)) return; }
@@ -2215,7 +2296,7 @@ function startCoder(tlId){
       return; }
     return askVideo(m, t);
   }
-  C={t, m, rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff&&!Object.keys(t.open).length, zoom:{s:1,x:0,y:0}};
+  C={t, m, a:'', rate:1, pedal:false, selected:null, pps:6, scrollY:0, idleT:0, lastSave:0, hidePad:!t.sheet.buttons.length||!!S.settings.padOff&&!Object.keys(t.open).length, zoom:{s:1,x:0,y:0}};
   $('#title').textContent = tlName(t,m);
   if (vid.src !== videoFiles[m.id].url) vid.src = videoFiles[m.id].url;
   const seek=()=>{ vid.currentTime = Math.min(m.lastPos||0, (vid.duration||1e9)-0.1); if(C&&C.m===m) C.placed=true; }; // pas daarna de plek bewaren, anders wordt 'Gebleven op' 0 terwijl de video nog laadt
@@ -2223,7 +2304,7 @@ function startCoder(tlId){
   vid.playbackRate=1; $('#rateSel').value='1';
   document.documentElement.style.setProperty('--pad-opacity', S.settings.padOpacity);
   $('#opacity').value=S.settings.padOpacity;
-  preload(t); applyZoom(); buildPad(); applyLayout(); if(needVars(t)) askVars(t,()=>{ if(C&&C.t===t){ buildPad(); drawTimeline(); } }); refreshStoreInfo(); closeDrawer(); updateSel(); loop();
+  preload(t); applyZoom(); showCam(); buildPad(); applyLayout(); if(needVars(t)) askVars(t,()=>{ if(C&&C.t===t){ buildPad(); drawTimeline(); } }); refreshStoreInfo(); closeDrawer(); updateSel(); loop();
   // vanuit de clipslijst: direct naar dat moment
   if(C.t.jumpTo){ const mo=C.t.moments.find(x=>x.uuid===C.t.jumpTo); delete C.t.jumpTo;
     if(mo){ const j=()=>{ vid.currentTime=mo.s; openDrawer(); openMomentPanel(mo); }; if(vid.readyState>=1) j(); else vid.addEventListener('loadedmetadata',j,{once:true}); } }
@@ -2236,6 +2317,7 @@ function askVideo(m, t){
   $('#app').classList.remove('hidden'); coder.classList.add('hidden');
   $('#back').onclick=()=>go('match', m.id);
   $('#pick').onclick=async()=>{
+    const r=await askProject(m); if(r!==null){ if(r) go('code',t.id); return; }
     const f=await pickFile($('#fileVideo')); if(!f) return;
     let meta; try{ meta=await videoMeta(f); }catch(e){ return toast(e.message); }
     const sameName=f.name===m.videoName, sameLen=Math.abs(meta.duration-m.duration)<0.5;
@@ -2489,6 +2571,7 @@ function frameStep(n){
 vid.addEventListener('seeked',()=>{ if(!vid.seeking) setTimeout(()=>{ if(!vid.seeking) frameIdx=null; },0); });
 document.querySelectorAll('[data-frame]').forEach(b=>b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); frameStep(+b.dataset.frame); }));
 $('#rateSel').onchange=e=>{ C.rate=parseFloat(e.target.value); setRate(); };
+$('#angBtn').onclick=e=>camMenu(e.currentTarget,C.m,C.a,toCam);
 vid.addEventListener('play',()=>{$('#playBtn').textContent='❚❚'; setRate();});
 vid.addEventListener('pause',()=>$('#playBtn').textContent='▶︎');
 vid.addEventListener('ratechange',()=>{ if(C){ const want=C.pedal?S.settings.pedalSpeed:C.rate; if(Math.abs(vid.playbackRate-want)>0.01) vid.playbackRate=want; } });
@@ -2559,15 +2642,15 @@ function pumpSeek(s){ if(s.want!=null&&!s.video.seeking){ const t=s.want; s.want
 // hold = zoveel seconden staat het beeld daar stil bij het afspelen (stopmoment); 0 = niet stoppen.
 // Tekeningen gaan niet mee in de MyVA-tijdlijn, wel (als je dat kiest) in een .MyVAplaylist. Ze werken op twee plekken ("vlakken"): bij het coderen en in de clipspeler.
 const DR={on:false, lk:'', spot:'', af:0, z:2.2, lr:.17, sty:'', tool:'arrow', color:'#FFD60A', w:2, dash:false, fill:.28, back:true, shape:'quad', kind:'ring', node:'ring', nc:null, nw:2, part:'line', tfill:1, cal:null, busy:null, frame:null, surf:null, tl:null, cur:null, live:null, sel:null, drag:null, undo:[], redo:[], pen:false};
-const drawingsOf=t=>t.drawings||(t.drawings=[]);
+const drawingsOf=t=>t.drawings||(t.drawings=[]), drawsIn=(t,a)=>{ const l=drawingsOf(t); return a||l.some(d=>d.a)?l.filter(d=>(d.a||'')===(a||'')):l; }; // d.a = de camerahoek waar hij op hoort, leeg = de hoofdhoek
 const pauseOf=d=>d.hold!==undefined?d.hold:S.settings.drawHold; // de ingestelde pauze
 const playsOn=d=>d.board&&d.board.show&&d.board.frames?animLen(d.board):0; // het bord bij deze pauze is een animatie van zoveel seconden
 const holdOf=d=>{ const h=pauseOf(d), p=h>0?playsOn(d):0; return !p?h:d.board.show==='full'&&d.strokes.length?+(h+p).toFixed(2):Math.max(h,p); }; // de animatie past er altijd helemaal in
 const secs=n=>String(n).replace('.',',')+' s';
-const drawingAt=(t,T)=>t?drawingsOf(t).find(d=>Math.abs(d.t-T)<0.06)||null:null;
-function makeSurface(box, canvas, video, tl, opts){ // opts: zoom(), range() waarbinnen je spoelt, span = seconden per schermbreedte
+const drawingAt=(t,T,a)=>t?drawsIn(t,a).find(d=>Math.abs(d.t-T)<0.06)||null:null;
+function makeSurface(box, canvas, video, tl, opts){ // opts: zoom(), range() waarbinnen je spoelt, span = seconden per schermbreedte, ang() = de camerahoek die je ziet
   const own={s:1,x:0,y:0};
-  const s={box, canvas, g:canvas.getContext('2d'), video, tl, zoom:()=>own, range:()=>[0,video.duration||0], span:30, ...opts, shown:'', dirty:true, hold:null, last:null, want:null};
+  const s={box, canvas, g:canvas.getContext('2d'), video, tl, zoom:()=>own, range:()=>[0,video.duration||0], span:30, ang:()=>'', ...opts, shown:'', dirty:true, hold:null, last:null, want:null};
   surfaceInput(s); surfaces.add(s); return s; }
 function videoRect(s){ // waar het videobeeld op het scherm staat (object-fit: contain), met zoom
   const w=s.box.clientWidth, h=s.box.clientHeight, vr=s.field?animAsp(s.field.doc):(s.video.videoWidth||16)/(s.video.videoHeight||9), z=s.zoom();
@@ -2862,7 +2945,7 @@ function strokeAt(st,dt){ // de markering zoals hij dt seconden na het stopmomen
   const path=a=>{ const C=st.cam, p=st.trail&&C&&at(a); if(!p) return null; const k=Math.min(C.length-1,dt/STEP), j=Math.floor(k), n=C[Math.min(C.length-1,j+1)], now=[0,1].map(i=>C[j][i]+(n[i]-C[j][i])*(k-j)), l=[]; for(let i=0;i<a.length&&a[i][0]<dt;i++){ const c=C[Math.min(i,C.length-1)]; l.push([a[i][1]+now[0]-c[0],a[i][2]+now[1]-c[1]]); } l.push(p); return l; }; // waar de speler liep, op de plek waar dat stuk gras nu in beeld is
   if(st.tool==='chain'){ const pts=[], paths=[]; st.pts.forEach((p,i)=>{ const q=at(st.tr[i]); if(q){ pts.push([...q,...p.slice(2)]); paths.push(path(st.tr[i])); } }); return pts.length?{...st,pts,...(st.trail?{paths}:{})}:null; }
   const p=at(st.tr[0]); return p&&{...st,...(st.trail?{path:path(st.tr[0])}:{}),kind:st.kind==='glow'?'ring':st.kind,pts:[p,...st.pts.slice(1).map(q=>[q[0]-st.pts[0][0]+p[0],q[1]-st.pts[0][1]+p[1]])]}; }
-function followersAt(t,T){ if(!t||!t.drawings) return []; const out=[]; for(const d of t.drawings) if(T>d.t&&T<=drawEndOf(d)) for(const st of d.strokes) if(st.tr){ const q=strokeAt(st,T-d.t); if(q) out.push(q); } else if(st.stay&&T-d.t<=st.stay) out.push(st); return out; }
+function followersAt(t,T,a){ if(!t||!t.drawings) return []; const out=[]; for(const d of drawsIn(t,a)) if(T>d.t&&T<=drawEndOf(d)) for(const st of d.strokes) if(st.tr){ const q=strokeAt(st,T-d.t); if(q) out.push(q); } else if(st.stay&&T-d.t<=st.stay) out.push(st); return out; }
 
 /* ---------- het veld herkennen (voor het 2D-bord) ---------- */
 // Veld in meters: x 0..105 van links naar rechts, y 0..68 van de zijlijn bij de camera naar de overkant.
@@ -2947,14 +3030,14 @@ function playersOnPitch(f,M){ // alle spelers in beeld, met plek op het veld en 
   return {pl:out.map(p=>{ const q=[+p.x.toFixed(1),+p.y.toFixed(1),p.t??2]; if(q[2]===2&&p.c) q.push('',trueColor(p.c)); return q; }),col:[...col,'#FFD60A']}; } // [x, y, team, naam, eigen kleur]
 
 /* ---------- tonen ---------- */
-const shownDrawing=s=> DR.on&&DR.surf===s ? DR.cur : s.hold ? s.hold.d : s.video.paused ? drawingAt(s.tl(),s.video.currentTime) : null;
+const shownDrawing=s=> DR.on&&DR.surf===s ? DR.cur : s.hold ? s.hold.d : s.video.paused ? drawingAt(s.tl(),s.video.currentTime,s.ang()) : null;
 function paintSurface(s){
   if(s.field) return paintField(s);
   const dpr=window.devicePixelRatio||1, w=s.box.clientWidth, h=s.box.clientHeight, W=Math.round(w*dpr), H=Math.round(h*dpr), g=s.g;
   if(s.canvas.width!==W||s.canvas.height!==H){ s.canvas.width=W; s.canvas.height=H; }
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
   const d=shownDrawing(s), R=videoRect(s), on=DR.on&&DR.surf===s; R.g=g; clock=!on&&(s.hold||!d)?performance.now()/1000:.35;
-  if(!d){ const f=followersAt(s.tl(),s.video.currentTime); if(f.length) paintStrokes(g,f,R,null); return; }
+  if(!d){ const f=followersAt(s.tl(),s.video.currentTime,s.ang()); if(f.length) paintStrokes(g,f,R,null); return; }
   if(on&&DR.cal) return paintCal(g,R);
   const el=on?null:heldFor(s,d), show=boardAlpha(d,on,el); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:on?d.strokes:turnList(d,el,...stepOf(s)), R, maskOf(d));
   paintMini(g,d,R,on,show,el);
@@ -2965,7 +3048,7 @@ function paintSel(g,R){
   if(DR.sel){ if(['text','move','pen'].includes(DR.sel.tool)||DR.sel.smooth){ g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.stroke(shapePath(g,DR.sel,R)); g.setLineDash([]); }
     handlesOf(DR.sel,R).forEach(k=>{ if(k.from){ g.beginPath(); g.moveTo(...k.from); g.lineTo(...k.p); g.strokeStyle='#4f8cff'; g.lineWidth=2; g.stroke(); } g.beginPath(); g.arc(k.p[0],k.p[1],k.bend?6:8,0,Math.PI*2); g.fillStyle=k.bend?'#4f8cff':'#fff'; g.strokeStyle=k.bend?'#fff':'#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function drawTick(s){ // elke beeldverversing: alleen opnieuw tekenen als er iets veranderd is
-  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&heldLive(d)?performance.now()/33|0:0:t&&t.drawings&&t.drawings.some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth,waiting(s)&&performance.now()>s.hold.until].join('|');
+  pumpSeek(s); const d=shownDrawing(s), z=s.zoom(), t=s.tl(), T=s.video.currentTime, live=d?s.hold&&heldLive(d)?performance.now()/33|0:0:t&&t.drawings&&drawsIn(t,s.ang()).some(q=>T>q.t&&T<=drawEndOf(q))?T+(s.video.paused?0:performance.now()/33|0):0, key=[d?d.id:'-',live,d?d.strokes.length:0,z.s,z.x,z.y,s.box.clientWidth,s.box.clientHeight,s.video.videoWidth,waiting(s)&&performance.now()>s.hold.until].join('|');
   if(s.dirty||key!==s.shown){ const fresh=d&&!DR.on&&!s.shown.startsWith(d.id+'|'); s.shown=key; s.dirty=false; paintSurface(s);
     if(fresh&&s.canvas.animate) s.canvas.animate([{opacity:0},{opacity:1}],{duration:220}); } }
 
@@ -2984,16 +3067,16 @@ function stopTick(s, from, to){ // geeft true zolang het beeld stilstaat
     else if(performance.now()>=h.until&&(!h.d.wait||h.go)){ s.hold=null; s.last=h.d.t+0.001; s.past={id:h.d.id,t:h.d.t}; v.play().catch(()=>{}); }
     return !!s.hold; }
   // stil: onthouden waar we staan, zodat een tekening vlak na het starten niet wordt overgeslagen; wat er nu al staat, telt niet nog eens
-  if(v.paused||v.seeking){ if(v.paused&&!v.seeking){ const d=drawingAt(s.tl(),T); s.last=d?Math.max(T,d.t)+0.001:T; if(d) s.past={id:d.id,t:d.t}; else if(s.past&&Math.abs(T-s.past.t)>.12) s.past=null; } return false; }
+  if(v.paused||v.seeking){ if(v.paused&&!v.seeking){ const d=drawingAt(s.tl(),T,s.ang()); s.last=d?Math.max(T,d.t)+0.001:T; if(d) s.past={id:d.id,t:d.t}; else if(s.past&&Math.abs(T-s.past.t)>.12) s.past=null; } return false; }
   if(s.past&&(T>s.past.t+.5||T<s.past.t-.5)) s.past=null; // de speler meldt na het hervatten soms een iets eerdere tijd: dan niet opnieuw stoppen
   const a=s.last; s.last=a!==null&&T<a&&a-T<.5?a:T; if(a===null||T<a||T-a>2.5) return false;
-  const d=drawingsOf(s.tl()||{}).filter(x=>x.t>a&&x.t<=T&&holdOf(x)>0&&!(s.past&&s.past.id===x.id)&&x.t>=(from??-1)&&x.t<=(to??1e9)).sort((x,y)=>x.t-y.t)[0];
+  const d=drawsIn(s.tl()||{},s.ang()).filter(x=>x.t>a&&x.t<=T&&holdOf(x)>0&&!(s.past&&s.past.id===x.id)&&x.t>=(from??-1)&&x.t<=(to??1e9)).sort((x,y)=>x.t-y.t)[0];
   if(!d) return false;
   v.pause(); v.currentTime=d.t; s.hold={d, at:performance.now(), until:performance.now()+holdOf(d)*1000}; return true; }
 
 /* ---------- lengte van een clip met de stopmomenten erbij ---------- */
-const holdsIn=(t,a,b)=>t?drawingsOf(t).filter(d=>d.t>=a-0.05&&d.t<=b&&holdOf(d)>0).sort((x,y)=>x.t-y.t):[];
-const clipLen=(c,t)=>c.anim?S.anims[c.anim]?animLen(S.anims[c.anim]):0:c.end-c.start+holdsIn(t,c.start,c.end).reduce((n,d)=>n+holdOf(d),0);
+const holdsIn=(t,a,b,ang)=>t?drawsIn(t,ang).filter(d=>d.t>=a-0.05&&d.t<=b&&holdOf(d)>0).sort((x,y)=>x.t-y.t):[];
+const clipLen=(c,t)=>c.anim?S.anims[c.anim]?animLen(S.anims[c.anim]):0:c.end-c.start+holdsIn(t,c.start,c.end,c.a).reduce((n,d)=>n+holdOf(d),0);
 function toShown(c,hs,T,hold){ // videotijd -> tijd in de clip zoals je hem ziet
   let x=T-c.start; for(const d of hs){ if(hold&&hold.d===d) return Math.max(0,d.t-c.start)+(x-(T-c.start))+Math.min(holdOf(d),holdOf(d)-(hold.until-performance.now())/1000); if(d.t<T-0.0005) x+=holdOf(d); } return Math.max(0,x); }
 function fromShown(c,hs,x){ let T=c.start+x; for(const d of hs){ if(T<=d.t) break; T-=holdOf(d); if(T<=d.t) return d.t; } return clamp(T,c.start,c.end); }
@@ -3333,13 +3416,13 @@ async function filmAnim(a){ const z=await pickSize(a); if(!z) return; const [w,h
 async function drawingReady(d){ // plaatjes bij een tekening (masker, uitgeknipte spelers) eerst laden
   const l=[!masks.get(d)&&d.mask,...d.strokes.flatMap(s=>[s.img,s.gap,s.sil])].filter(Boolean); for(let n=0;n<60&&!l.every(u=>imageOf(u));n++) await new Promise(r=>setTimeout(r,50)); }
 async function filmClip(film,sheet,v,c,t,done){ const {c:cv,g,R}=sheet, V=fitIn(v.videoWidth||16,v.videoHeight||9,cv.width,cv.height), A={x:V[0],y:V[1],w:V[2],h:V[3],g}, end=Math.min(c.end,(v.duration||1e9)-.05);
-  const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawingsOf(t).some(d=>drawEndOf(d)>x&&d.t<y), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
-      await film.video(v,x,n,busy?T=>{ const l=followersAt(t,T); if(!l.length) return null; clock=T; g.clearRect(0,0,cv.width,cv.height); paintStrokes(g,l,A,null); return cv; }:null); done(n-x); x=n; } };
-  let T=c.start; for(const d of holdsIn(t,c.start,end)){ await run(T,d.t); T=Math.max(T,d.t); await drawingReady(d); const base=filmSheet(cv.width,cv.height); base.g.fillStyle='#000'; base.g.fillRect(0,0,cv.width,cv.height); base.g.drawImage(await frameAt(v,d.t),...V);
+  const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawsIn(t,c.a).some(d=>drawEndOf(d)>x&&d.t<y), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
+      await film.video(v,x,n,busy?T=>{ const l=followersAt(t,T,c.a); if(!l.length) return null; clock=T; g.clearRect(0,0,cv.width,cv.height); paintStrokes(g,l,A,null); return cv; }:null); done(n-x); x=n; } };
+  let T=c.start; for(const d of holdsIn(t,c.start,end,c.a)){ await run(T,d.t); T=Math.max(T,d.t); await drawingReady(d); const base=filmSheet(cv.width,cv.height); base.g.fillStyle='#000'; base.g.fillRect(0,0,cv.width,cv.height); base.g.drawImage(await frameAt(v,d.t),...V);
     const len=holdOf(d), live=heldLive(d), dt=live?FRAME:len, mask=maskOf(d); for(let e=0;e<len-.001;e+=dt){ const q=Math.min(dt,len-e), full=boardAlpha(d,false,e); clock=e+1; g.globalAlpha=1; g.drawImage(base.c,0,0); if(full<1) paintStrokes(g,turnList(d,e),A,mask); paintMini(g,d,A,false,full,e); await film.still(cv,q); done(q); } }
   await run(T,end); }
 // clips = lijst uit een playlist (ook 2D-animaties); m = de wedstrijd, of src = het adres van de video
-async function shareFilm(name,clips,m,src){ const list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); const srcOf=typeof src==='function'?src:null; if(srcOf&&list.some(c=>!c.anim&&!srcOf(c))) return toast('Van een clip ontbreekt het filmpje'); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
+async function shareFilm(name,clips,m,src){ let list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); if(!src&&m&&list.some(c=>c.a)){ const u={'':await videoUrlOf(m)}; for(const a of new Set(list.map(c=>c.a||''))) if(!u[a]) u[a]=await videoUrlOf(m,a).catch(()=>null); list=list.map(c=>c.a&&!u[c.a]?{...c,a:''}:c); if(u['']) src=c=>u[c.a||'']; } const srcOf=typeof src==='function'?src:null; if(srcOf&&list.some(c=>!c.anim&&!srcOf(c))) return toast('Van een clip ontbreekt het filmpje'); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
   const tl=c=>clipMoment(c).t||(c.t&&S.tls[c.t]), total=list.reduce((n,c)=>n+clipLen(c,tl(c)),0), mb=r=>Math.max(1,Math.round(total*(r+128e3)/8e6)), Q=[['Scherp','1080p, voor AirDrop of een scherm',1080,8e6],['Klein','720p, voor WhatsApp of mail',720,2.2e6]];
   const q=await new Promise(res=>modal(`<h3>Deel als filmpje</h3><p>${list.length===1?'1 clip':list.length+' clips achter elkaar'}, samen ${fmt(total)}. Tekeningen, pauzes en animaties zitten erin.</p><div class="list">${Q.map((x,i)=>`<button data-q="${i}" style="text-align:left"><b>${x[0]}</b> <span class="muted small">${x[1]}, hooguit ${mb(x[3])} MB</span></button>`).join('')}</div><div class="actions"><button class="ghost" id="qX">Annuleren</button></div>`,(b,close)=>{ $('#qX',b).onclick=()=>{ close(); res(null); }; b.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{ close(); res(Q[+x.dataset.q]); }); })); if(!q) return;
   const v=needs?document.createElement('video'):null; let now=''; const open=async u=>{ if(u===now) return; now=u; await new Promise((yes,no)=>{ const bad=()=>no(new Error('de video opent niet')); v.onloadedmetadata=yes; v.onerror=bad; setTimeout(bad,15000); v.src=u; }); };
@@ -3392,7 +3475,7 @@ function startDrawing(s){
   const t=s.tl(); if(!t) return toast('Dit moment staat niet meer in een tijdlijn');
   const ran=!s.video.paused||!!s.hold; s.video.pause(); s.hold=null; s.want=null; if(s===mainSurf) closeMomentPanel();
   const T=+s.video.currentTime.toFixed(3);
-  Object.assign(DR,{on:true, surf:s, tl:t, cur:drawingAt(t,T)||{id:shortId(), t:T, hold:S.settings.drawHold, strokes:[]}, live:null, sel:null, grp:null, drag:null, undo:[], redo:[], frame:null, cal:null, busy:null});
+  Object.assign(DR,{on:true, surf:s, tl:t, cur:drawingAt(t,T,s.ang())||{id:shortId(), t:T, ...(s.ang()?{a:s.ang()}:{}), hold:S.settings.drawHold, strokes:[]}, live:null, sel:null, grp:null, drag:null, undo:[], redo:[], frame:null, cal:null, busy:null});
   DR.ran=ran; DR.was=drawingsOf(t).includes(DR.cur)?JSON.stringify(DR.cur):''; if(s.brief&&!DR.was) DR.cur={...DR.cur,hold:S.settings.drawHold};
   DR.cur.strokes.forEach(st=>{ if(st.mid){ st.pts=nodesOf(st); delete st.mid; } });
   lookAtField(s, DR.cur, t); s.box.parentNode.classList.add('drawing'); s.box.parentNode.appendChild(drawBar); drawBar.classList.remove('hidden'); dock(); drawUI(); keepUI(); }
@@ -3489,7 +3572,7 @@ async function shareBlob(blob,name){ const file=new File([blob],name,{type:blob.
   if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return true; }catch(e){ if(e.name==='AbortError') return false; } }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); return true; }
 $('#dSave').onclick=saveDrawingImage;
-const mainSurf=makeSurface(vw, $('#drawCv'), vid, ()=>C&&C.t, {zoom:()=>C?C.zoom:{s:1,x:0,y:0}});
+const mainSurf=makeSurface(vw, $('#drawCv'), vid, ()=>C&&C.t, {zoom:()=>C?C.zoom:{s:1,x:0,y:0}, ang:()=>C&&C.a||''});
 let scrubbing=null; const scrubEl=$('#scrub');
 scrubEl.addEventListener('input',()=>{ if(!C) return; if(scrubbing===null){ scrubbing=!vid.paused||!!mainSurf.hold; mainSurf.hold=null; vid.pause(); } seekTo(mainSurf,+scrubEl.value); });
 scrubEl.addEventListener('change',()=>{ if(scrubbing) vid.play().catch(()=>{}); scrubbing=null; });
@@ -3533,7 +3616,7 @@ function drawTimeline(){
   for(let t=Math.max(0,Math.ceil(tL/step)*step); t<=tR; t+=step){ const x=timeToX(t,g); if(x<LBL) continue;
     ctx.fillStyle='#33373e'; ctx.fillRect(x,RULER,1,g.h-RULER); ctx.fillStyle='#9a9ea6'; ctx.fillText(fmt(t),x+3,RULER/2); }
   // tekeningen: geel streepje in de liniaal
-  drawingsOf(C.t).forEach(d=>{ const x=timeToX(d.t,g); if(x<LBL||x>g.w) return; ctx.fillStyle='#FFD60A'; ctx.fillRect(x-2,2,4,RULER-4); if(holdOf(d)&&C.pps>4){ ctx.font='600 11px -apple-system,sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText('❚❚ '+secs(holdOf(d)),x+5,RULER/2); } });
+  drawingsOf(C.t).forEach(d=>{ const x=timeToX(d.t,g); if(x<LBL||x>g.w) return; ctx.fillStyle=(d.a||'')===C.a?'#FFD60A':'#8a7a2a'; ctx.fillRect(x-2,2,4,RULER-4); if(holdOf(d)&&C.pps>4){ ctx.font='600 11px -apple-system,sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText('❚❚ '+secs(holdOf(d)),x+5,RULER/2); } });
   // rijen
   ctx.save(); ctx.beginPath(); ctx.rect(0,RULER,g.w,g.h-RULER); ctx.clip();
   btns.forEach((b,i)=>{
@@ -3591,7 +3674,7 @@ function drawTimeline(){
     const hits=C.t.moments.filter(mo=>mo.b===b.id && t>=mo.s-tol && t<=mo.e+tol);
     return hits.length ? {mo:hits.sort((a,c)=>(a.e-a.s)-(c.e-c.s))[0], b} : null; }
   function tapAt(p){ const g=tlGeom();
-    if(p.y<RULER){ const d=drawingsOf(C.t).filter(d=>Math.abs(timeToX(d.t,g)-p.x)<18).sort((a,b)=>Math.abs(timeToX(a.t,g)-p.x)-Math.abs(timeToX(b.t,g)-p.x))[0]; if(d){ vid.pause(); vid.currentTime=d.t; } return; }
+    if(p.y<RULER){ const d=drawingsOf(C.t).filter(d=>Math.abs(timeToX(d.t,g)-p.x)<18).sort((a,b)=>Math.abs(timeToX(a.t,g)-p.x)-Math.abs(timeToX(b.t,g)-p.x))[0]; if(d){ vid.pause(); toCam(d.a||'',d.t); } return; }
     const i=Math.floor((p.y-RULER+C.scrollY)/ROWH); const b=tlRows(C.t)[i]; if(!b) return;
     if(p.x<LBL){ const list=clipsOfMoments(C.t, C.t.moments.filter(mo=>mo.b===b.id && matchesFilter(C.t,mo)));
       if(!list.length) return toast('Geen clips in '+b.name); return openClipList(list, 0, {title:b.name}); }
@@ -3840,8 +3923,8 @@ function soloFromMyVA(d,{id,name,files}){ if(!d||!Array.isArray(d.highlights)) t
   const flat=l=>l.flatMap(h=>h.type===1?flat(h.children||[]):[clip(h)]); // mappen in mappen worden één map
   pl.items=d.highlights.map(h=>h.type===1?{...newFolder(String(h.name||'Map'),col(h.color)),uuid:h.uuid||uuid(),state:h.state??1,children:flat(h.children||[])}:clip(h)); return {pl,tls,odd,gone}; }
 // De omgekeerde weg van myvaDrawings: vormen en 'stills' van één clip worden stopmomenten met tekeningen.
-function strokesFromMyVA(h,len){ const W=1920, H=1080, in_=o=>o&&o[ANGLE1], rows=(h.animatedDrawing||in_(h.animatedDrawingInAngle)||[]).map(r=>(Array.isArray(r)?r:[r]).filter(Boolean).sort((a,b)=>a.start-b.start)).filter(r=>r.length), r4=v=>+v.toFixed(4); let odd=0, sum=0;
-  const list=(h.stillFrames||in_(h.stillFramesInAngle)||[]).slice().sort((a,b)=>a.start-b.start).map(s=>{ const hold=+s.duration||2, q={a:s.start+sum,b:s.start+sum+hold,d:{id:shortId(),t:+clamp(s.start,0,Math.max(0,len-.1)).toFixed(3),hold,keep:true,strokes:[]}}; sum+=hold; return q; }), loose=[];
+function strokesFromMyVA(h,len,key){ const W=1920, H=1080, in_=o=>o&&o[key||ANGLE1], rows=((key?0:h.animatedDrawing)||in_(h.animatedDrawingInAngle)||[]).map(r=>(Array.isArray(r)?r:[r]).filter(Boolean).sort((a,b)=>a.start-b.start)).filter(r=>r.length), r4=v=>+v.toFixed(4); let odd=0, sum=0;
+  const list=((key?0:h.stillFrames)||in_(h.stillFramesInAngle)||[]).slice().sort((a,b)=>a.start-b.start).map(s=>{ const hold=+s.duration||2, q={a:s.start+sum,b:s.start+sum+hold,d:{id:shortId(),t:+clamp(s.start,0,Math.max(0,len-.1)).toFixed(3),hold,keep:true,strokes:[]}}; sum+=hold; return q; }), loose=[];
   const real=x=>{ let off=0; for(const q of list){ if(x<=q.a) break; if(x<q.b) return q.d.t; off+=q.b-q.a; } return clamp(x-off,0,len); }; // tijd met pauzes erbij -> tijd in het filmpje
   const color=c=>'#'+String(c||'FFFFFF').replace('#','').toUpperCase().slice(0,6).padStart(6,'F'), pt=p=>[r4(p.x),r4(1-p.y)], width=v=>r4(clamp((-.0007+Math.sqrt(Math.max(0,.0007*.0007+.0032*((+v||0)*W/H-.003))))/.0016,0,6)), alphaOf=c=>/^[0-9a-f]{8}$/i.test(c||'')?parseInt(c.slice(6),16)/255:1, mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
   const ringAt=s=>{ const q=s.rect||{x:0,y:0,width:0,height:0}; return [r4(q.x+q.width/2),r4(1-q.y-q.height/2),r4(q.width/2)]; }, kindOf=s=>s.pillar||s.beam?'beam':s.flag?'pointer':s.shapeOrbital?'segment':s.fill?'disc':s.text?'name':'ring', fillOf=s=>{ const a=alphaOf(s.shapeFillColor); return s.fill||a<.6?r4(a):0; };
@@ -3873,9 +3956,14 @@ function strokesFromMyVA(h,len){ const W=1920, H=1080, in_=o=>o&&o[ANGLE1], rows
 // Formaat afgelezen uit bestaande MyVA-playlists: vormen per clip, 0..1 van het beeld met y van ONDER, tijden vanaf het begin van de clip.
 // Een stopmoment is een 'still'; de tijd van een tekening telt eerdere pauzes mee. Bord, verplaatste spelers en 'achter spelers' kent MyVA niet.
 const ANGLE1='00000001-0001-0000-0000-000000000001';
-function myvaDrawings(t, c){
+// MyVA noemt de camerahoeken naar hun plek in het project: …01 is de eerste. Heen: van onze hoek naar dat nummer, en terug
+const camKeyOut=(m,a)=>ANGLE1.slice(0,-2)+String(Math.max(0,(m&&m.angles||[]).findIndex(x=>x.id===(a||m.angle)))+1).padStart(2,'0');
+const camFrom=(m,k)=>{ const q=/^00000001-0001-0000-0000-0000000000(\d\d)$/.exec(k||''), a=q&&(m.angles||[])[+q[1]-1]; return a&&a.id!==m.angle?a.id:''; };
+function myvaDrawings(t,c,m){ const still={}, draw={}; for(const a of new Set(['',...drawingsOf(t).map(d=>d.a||'')])){ const q=drawnFor(t,c,a), k=camKeyOut(m,a); if(q){ still[k]=q.stills; draw[k]=q.tracks; } } const k=camKeyOut(m,c.a);
+  return Object.keys(still).length?{stillFrames:still[k]||[],stillFramesInAngle:still,animatedDrawing:draw[k]||[],animatedDrawingInAngle:draw}:{}; }
+function drawnFor(t, c, a){
   const R={x:0,y:0,w:1920,h:1080}, r4=v=>+v.toFixed(4), pt=p=>({x:r4(p[0]/R.w),y:r4(1-p[1]/R.h)}), hex=h=>h.replace('#','').toUpperCase(), stills=[], tracks=[], g=document.createElement('canvas').getContext('2d'); let shift=0;
-  const ds=drawingsOf(t).filter(d=>d.t>=c.start-.05&&d.t<=c.end&&(holdOf(d)>0||d.strokes.some(s=>s.tr||s.stay))).sort((a,b)=>a.t-b.t);
+  const ds=drawsIn(t,a).filter(d=>d.t>=c.start-.05&&d.t<=c.end&&(holdOf(d)>0||d.strokes.some(s=>s.tr||s.stay))).sort((a,b)=>a.t-b.t);
   for(const d of ds){ const at=Math.max(0,d.t-c.start), hold=holdOf(d), begin=at+shift, to=begin+hold; let from=begin, fin=to, nth=0; if(hold>0) stills.push({start:r4(at),duration:hold,uuid:uuid()});
     const base=(st,type,a,b,color=st.color,alpha=1)=>({type,uniqueID:uuid(),start:r4(a),end:r4(b),alpha:r4(alpha),color:hex(color),animate:false,shadow:false,'3D':false,sortingOrderPrefered:0,lineWidth:r4(strokeW(st,R)/R.w),rect:{x:0,y:0,width:0,height:0}});
     const line=(st,p,q,head,ctl)=>({...base(st,2,from,fin),startPoint:pt(p),endPoint:pt(q),...(ctl?{controlPoint:pt(ctl)}:{}),arrowHeadStart:0,arrowHeadEnd:head?1:0,arrowType:2,isArc:false,lineType:st.dash?1:0,controlHeight:.05,threeDPerspective:1.3});
@@ -3894,17 +3982,18 @@ function myvaDrawings(t, c){
           if(!chain&&i) return; const one=chain?{...st,tool:'ring',kind:'ring',pts:[p0],tr:st.tr&&[st.tr[i]]}:st; if(fin>from) put(one,from,fin); if(end&&one.tr[0]) for(let a=0;a<Math.min(end,stay)-.02;a+=seg){ const q=strokeAt(one,Math.min(end,a+seg/2)); if(q) put(q,to+a,to+Math.min(a+seg,end,stay)); } if(row.length) rows.push(row); });
         if(chain&&wOf(st)>0) rows.forEach((r,i)=>{ if(rows[i+1]) r.forEach(x=>{ x.connectorEndPointUUIDs=[rows[i+1][0].uniqueID]; }); }); tracks.push(...rows); } }
     shift+=hold; }
-  return stills.length||tracks.length?{stillFrames:stills,stillFramesInAngle:{[ANGLE1]:stills},animatedDrawing:tracks,animatedDrawingInAngle:{[ANGLE1]:tracks}}:{}; }
+  return stills.length||tracks.length?{stills,tracks}:null; }
 function buildPlaylistExport(pl, drawn){
-  const clip=c=>({...(drawn&&clipMoment(c).t?myvaDrawings(clipMoment(c).t,c):{}),type:0,start:+(c.start+(c.off||0)).toFixed(4),end:+(c.end+(c.off||0)).toFixed(4),uuid:c.uuid,presentationEnabled:true,presentationSpeed:1,presentationPauseAfterHighlight:false,
-    color:c.color,important:false,angleLayout:ANGLE1,presentationPlaybackMode:0,name:c.name});
+  const m=S.matches.find(x=>x.id===pl.matchId), off=c=>(c.off||0)+(c.ck??offAt(m&&m.clock,c.start));
+  const clip=c=>({...(drawn&&clipMoment(c).t?myvaDrawings(clipMoment(c).t,c,m):{}),type:0,start:+(c.start+off(c)).toFixed(4),end:+(c.end+off(c)).toFixed(4),uuid:c.uuid,presentationEnabled:true,presentationSpeed:1,presentationPauseAfterHighlight:false,
+    color:c.color,important:false,angleLayout:camKeyOut(m,c.a),presentationPlaybackMode:0,name:c.name});
   const node=n=> n.type===1 ? {type:1,uuid:n.uuid,name:n.name,color:n.color,state:n.state??1,childrenCount:n.children.filter(c=>!c.anim).length,children:n.children.filter(c=>!c.anim).map(clip)} : clip(n); // 2D-animaties kent MyVA niet
   return { version:{ application:{name:'MyVideoAnalyser',version:'4.1.7 (4109)'}, platform:{name:'iPadOS',version:'Analyse '+APP_VERSION} },
     name:pl.name, uuid:pl.uuid||(pl.uuid=uuid()), highlights:pl.items.filter(n=>!n.anim).map(node) };
 }
 async function exportPl(pl){ if(unlinked(S.matches.find(x=>x.id===pl.matchId))) return toast('Koppel eerst de video, dan kloppen de tijden in MyVA');
   const name=pl.name.replace(/[\/\\:*?"<>|]/g,'-')+'.MyVAplaylist';
-  const some=allClips(pl).some(c=>{ const {t}=clipMoment(c); return t&&'stillFrames' in myvaDrawings(t,c); }); let drawn=false;
+  const some=allClips(pl).some(c=>{ const {t}=clipMoment(c); return t&&'stillFrames' in myvaDrawings(t,c,S.matches.find(x=>x.id===pl.matchId)); }); let drawn=false;
   if(some){ drawn=await new Promise(res=>modal(`<h3>Tekeningen meenemen naar MyVA?</h3><p>Dit is een proef: probeer het eerst in een leeg MyVA-project. Pijlen, tekst, ruimtes, markeringen, linies en pauzes gaan mee. Verplaatste spelers, het 2D-bord en "achter spelers" kent MyVA niet.</p><div class="actions"><button class="ghost" data-a="">Annuleren</button><button data-a="0">Zonder tekeningen</button><button class="primary" data-a="1">Met tekeningen</button></div>`,(m,close)=>m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); res(b.dataset.a===''?null:b.dataset.a==='1'); }))); if(drawn===null) return; }
   if(await shareOrDownload(name, JSON.stringify(buildPlaylistExport(pl, drawn)))) toast(allClips(pl).some(c=>c.anim)?'Export klaar, zonder de 2D-animaties. Die gaan wel mee met Deel als filmpje.':'Export klaar: '+name);
 }
@@ -3924,7 +4013,7 @@ function renderPlaylist(){
     document.querySelectorAll('#app [data-c]').forEach(x=>x.classList.toggle('sel',!!c&&x.dataset.c===idOf(c)));
     $('#back').onclick=()=>m?go('match',m.id):go('lists'); $('#plAll').onclick=()=>play(all,all[0]); $('#plFilm').onclick=()=>share(pl.name,all); if($('#plShow')) $('#plShow').onclick=()=>play(all,c,{present:true,picKey:x=>picKeyOf(pl,x)+'|klein'}); if(c) $('#plOne').onclick=()=>play(all,c); if($('#plDraw')) $('#plDraw').onclick=()=>play(all,c,{draw:true}); if($('#plNote')) $('#plNote').onclick=()=>addNote(c);
     $('#plMore').onclick=e=>popMenu(e.currentTarget,[['ren','Naam wijzigen',async()=>{ const n=await prompt2('Naam van de playlist',pl.name); if(n){ pl.name=n; save(); } }],['addF','Map toevoegen',async()=>{ const n=await prompt2('Naam van de map',''); if(n){ pl.items.push(newFolder(n)); save(); } }],['mi-anim','2D-animatie toevoegen',()=>addAnim(pl.items)],['exp','Naar MyVA (.MyVAplaylist)',()=>exportPl(pl)],
-      ['del','Playlist verwijderen',async()=>{ if(!await ask('Playlist verwijderen?',pl.solo?`<b>${esc(pl.name)}</b> en de filmpjes erin gaan uit de app. Het origineel uit MyVA blijft waar het staat.`:esc(pl.name),'Verwijder',true)) return; if(pl.solo){ await dropSolo(pl); Pics.drop('pl-'+pl.id); } delete S.pls[pl.id]; await DB.del('pl:'+pl.id); m?go('match',m.id):go('lists'); },true]]);
+      ['del','Playlist verwijderen',async()=>{ if(!await ask('Playlist verwijderen?',pl.solo?`<b>${esc(pl.name)}</b> en de filmpjes erin gaan uit de app. Het origineel uit MyVA blijft waar het staat.`:esc(pl.name),'Verwijder',true)) return; if(pl.solo){ await dropSolo(pl); Pics.drop('pl-'+pl.id); } delete S.pls[pl.id]; await DB.del('pl:'+pl.id); await dropLoose(pl.id); m?go('match',m.id):go('lists'); },true]]);
   };
   hero();
   const move=(c,to)=>{ const from=[pl.items,...pl.items.filter(n=>n.type===1).map(n=>n.children)].find(l=>l.includes(c)); from.splice(from.indexOf(c),1); to.push(c); save(); };
@@ -4004,11 +4093,21 @@ function playFolder(pl, id, opts){ const f=pl.items.find(n=>n.id===id); if(!f.ch
 function openClipPlayer(pl, idx){ return openClipList(allClips(pl), idx, {title:pl.name,pl}); }
 function clipsOfMoments(t, mos){ return mos.slice().sort((a,c)=>a.s-c.s).map(mo=>{ const b=rowsOf(t).find(x=>x.id===mo.b); return {start:mo.s,end:mo.e,name:clipName(mo,b),m:mo.uuid,t:t.id}; }); }
 // video-adres voor een wedstrijd zonder de codeerweergave te openen
-async function videoUrlOf(m){
-  if(videoFiles[m.id]) return videoFiles[m.id].url;
-  if(m.stored){ const f=await VStore.get(m.id, m.storedSize); if(f){ videoFiles[m.id]={url:URL.createObjectURL(f),name:m.videoName,size:f.size,fromStore:true}; return videoFiles[m.id].url; } }
+async function videoUrlOf(m,a){
+  const k=camKey(m,a); if(videoFiles[k]) return videoFiles[k].url;
+  if(m.stored){ const f=await VStore.get(k, k===m.id?m.storedSize:0); if(f){ videoFiles[k]={url:URL.createObjectURL(f),name:k===m.id?m.videoName:f.name,size:f.size,fromStore:true}; return videoFiles[k].url; } }
   return null;
 }
+/* ---------- camerahoeken ---------- */
+// m.angles=[{id,title,parts}] komt uit een MyVA-project, m.angle = de hoofdhoek: de tijden in de app zijn de tijden van die video.
+// Een andere hoek loopt gelijk: de iPad zet zijn stukken video (parts) op de goede plek. Overal is '' de hoofdhoek.
+const camsOf=m=>{ const l=(m&&m.angles||[]).filter(a=>a.parts.length); return l.length>1?l:[]; }, camKey=(m,a)=>a&&a!==m.angle?m.id+'~'+a:m.id, camName=(m,a)=>((m.angles||[]).find(x=>x.id===(a||m.angle))||{title:'Camera'}).title;
+const camMenu=(btn,m,now,pick)=>popMenu(btn,camsOf(m).map((x,i)=>{ const a=x.id===m.angle?'':x.id; return ['cam-'+i,(a===(now||'')?'✓ ':'')+x.title,()=>{ if(a!==(now||'')) pick(a); }]; }));
+function showCam(){ const b=$('#angBtn'), on=!!C&&!C.live&&camsOf(C.m).length>0; b.classList.toggle('hidden',!on); if(on) b.textContent=camName(C.m,C.a)+' ▾'; }
+// bij het coderen een andere hoek: zelfde moment, zelfde snelheid, en hij speelt door als hij speelde
+async function toCam(a,T){ const c=C, m=c.m; if((c.a||'')===a){ if(T!==undefined) vid.currentTime=T; return; } const u=await videoUrlOf(m,a).catch(()=>null); if(C!==c) return; if(!u) return toast(`De video van ${camName(m,a)} is niet gevonden`);
+  const run=!vid.paused, at=T===undefined?vid.currentTime:T; stopDrawing(); vid.pause(); mainSurf.hold=mainSurf.want=mainSurf.past=null; mainSurf.last=at; c.a=a; vid.src=u; vid.currentTime=at; // meteen, zodat een tik op een knop ook nu de goede tijd krijgt
+  vid.addEventListener('loadedmetadata',()=>{ if(C!==c||c.a!==a) return; vid.currentTime=at; setRate(); if(run) vid.play().catch(()=>{}); },{once:true}); mainSurf.dirty=true; showCam(); drawTimeline(); }
 // speelt een lijst clips achter elkaar af, schermvullend. opts: {title, src, onGo(clip)}
 const clipMoment=c=>{ const t=Object.values(S.tls).find(x=>x.moments.some(mo=>mo.uuid===c.m)); return t?{t, mo:t.moments.find(x=>x.uuid===c.m)}:{}; };
 function renameClips(mo, before, after){ // de naam van een clip in een playlist bevat het comment
@@ -4027,8 +4126,8 @@ function openClipList(flat, idx, opts){
     <div id="cpSide"><div id="cpLink"></div><div><h4>Jouw notitie</h4><div id="cpNote"></div><div id="cpTags" class="small"></div></div><span style="flex:1"></span><div id="cpThen"><h4>Hierna</h4><button id="cpNext2"><div class="pic"></div><b></b></button></div><button id="cpBlack">Groot scherm zwart</button></div>`,
   (m,close)=>{
     m.classList.add('player'); if(opts.present){ m.classList.add('present'); cont=false; $('#cpCont',m).classList.remove('on'); } m.parentNode.classList.add('playerbg'); document.body.classList.add('playing');
-    const v=$('#cpVid',m), cur=()=>flat[i], film=()=>S.anims[cur().anim]; let now={}, ap={t:0,play:false,at:0}; /* ap = plek in een 2D-animatie */ let srcNow='', ang=0; const solo=!!opts.srcOf, own=solo&&!opts.multi, dt=()=>ang?null:now.t, setSrc=u=>{ if(u!==srcNow){ srcNow=u; if(u) v.src=u; else { v.removeAttribute('src'); v.load(); } v.playbackRate=parseFloat(($('#cpRate',m)||{}).value||1); } }; /* standalone: elke clip heeft een eigen filmpje, per camerahoek (ang); tekeningen horen bij de eerste hoek */ if(!solo) setSrc(opts.src||vid.currentSrc||vid.src); v.playbackRate=1;
-    const surf=makeSurface($('#cpStage',m), $('#cpDraw',m), v, dt, {range:()=>[cur().start,cur().end], span:15, brief:!!opts.present}); let holds=[], total=1;
+    const v=$('#cpVid',m), cur=()=>flat[i], film=()=>S.anims[cur().anim], first=flat.find(c=>!c.anim), home=opts.srcOf||!first?null:S.matches.find(x=>x.id===(opts.pl?opts.pl.matchId:(clipMoment(first).t||{}).matchId))||null, cams=camsOf(home), camUrl={}; let cam='', stick=!opts.src&&!opts.pl&&C&&cams.length?C.a:null; /* camerahoek: wat bij de clip hoort, of wat je zelf koos */ let now={}, ap={t:0,play:false,at:0}; /* ap = plek in een 2D-animatie */ let srcNow='', ang=0; const solo=!!opts.srcOf, own=solo&&!opts.multi, dt=()=>ang?null:now.t, setSrc=u=>{ if(u!==srcNow){ srcNow=u; if(u) v.src=u; else { v.removeAttribute('src'); v.load(); } v.playbackRate=parseFloat(($('#cpRate',m)||{}).value||1); } }; /* standalone: elke clip heeft een eigen filmpje, per camerahoek (ang); tekeningen horen bij de eerste hoek */ if(!solo){ camUrl['']=opts.src||home&&videoFiles[home.id]&&videoFiles[home.id].url||vid.currentSrc||vid.src; if(stick) camUrl[stick]=vid.currentSrc||vid.src; setSrc(camUrl[stick||'']); } v.playbackRate=1;
+    const surf=makeSurface($('#cpStage',m), $('#cpDraw',m), v, dt, {range:()=>[cur().start,cur().end], span:15, brief:!!opts.present, ang:()=>cam}); let holds=[], total=1;
     // presenteren: het grote scherm volgt deze speler; notities en de volgende clip staan alleen hier
     const beam=opts.present?makeBeam(surf,v):null, side=()=>{ if(!beam) return; const c=cur(), {mo}=film()?{}:clipMoment(c), n=flat[i+1], q=n&&(n.anim?{}:clipMoment(n)).mo; $('#cpNote',m).textContent=mo&&(mo.c||'').trim()||'Geen notitie bij deze clip'; $('#cpNote',m).classList.toggle('muted',!(mo&&(mo.c||'').trim())); $('#cpTags',m).textContent=mo&&(mo.l||[]).join(', ')||'';
       $('#cpThen',m).classList.toggle('hidden',!n); if(n){ const p=$('#cpNext2 .pic',m); $('#cpNext2 b',m).textContent=q&&(q.c||'').trim()||n.name; p.style.backgroundImage=''; p.classList.add('leeg'); p.innerHTML=''; if(n.anim&&S.anims[n.anim]){ p.innerHTML='<canvas width="560" height="315"></canvas>'; clock=.35; paintAnim(p.firstChild.getContext('2d'),0,0,560,S.anims[n.anim],0,{ratio:16/9}); } else if(opts.picKey) Pics.get(opts.picKey(n)).then(x=>{ if(x&&flat[i+1]===n){ p.style.backgroundImage=`url("${x.src}")`; p.classList.remove('leeg'); } }); } };
@@ -4037,7 +4136,7 @@ function openClipList(flat, idx, opts){
       const z=$('#cpZoom',m); z.value=S.settings.bigZoom||'follow'; beam.zoom(z.value); z.onchange=()=>{ S.settings.bigZoom=z.value; saveSettings(); beam.zoom(z.value); };
       const nb=$('#cpNotes',m), nu=()=>{ m.classList.toggle('nonotes',!!S.settings.presNoNotes); nb.classList.toggle('on',!S.settings.presNoNotes); }; nu(); nb.onclick=()=>{ S.settings.presNoNotes=!S.settings.presNoNotes; saveSettings(); nu(); };
       const air=$('#cpAir',m); if(!window.airplay) air.remove(); else air.onclick=()=>{ const q=air.getBoundingClientRect(); if(Beam.air) return popMenu(air,[['ap-pick','Ander scherm kiezen of stoppen',()=>airplay(true,q)]]); popMenu(air,[['ap-on','Alleen de video via AirPlay',()=>airplay(true,q)],['ap-sync','Met tekeningen: Synchrone weergave',()=>{ airplay(false); link(); toast('Open het bedieningspaneel, tik op Synchrone weergave en kies je scherm'); }]]); }; }
-    const measure=()=>{ const c=cur(); holds=holdsIn(dt(),c.start,c.end); total=Math.max(0.1,clipLen(c,dt())); $('#cpHolds',m).innerHTML=holds.map(d=>`<i style="left:${toShown(c,holds,d.t)/total*100}%;width:${holdOf(d)/total*100}%"></i>`).join(''); };
+    const measure=()=>{ const c=cur(); holds=holdsIn(dt(),c.start,c.end,cam); total=Math.max(0.1,clipLen({...c,a:cam},dt())); $('#cpHolds',m).innerHTML=holds.map(d=>`<i style="left:${toShown(c,holds,d.t)/total*100}%;width:${holdOf(d)/total*100}%"></i>`).join(''); };
     const title=()=>{ $('#cpTitle',m).textContent=(opts.title?opts.title+' · ':'')+cur().name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length; };
     const events=()=>{ const {t,mo}=now; if(!mo){ $('#cpMeta',m).classList.add('hidden'); return; } $('#cpMeta',m).classList.remove('hidden');
       $('#cpL',m).innerHTML=labelsOf(t).map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')+'<button class="chip small" id="cpAddL">＋ Event</button>';
@@ -4048,15 +4147,15 @@ function openClipList(flat, idx, opts){
     const saveC=()=>{ const {t,mo}=now, val=$('#cpC',m).value.trim(); if(!mo||val===(mo.c||'').trim()) return; const b=rowsOf(t).find(x=>x.id===mo.b), before=clipName(mo,b); mo.c=val; const after=clipName(mo,b);
       flat.forEach(c=>{ if(c.m===mo.uuid&&c.name===before&&!c.uuid) c.name=after; }); renameClips(mo,before,after); changed(); title(); if(C) renderPlPanel(); };
     $('#cpC',m).onfocus=()=>{ surf.hold=null; v.pause(); }; $('#cpC',m).onchange=saveC;
-    const angles=()=>{ const c=cur(), l=c.angles||[]; $('#cpAngle',m).classList.toggle('hidden',l.length<2||!!film()); if(l.length>1) $('#cpAngle',m).textContent='Hoek '+(ang+1)+' van '+l.length; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()||ang>0); };
-    const load=play=>{ side(); ang=0; saveC(); surf.hold=null; surf.want=null; const c=cur(), f=film(); $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo'].forEach(q=>$(q,m).classList.toggle('hidden',!!f||own)); angles();
+    const angles=()=>{ const c=cur(), l=c.angles||[]; if(cams.length){ $('#cpAngle',m).classList.toggle('hidden',!!film()); $('#cpAngle',m).textContent=camName(home,cam)+' ▾'; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()); return; } $('#cpAngle',m).classList.toggle('hidden',l.length<2||!!film()); if(l.length>1) $('#cpAngle',m).textContent='Hoek '+(ang+1)+' van '+l.length; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()||ang>0); };
+    const load=play=>{ const c=cur(), f=film(); if(cams.length&&!f){ const own=x=>camUrl[x]!==null&&cams.some(q=>q.id===x)?x:'', a=own(stick??c.a??''); if(camUrl[a]===undefined){ v.pause(); videoUrlOf(home,a).catch(()=>null).then(u=>{ camUrl[a]=u||null; if(m.isConnected&&cur()===c) load(play); }); return; } cam=a; setSrc(camUrl[a]); } side(); ang=0; saveC(); surf.hold=null; surf.want=null; $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo'].forEach(q=>$(q,m).classList.toggle('hidden',!!f||own)); angles();
       if(f){ v.pause(); now={}; holds=[]; total=animLen(f); ap={t:0,play,at:performance.now()}; $('#cpHolds',m).innerHTML=''; title(); events(); return; } if(solo){ const u=opts.srcOf(c); if(!u) toast('Het filmpje van deze clip ontbreekt'); setSrc(u||''); } now=clipMoment(c); $('#cpC',m).value=now.mo?now.mo.c||'':''; title(); events(); measure(); if(now.t) preload(now.t); Object.assign(surf.zoom(),{s:1,x:0,y:0}); applyZoom(surf); surf.dirty=true;
       const go=()=>{ if(cur()!==c||ang) return; v.currentTime=c.start; surf.last=c.start-0.01; if(play) v.play().catch(()=>{}); };
       if(v.readyState>=1) go(); else v.addEventListener('loadedmetadata',go,{once:true}); };
     const filmTick=f=>{ const n=performance.now(), cv=$('#cpFilm',m), q=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(ap.play&&!dragging) ap.t+=(n-ap.at)/1000*parseFloat($('#cpRate',m).value); ap.at=n;
       if(ap.t>=total){ ap.t=total; if(ap.play){ if(loop) ap.t=0; else if(cont&&i<flat.length-1){ i++; load(true); return; } else ap.play=false; } } if(!dragging) $('#cpProg',m).value=ap.t/total; $('#cpTime',m).textContent=fmt(ap.t)+' / '+fmt(total); $('#cpPlay',m).textContent=ap.play?'❚❚':'▶︎';
       if(cv.width!==Math.round(W*q)||cv.height!==Math.round(H*q)){ cv.width=Math.round(W*q); cv.height=Math.round(H*q); } const g=cv.getContext('2d'); g.setTransform(q,0,0,q,0,0); g.clearRect(0,0,W,H); const r=animAsp(f), w=Math.min(W,H*r); clock=.35; paintAnim(g,(W-w)/2,(H-w/r)/2,w,f,ap.t); };
-    const tick=()=>{ if(!m.isConnected) return; if(beam) beam.tick(cur(),film(),ap,dt(),v.playbackRate); { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, end=solo?Math.min(c.end,(v.duration||1e9)-.06):c.end, x=Math.min(total,toShown(c,holds,t,surf.hold));
+    const tick=()=>{ if(!m.isConnected) return; if(beam) beam.tick(cams.length?{...cur(),a:cam}:cur(),film(),ap,dt(),v.playbackRate); { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, end=solo?Math.min(c.end,(v.duration||1e9)-.06):c.end, x=Math.min(total,toShown(c,holds,t,surf.hold));
       if(DR.surf!==surf&&wasDrawing) measure(); wasDrawing=DR.surf===surf;
       if(!dragging) $('#cpProg',m).value=x/total; $('#cpTime',m).textContent=fmt(x)+' / '+fmt(total);
       $('#cpPlay',m).textContent=held||!v.paused?'❚❚':'▶︎';
@@ -4078,8 +4177,11 @@ function openClipList(flat, idx, opts){
     $('#cpPl',m).onclick=()=>{ const c=cur(); pause(); const {t,mo}=now;
       if(!mo) return toast('Dit moment staat niet meer in een tijdlijn');
       addToPlaylistPopup(mo, rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, t.matchId); };
-    $('#cpShare',m).onclick=()=>{ pause(); const c=cur(); shareFilm(c.name,[c],null,opts.srcOf||v.currentSrc||v.src); };
-    $('#cpAngle',m).onclick=()=>{ const c=cur(), T=v.currentTime, on=!v.paused||!!surf.hold; surf.hold=null; surf.want=null; ang=(ang+1)%c.angles.length; const at=ang; setSrc(opts.srcOf(c,ang)||''); angles(); measure(); surf.dirty=true; v.addEventListener('loadedmetadata',()=>{ if(cur()!==c||ang!==at) return; v.currentTime=T; surf.last=T; if(on) v.play().catch(()=>{}); },{once:true}); };
+    $('#cpShare',m).onclick=()=>{ pause(); const c=cur(); shareFilm(c.name,[cams.length?{...c,a:cam}:c],null,opts.srcOf||v.currentSrc||v.src); };
+    // een andere camerahoek: in een playlist hoort de keuze bij de clip (zoals in MyVA), anders geldt hij voor alles wat je nu bekijkt
+    const pickCam=async a=>{ const c=cur(); let u=camUrl[a]; if(!u) u=await videoUrlOf(home,a).catch(()=>null); if(!m.isConnected||cur()!==c) return; if(!u) return toast(`De video van ${camName(home,a)} is niet gevonden`); camUrl[a]=u; if(opts.pl){ if(a) c.a=a; else delete c.a; savePl(opts.pl); } else stick=a;
+      const T=v.currentTime, on=!v.paused||!!surf.hold; surf.hold=surf.want=surf.past=null; cam=a; setSrc(u); angles(); measure(); surf.dirty=true; v.addEventListener('loadedmetadata',()=>{ if(cur()!==c||cam!==a) return; v.currentTime=T; surf.last=T; if(on) v.play().catch(()=>{}); },{once:true}); };
+    $('#cpAngle',m).onclick=()=>{ if(cams.length) return camMenu($('#cpAngle',m),home,cam,pickCam); const c=cur(), T=v.currentTime, on=!v.paused||!!surf.hold; surf.hold=null; surf.want=null; ang=(ang+1)%c.angles.length; const at=ang; setSrc(opts.srcOf(c,ang)||''); angles(); measure(); surf.dirty=true; v.addEventListener('loadedmetadata',()=>{ if(cur()!==c||ang!==at) return; v.currentTime=T; surf.last=T; if(on) v.play().catch(()=>{}); },{once:true}); };
     $('#cpAdd',m).onclick=async()=>{ pause(); const c=await pickAnim(); if(!c||!m.isConnected) return; const at=cur(), arr=[opts.pl.items,...opts.pl.items.filter(n=>n.type===1).map(n=>n.children)].find(l=>l.includes(at)); if(!arr) return; arr.splice(arr.indexOf(at)+1,0,c); if(flat!==arr) flat.splice(i+1,0,c); savePl(opts.pl); title(); if(C) renderPlPanel(); if(view.name==='playlist') render(); toast('Animatie staat na deze clip in de playlist'); };
     $('#cpGo',m).onclick=()=>{ const c=cur(); done(); if(opts.onGo) return opts.onGo(c); plPanel.classList.remove('open'); vid.currentTime=c.start;
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
@@ -4089,7 +4191,7 @@ function openClipList(flat, idx, opts){
       else if(e.key==='ArrowRight'){ e.preventDefault(); $('#cpNext',m).click(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#cpPrev',m).click(); } };
     window.addEventListener('keydown',kh,true);
     load(!opts.draw&&!beam); requestAnimationFrame(tick);
-    if(opts.draw&&!film()){ const c=cur(), d=now.t&&drawingsOf(now.t).find(d=>d.t>=c.start-.05&&d.t<=c.end); let n=0, sought=false; const w=()=>{ if(!m.isConnected||cur()!==c||DR.on||n++>100) return; if(v.readyState<2||v.seeking) return setTimeout(w,60); if(d&&!sought){ sought=true; v.currentTime=d.t; return setTimeout(w,60); } startDrawing(surf); }; setTimeout(w,60); }
+    if(opts.draw&&!film()){ const c=cur(), d=now.t&&drawsIn(now.t,cam).find(d=>d.t>=c.start-.05&&d.t<=c.end); let n=0, sought=false; const w=()=>{ if(!m.isConnected||cur()!==c||DR.on||n++>100) return; if(v.readyState<2||v.seeking) return setTimeout(w,60); if(d&&!sought){ sought=true; v.currentTime=d.t; return setTimeout(w,60); } startDrawing(surf); }; setTimeout(w,60); }
   });
 }
 
@@ -4106,12 +4208,12 @@ if(!isBig) window.addEventListener('message',e=>{ if(e.origin===location.origin&
 
 // de kant van de iPad: kijkt elke beeldverversing of er iets te melden is
 function makeBeam(surf,v){ let sent='', clip='', last=null, look=0, sig='', black=false, zoom='follow', held=[1,.5,.5], beat=0, maskSent=null; const again=()=>{ sent=''; clip=''; last=null; look=0; maskSent=null; }; Beam.change=again;
-  const drawsOf=(t,c)=>t&&t.drawings?t.drawings.filter(d=>drawEndOf(d)>=c.start-.05&&d.t<=c.end+.05):[];
+  const drawsOf=(t,c)=>t&&t.drawings?drawsIn(t,c.a).filter(d=>drawEndOf(d)>=c.start-.05&&d.t<=c.end+.05):[];
   const zoomNow=()=>{ const z=surf.zoom(), w=surf.box.clientWidth, h=surf.box.clientHeight, r=videoRect(surf); return z.s>1.001?[z.s,(w/2-r.x)/r.w,(h/2-r.y)/r.h]:[1,.5,.5]; };
   return {again, black(x){ black=x; }, zoom(k){ if(k==='hold') held=zoom==='full'?[1,.5,.5]:zoomNow(); if(k==='hold'&&held[0]<1.01) toast('Zoom eerst in met Zoom: scherm doet mee, en zet hem dan vast'); zoom=k; }, stop(){ Beam.change=null; Beam.close(); Beam.on=false; },
     tick(c,f,ap,t,rate){ if(!Beam.on) return; const n=performance.now(), film=f?f.id||c.anim:'', d=f?null:shownDrawing(surf), live=!f&&DR.on&&DR.surf===surf;
       if(n>look||live){ if(!live) look=n+400; sig=f?String(f.changed||0):drawsOf(t,c).map(x=>x.id+x.t+'/'+holdOf(x)+(x.turns?'b':'')+(x.wait?'w':'')+drawSig(x)+'/'+(x.mask||'').length+'/'+x.strokes.map(q=>(q.tr?q.tr.length+'.'+(q.trLen||''):'')+(q.back?'b':'')).join()).join(); }
-      const k=[c.uuid||c.id||c.m,c.start,film,sig,v.videoWidth,v.currentSrc||''].join('|'); if(k!==clip){ clip=k; sent=''; Beam.post({k:'clip',key:k,film:f||null,draws:f?[]:drawsOf(t,c),vw:v.videoWidth||16,vh:v.videoHeight||9,src:v.currentSrc||''}); }
+      const k=[c.uuid||c.id||c.m,c.start,film,sig,v.videoWidth,v.currentSrc||''].join('|'); if(k!==clip){ clip=k; sent=''; Beam.post({k:'clip',key:k,film:f||null,draws:f?[]:drawsOf(t,c).map(({a,...d})=>d),vw:v.videoWidth||16,vh:v.videoHeight||9,src:v.currentSrc||''}); }
       const T=f?ap.t:v.currentTime, runs=f?ap.play:!v.paused&&!v.seeking&&!surf.hold, el=d&&!live?heldFor(surf,d):null;
       if(live&&d&&d.strokes.some(q=>q.back)||live&&DR.live&&DR.live.back){ const mk=masks.get(d); if(mk&&mk!==maskSent){ maskSent=mk; Beam.post({k:'mask',id:d.id,mask:mk.toDataURL()}); } } // zodat een lijn ook op het grote scherm achter de spelers langs gaat
       const s={k:'now',key:k,T,rate:runs?rate:0,at:Date.now(),show:d?d.id:'',from:el===null?0:Date.now()-el*1000,...(el!==null&&d.turns&&d.wait?{step:stepOf(surf)[0],stepAt:Date.now()-stepOf(surf)[1]*1000}:{}),zoom:zoom==='follow'?zoomNow():zoom==='hold'?held:[1,.5,.5],black}, near=last&&Math.abs(last.T+(s.at-last.at)/1000*last.rate-T)<.05;

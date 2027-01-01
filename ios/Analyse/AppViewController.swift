@@ -12,7 +12,7 @@ final class AppViewController: UIViewController {
     private let stage = UIView()      // het videobeeld, onder de webapp
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
-    private enum Picking { case video, playlist, backup, files }
+    private enum Picking { case video, playlist, backup, files, project }
     private var picking = Picking.video
     private let backups = BackupFolder()
     private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
@@ -172,8 +172,28 @@ final class AppViewController: UIViewController {
     }
 
     static func receive(_ url: URL) {
-        if url.pathExtension.lowercased() == "myvastandaloneplaylist" || url.hasDirectoryPath { incoming = url } else { incomingFiles.append(url) }
+        let kind = url.pathExtension.lowercased()
+        if kind != ProjectLibrary.type, kind == "myvastandaloneplaylist" || url.hasDirectoryPath { incoming = url } else { incomingFiles.append(url) }
         current?.emit(["type": "incoming"])
+    }
+
+    // MARK: Een heel MyVA-project
+
+    private func pickProject(_ reply: @escaping (Any?, String?) -> Void) {
+        pickReply?(nil, nil)
+        pickReply = reply
+        picking = .project
+        // staat het in Bestanden als één bestand, dan is het zo te kiezen; is het daar een gewone map, dan via Open
+        let own = UTType(importedAs: "com.MyVideoAnalyser.project", conformingTo: .package)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [own, .package, .folder], asCopy: false)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    private func readProject(_ url: URL) async throws -> [String: Any] {
+        try await library.project(url) { [weak self] part in
+            Task { @MainActor in self?.emit(["type": "import", "part": part]) }
+        }
     }
 
     // MARK: Meerdere bestanden tegelijk
@@ -195,7 +215,9 @@ final class AppViewController: UIViewController {
             for url in urls {
                 let name = url.lastPathComponent
                 do {
-                    if UTType(filenameExtension: url.pathExtension)?.conforms(to: .audiovisualContent) == true {
+                    if url.pathExtension.lowercased() == ProjectLibrary.type {
+                        out.append(["name": name, "project": try await readProject(url)])
+                    } else if UTType(filenameExtension: url.pathExtension)?.conforms(to: .audiovisualContent) == true {
                         out.append(Self.describe(try await library.add(url)))
                     } else {
                         let access = url.startAccessingSecurityScopedResource()
@@ -281,11 +303,11 @@ final class AppViewController: UIViewController {
                                  height: body["h"] as? Int ?? 1080, rate: body["rate"] as? Int ?? 8_000_000)
             UIApplication.shared.isIdleTimerDisabled = true   // het scherm blijft aan tot het filmpje klaar is
         case "filmVideo":
-            guard let film, let url = library.url(for: body["token"] as? String ?? "") else { throw FilmMaker.Failure("de video is niet geopend") }
+            guard let film, let asset = library.asset(for: body["token"] as? String ?? "") else { throw FilmMaker.Failure("de video is niet geopend") }
             let overlays = (body["overlays"] as? [[String: Any]] ?? []).map {
                 FilmMaker.Overlay(time: $0["t"] as? Double ?? 0, image: ($0["png"] as? String).flatMap { Data(base64Encoded: $0) })
             }
-            try await film.clip(url, from: body["from"] as? Double ?? 0, to: body["to"] as? Double ?? 0, overlays: overlays)
+            try await film.clip(asset, from: body["from"] as? Double ?? 0, to: body["to"] as? Double ?? 0, overlays: overlays)
         case "filmStill":
             guard let film, let data = Data(base64Encoded: body["jpg"] as? String ?? "") else { throw FilmMaker.Failure("een beeld is niet leesbaar") }
             try await film.still(data, duration: body["dur"] as? Double ?? 0)
@@ -329,11 +351,11 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
 
         switch cmd {
         case "load":
-            guard let id = body["id"] as? Int, let token = body["token"] as? String, let url = library.url(for: token) else {
+            guard let id = body["id"] as? Int, let token = body["token"] as? String, let asset = library.asset(for: token) else {
                 if let id = body["id"] as? Int { emit(["type": "error", "id": id, "message": "video niet gevonden"]) }
                 return reply(nil, nil)
             }
-            players[id] = VideoPlayer(id: id, url: url) { [weak self] in self?.emit($0) }
+            players[id] = VideoPlayer(id: id, asset: asset) { [weak self] in self?.emit($0) }
             reply(nil, nil)
         case "release":
             if let id = body["id"] as? Int { players.removeValue(forKey: id)?.close() }
@@ -374,6 +396,17 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             pickVideo(reply)
         case "pickPlaylist":
             pickPlaylist(reply)
+        case "pickProject":
+            pickProject(reply)
+        case "bindParts":
+            let parts = (body["parts"] as? [[String: Any]] ?? []).compactMap { ProjectLibrary.Part($0) }
+            let project = body["project"] as? String ?? "", now = body["now"] as? Bool ?? false
+            Task {
+                do {
+                    if let video = try await library.bind(key, project: project, parts: parts, now: now) { reply(Self.describe(video), nil) }
+                    else { reply(true, nil) }
+                } catch { reply(nil, error.localizedDescription) }
+            }
         case "pickFiles":
             pickFiles(reply)
         case "takeFiles":
@@ -398,7 +431,7 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
         case "dropPlaylist":
             StandaloneLibrary.remove(key); reply(true, nil)
         case "hasFile":
-            reply(library.url(for: key) != nil, nil)
+            reply(library.asset(for: key) != nil, nil)
         case "bind":
             do { try library.bind(key, to: body["token"] as? String ?? ""); reply(true, nil) }
             catch { reply(nil, error.localizedDescription) }
@@ -430,6 +463,12 @@ extension AppViewController: UIDocumentPickerDelegate {
         guard let url = urls.first else { return reply(nil, nil) }
         if picking == .playlist { return addPlaylist(url, reply) }
         if picking == .files { return addFiles(urls, reply) }
+        if picking == .project {
+            Task {
+                do { reply(try await readProject(url), nil) } catch { reply(nil, error.localizedDescription) }
+            }
+            return
+        }
         if picking == .backup {
             do { reply(try backups.choose(url), nil) } catch { reply(nil, error.localizedDescription) }
             return

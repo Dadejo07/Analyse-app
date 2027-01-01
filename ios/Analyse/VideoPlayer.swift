@@ -11,7 +11,7 @@ final class PlayerView: UIView {
 final class VideoPlayer {
     let id: Int
     let view = PlayerView()
-    private let asset: AVURLAsset
+    private let asset: AVAsset
     private let player = AVPlayer()
     private let emit: ([String: Any]) -> Void
 
@@ -28,10 +28,10 @@ final class VideoPlayer {
     private var seeking = false
     private var lastSeekAt = 0.0
 
-    init(id: Int, url: URL, emit: @escaping ([String: Any]) -> Void) {
+    init(id: Int, asset: AVAsset, emit: @escaping ([String: Any]) -> Void) {
         self.id = id
         self.emit = emit
-        asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        self.asset = asset
         view.playerLayer.videoGravity = .resizeAspect
         allowAirPlay(Self.airPlay)
         Task { await load() }

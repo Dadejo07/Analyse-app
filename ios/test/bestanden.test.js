@@ -17,7 +17,7 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
   const pl = { name: 'Bespreking', uuid: 'PL1', highlights: [{ type: 1, uuid: 'f', name: 'Map 1', color: 'FF0000', children: [hl('c1', 1, 3, { type: 0, name: 'Aanvallen 00:01', color: '68F041', stillFrames: [{ start: 1, duration: 3 }], animatedDrawing: [[{ type: 2, start: 1, end: 4, color: 'FF0000', lineWidth: .004, startPoint: { x: .2, y: .2 }, endPoint: { x: .6, y: .6 }, arrowHeadEnd: 1, lineType: 0 }]] })] }, hl('c2', 7, 7.5, { type: 0, name: 'Los', color: '000000' })] };
   const choose = async (btn, files) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(btn)]); await fc.setFiles(files); await page.waitForSelector('#afOk'); await wait(150); };
   const add = async files => { await page.click('#homeMore'); await choose('#addFiles', files); };
-  const S = f => ev(`(()=>{ const ms=S.matches, tls=Object.values(S.tls), pls=Object.values(S.pls); return ${f}; })()`);
+  const S = f => ev(`(()=>{ const ms=S.matches, tls=Object.values(S.tls).filter(t => !t.loose), pls=Object.values(S.pls); return ${f}; })()`);
 
   // alles in één keer
   const pad = await ev(() => JSON.stringify({ type: 'analyse-codeblad', sheet: { ...JSON.parse(JSON.stringify(S.sheets[0])), name: 'Nieuw blad' } }));
@@ -26,7 +26,7 @@ const root = path.join(__dirname, '..', '..'), [video, shots] = process.argv.sli
   await shot('controle'); assert.equal(await S('ms.length'), 0); assert.equal(await page.locator('#afPad').inputValue(), 'b:3'); ok('controle vooraf, nog niets bewaard');
   await page.click('#afOk'); await page.waitForSelector('#mMore'); await wait(500);
   assert.deepEqual(await S('[ms.length, ms[0].name, !!ms[0].dataOnly, tls.length, tls[0].moments.length, tls[0].sheet.name, S.squads.at(-1).name, S.sheets.at(-1).name]'), [1, 'Ajax - Twente', false, 1, 3, 'Nieuw blad', 'selectie', 'Nieuw blad']);
-  const p = await S("(x=>[x.items[0].children[0].m, x.items[1].m, tls[0].drawings.length, tls[0].drawings[0].t, tls[0].drawings[0].strokes[0].tool])(pls.find(x=>x.name==='Bespreking'))"); assert.deepEqual(p, ['a1', '', 1, 2, 'arrow']); await shot('toegevoegd'); ok('video, tijdlijn, playlist met tekening, codeblad en selectie horen bij elkaar');
+  const p = await S("(x=>[x.items[0].children[0].m, looseOf(ms[0].id)[0].moments.length===1&&looseOf(ms[0].id)[0].moments[0].uuid===x.items[1].m, tls[0].drawings.length, tls[0].drawings[0].t, tls[0].drawings[0].strokes[0].tool])(pls.find(x=>x.name==='Bespreking'))"); assert.deepEqual(p, ['a1', true, 1, 2, 'arrow']); await shot('toegevoegd'); ok('video, tijdlijn, playlist met tekening, codeblad en selectie horen bij elkaar');
 
   // nog eens: dubbel herkend
   await page.click('#back'); await add([js('20261210 Ajax - Twente V1.MyVAProject.json', tl('Algemeen', 'a')), js('Bespreking Ajax.MyVAplaylist', pl)]); assert.match(await page.textContent('.modal'), /Deze clips staan al in Ajax - Twente/); assert.match(await page.textContent('.modal'), /Deze playlist staat al in de app/); assert(await page.isDisabled('#afOk')); await shot('dubbel'); await page.click('#afX'); ok('dubbele bestanden staan standaard uit');
