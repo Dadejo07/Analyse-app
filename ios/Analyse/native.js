@@ -52,8 +52,15 @@
   prop(M, 'currentSrc', s => s.url);
   prop(V, 'videoWidth', s => s.w);
   prop(V, 'videoHeight', s => s.h);
-  prop(M, 'playbackRate', s => s.want, (s, r) => {
-    if (r === s.want) return;
+  // Wisselt de snelheid twee keer binnen ongeveer 50 ms (heel kort op 2x drukken), dan blijft de speler van Apple soms een oude
+  // tijd melden. Tijdens het afspelen zit er daarom minstens 150 ms tussen; de laatste wens telt.
+  const RATE_GAP = 150;
+  prop(M, 'playbackRate', s => s.want, function setRate(s, r) {
+    clearTimeout(s.rateTimer);
+    if (r === s.want || els.get(s.id) !== s) return;
+    const wait = s.paused ? 0 : RATE_GAP - (Date.now() - (s.rateAt || 0));
+    if (wait > 0) { s.rateTimer = setTimeout(() => setRate(s, r), wait); return; }
+    s.rateAt = Date.now();
     s.time = timeOf(s); s.at = Date.now(); s.want = r; if (s.rate) s.rate = r;
     send({ cmd: 'rate', id: s.id, seq: ++s.seq, rate: r }); later(s, 'ratechange');
   });

@@ -109,6 +109,9 @@ function fakeNative() {
   const out = (await ev(() => __shared))[0], d = JSON.parse(Buffer.from(out.data, 'base64'));
   assert(/\.MyVAProject\.json$/.test(out.name)); assert.equal(d.rows.flatMap(r => r.highlights).length, 1); ok('export: ' + out.name);
 
+  // heel kort op 2x: de speler krijgt de tweede wissel pas na 150 ms, en de laatste wens telt
+  { const r = await ev(async () => { const v = __app.vid, rates = () => __log.filter(x => x.cmd === 'rate').map(x => x.rate), zz = ms => new Promise(q => setTimeout(q, ms)); if (v.paused) v.play(); v.playbackRate = 1; await zz(400); __app.C.rate = 1; v.playbackRate = 1; await zz(400); const n = rates().length, t0 = performance.now(), c0 = v.currentTime; __app.C.rate = 2; v.playbackRate = 2; await zz(20); __app.C.rate = 1; v.playbackRate = 1; const vlak = rates().slice(n); await zz(300); const na = rates().slice(n); const loop = v.currentTime - c0, echt = (performance.now() - t0) / 1000; v.pause(); return { vlak, na, nu: v.playbackRate, mis: loop - echt }; });
+    assert.deepEqual([r.vlak, r.na, r.nu], [[2], [2, 1], 1]); assert(r.mis > .05 && r.mis < .35, 'tijd ' + r.mis); ok('heel kort op 2x houdt de tijd goed'); }
   await page.click('#backBtn'); await wait(200); await page.reload(); await wait(300);
   const tl = await ev(() => Object.keys(__app.S.tls)[0]); await ev(id => go('code', id), tl); await wait(400);
   assert.equal(await ev(() => __app.vid.duration), 300); ok('na herstart opent de video vanzelf');
