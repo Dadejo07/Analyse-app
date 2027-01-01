@@ -212,7 +212,7 @@ button.plus{border-radius:14px;width:74px;height:74px;font-size:26px;color:var(-
 #drawBar #dTip:empty,#drawBar .hidden{display:none!important}
 #drawBar .dhold{display:flex;align-items:center;gap:4px;white-space:nowrap;color:#c9cdd5}
 #drawBar .dhold button{width:34px;padding:0;font-size:18px}
-#drawBar .dhold #dWait{width:auto;padding:0 10px;font-size:13px}
+#drawBar .dhold #dWait,#drawBar .dhold #dTurns{width:auto;padding:0 10px;font-size:13px}
 #drawBar #dHold{min-width:36px;text-align:center;color:#fff;font-variant-numeric:tabular-nums}
 #calBar{position:absolute;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 10px);width:min(640px,calc(100vw - 20px));display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:rgba(24,26,31,.96);border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 44px rgba(0,0,0,.5)}
 #field{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:8px;background:#101215;padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px)}
@@ -224,7 +224,7 @@ button.plus{border-radius:14px;width:74px;height:74px;font-size:26px;color:var(-
 #field #drawBar{position:static;transform:none;margin:0 auto;box-shadow:none;max-width:100%;flex:none;order:0}
 #field #drawBar.d-top,#field #drawBar.d-left{order:-1}
 #field #drawBar.d-left,#field #drawBar.d-right{height:100%;margin:0}
-#field #drawBar .dhold,#field #dBoard,#field #dDone,#field [data-tool=ring],#field [data-tool=spot],#field [data-tool=move]{display:none}
+#field #drawBar .dhold,#field #dTpl,#field #dBoard,#field #dDone,#field [data-tool=ring],#field [data-tool=spot],#field [data-tool=move]{display:none}
 #field.playing #drawBar,#field.playing .fmen{visibility:hidden}
 #field .bdc{display:flex;align-items:center;gap:6px;font-size:14px}
 #field .bdc input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none}
@@ -2040,7 +2040,7 @@ async function restoreAll(d){
   for(const t of n.timelines){ S.tls[t.id]=t; await DB.set('tl:'+t.id,t); } for(const p of n.playlists){ S.pls[p.id]=p; await savePl(p); } for(const a of n.anims){ S.anims[a.id]=a; await DB.set('anim:'+a.id,a); }
   if(n.sheets.length){ S.sheets=[...n.sheets,...S.sheets.filter(x=>!has(x,n.sheets))]; await saveSheets(); }
   if(n.squads.length){ S.squads=[...n.squads,...S.squads.filter(x=>!has(x,n.squads))]; await saveSquads(); }
-  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,autoAt:o.autoAt,reports:[...(d.settings.reports||[]),...(o.reports||[]).filter(x=>!has(x,d.settings.reports||[]))],animMaps:both(d.settings.animMaps,o.animMaps),plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
+  if(d.settings&&typeof d.settings==='object'){ const o=S.settings, both=(a,b)=>[...new Set([...(a||[]),...(b||[])])], tp=d.settings.plTemplates||[]; S.settings={...o,...d.settings,autoAt:o.autoAt,reports:[...(d.settings.reports||[]),...(o.reports||[]).filter(x=>!has(x,d.settings.reports||[]))],animMaps:both(d.settings.animMaps,o.animMaps),drawTpl:[...(d.settings.drawTpl||[]),...(o.drawTpl||[]).filter(x=>!has(x,d.settings.drawTpl||[]))],plTemplates:[...tp,...(o.plTemplates||[]).filter(x=>!has(x,tp))],keys:{...S.settings.keys,...d.settings.keys}}; await saveSettings(); }
   for(const m of n.matches){ m.backupAt=Date.now(); await saveMatch(m); }
   go('home'); toast('Alles is teruggezet'); }
 async function restoreBackup(){
@@ -2861,11 +2861,12 @@ function paintSurface(s){
   const d=shownDrawing(s), R=videoRect(s), on=DR.on&&DR.surf===s; R.g=g; clock=!on&&(s.hold||!d)?performance.now()/1000:.35;
   if(!d){ const f=followersAt(s.tl(),s.video.currentTime); if(f.length) paintStrokes(g,f,R,null); return; }
   if(on&&DR.cal) return paintCal(g,R);
-  const el=on?null:heldFor(s,d), show=boardAlpha(d,on,el); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:d.strokes, R, maskOf(d));
+  const el=on?null:heldFor(s,d), show=boardAlpha(d,on,el); if(show<1) paintStrokes(g, on&&DR.live?[...d.strokes,DR.live]:on?d.strokes:turnList(d,el,...stepOf(s)), R, maskOf(d));
   paintMini(g,d,R,on,show,el);
-  if(waiting(s)&&performance.now()>s.hold.until){ const t='Tik om verder te gaan'; g.font='600 15px -apple-system,sans-serif'; const q=g.measureText(t).width+32; g.fillStyle='rgba(0,0,0,.65)'; g.beginPath(); g.roundRect((w-q)/2,h-64,q,36,18); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,w/2,h-45.5); }
+  if(waiting(s)&&performance.now()>s.hold.until){ const t=turnsLeft(s.hold)?'Tik voor de volgende':'Tik om verder te gaan'; g.font='600 15px -apple-system,sans-serif'; const q=g.measureText(t).width+32; g.fillStyle='rgba(0,0,0,.65)'; g.beginPath(); g.roundRect((w-q)/2,h-64,q,36,18); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,w/2,h-45.5); }
   if(on) paintSel(g,R); }
 function paintSel(g,R){
+  if(DR.grp&&DR.grp.length&&!DR.surf.field){ const b=grpBox(R); g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.strokeRect(b.x,b.y,b.w,b.h); g.setLineDash([]); g.beginPath(); g.arc(b.x+b.w,b.y+b.h,8,0,TAU); g.fillStyle='#fff'; g.strokeStyle='#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }
   if(DR.sel){ if(['text','move','pen'].includes(DR.sel.tool)||DR.sel.smooth){ g.strokeStyle='rgba(79,140,255,.9)'; g.lineWidth=1.5; g.setLineDash([5,4]); g.stroke(shapePath(g,DR.sel,R)); g.setLineDash([]); }
     handlesOf(DR.sel,R).forEach(k=>{ if(k.from){ g.beginPath(); g.moveTo(...k.from); g.lineTo(...k.p); g.strokeStyle='#4f8cff'; g.lineWidth=2; g.stroke(); } g.beginPath(); g.arc(k.p[0],k.p[1],k.bend?6:8,0,Math.PI*2); g.fillStyle=k.bend?'#4f8cff':'#fff'; g.strokeStyle=k.bend?'#fff':'#4f8cff'; g.lineWidth=2.5; g.fill(); g.stroke(); }); } }
 function drawTick(s){ // elke beeldverversing: alleen opnieuw tekenen als er iets veranderd is
@@ -2874,7 +2875,13 @@ function drawTick(s){ // elke beeldverversing: alleen opnieuw tekenen als er iet
     if(fresh&&s.canvas.animate) s.canvas.animate([{opacity:0},{opacity:1}],{duration:220}); } }
 
 /* ---------- stopmoment: bij het afspelen even stilstaan bij een tekening ---------- */
-const goOn=s=>{ s.hold.go=true; s.hold.until=0; }, waiting=s=>!!(s.hold&&s.hold.d.wait&&!s.hold.go); // d.wait = pas verder als je op het beeld tikt
+// d.turns = de vormen komen één voor één in beeld: verdeeld over de pauze, of bij "Tot tik" per tik
+const turnGap=d=>Math.min(1.2,holdOf(d)/Math.max(1,d.strokes.length)), turnsLeft=h=>h.d.turns&&(h.step||1)<h.d.strokes.length;
+function turnList(d,el,step,since){ // wat er al te zien is; een pijl of lijn tekent zichzelf
+  if(!d.turns||d.strokes.length<2||el===null||el===undefined) return d.strokes; const gap=turnGap(d), n=step||1+Math.floor(el/gap+1e-6); if(n>d.strokes.length) return d.strokes;
+  const last=d.strokes[n-1], k=clamp((step?since:el-(n-1)*gap)/.4,0,1); return [...d.strokes.slice(0,n-1),...(k<1&&['arrow','line','pen'].includes(last.tool)?k>0?[{...last,cut:k}]:[]:[last])]; }
+const stepOf=s=>s.hold&&s.hold.d.wait?[s.hold.step||1,(performance.now()-(s.hold.stepAt||s.hold.at||0))/1000]:[];
+const goOn=s=>{ const h=s.hold; if(turnsLeft(h)){ h.step=(h.step||1)+1; h.stepAt=performance.now(); s.dirty=true; return; } h.go=true; h.until=0; }, waiting=s=>!!(s.hold&&s.hold.d.wait&&!s.hold.go); // d.wait = pas verder als je op het beeld tikt
 function stopTick(s, from, to){ // geeft true zolang het beeld stilstaat
   const v=s.video, T=v.currentTime;
   if(s.hold){ const h=s.hold, off=Math.abs(T-h.d.t);
@@ -2887,7 +2894,7 @@ function stopTick(s, from, to){ // geeft true zolang het beeld stilstaat
   const a=s.last; s.last=a!==null&&T<a&&a-T<.5?a:T; if(a===null||T<a||T-a>2.5) return false;
   const d=drawingsOf(s.tl()||{}).filter(x=>x.t>a&&x.t<=T&&holdOf(x)>0&&!(s.past&&s.past.id===x.id)&&x.t>=(from??-1)&&x.t<=(to??1e9)).sort((x,y)=>x.t-y.t)[0];
   if(!d) return false;
-  v.pause(); v.currentTime=d.t; s.hold={d, until:performance.now()+holdOf(d)*1000}; return true; }
+  v.pause(); v.currentTime=d.t; s.hold={d, at:performance.now(), until:performance.now()+holdOf(d)*1000}; return true; }
 
 /* ---------- lengte van een clip met de stopmomenten erbij ---------- */
 const holdsIn=(t,a,b)=>t?drawingsOf(t).filter(d=>d.t>=a-0.05&&d.t<=b&&holdOf(d)>0).sort((x,y)=>x.t-y.t):[];
@@ -2914,8 +2921,8 @@ drawBar.innerHTML=`<div class="dgrip" id="dSwap" role="button" aria-label="Balk 
     <label class="dsl" id="dTolL"><span>Gras</span><input type="range" id="dTol" min="1" max="12" step="0.5"></label>
     <button class="dtog" id="dArr">Pijl erbij</button><button class="dtog" id="dDash">Stippellijn</button><button class="dtog" id="dBack">Achter spelers</button><button class="dtog" id="dText">Wijzig tekst</button><button class="dtog" id="dTrack">Volg speler</button><label class="dsl" id="dTrL"><span>Volgtijd <b id="dTrV"></b></span><input type="range" id="dTrS" min="0.5" max="20" step="0.5"></label><span id="dTip"></span></div>
   <div class="dacts"><button class="dact" id="dUndo">${ico('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12"  transform="translate(0 -3)"/>',20)}<span>Ongedaan</span></button><button class="dact" id="dRedo">${ico('<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12"  transform="translate(0 -3)"/>',20)}<span>Opnieuw</span></button><button class="dact" id="dDel">${ico('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/>',20)}<span>Wis alles</span></button>
-    <span class="dhold"><span>Pauze</span><button id="dMin" aria-label="Korter">−</button><b id="dHold"></b><button id="dPlus" aria-label="Langer">＋</button><button class="dtog" id="dWait">Tot tik</button></span>
-    <button class="dact" id="dBoard">${ico('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>',20)}<span>2D-bord</span></button><button class="dact" id="dSave">${ico('<path d="M12 15V4M8 7.5L12 4l4 3.5M7 11H5v9h14v-9h-2"/>',20)}<span>Deel foto</span></button><button class="dtog" id="dKeep">Bewaren</button><button class="primary" id="dDone">Klaar</button></div>`;
+    <span class="dhold"><span>Pauze</span><button id="dMin" aria-label="Korter">−</button><b id="dHold"></b><button id="dPlus" aria-label="Langer">＋</button><button class="dtog" id="dWait">Tot tik</button><button class="dtog" id="dTurns">Om de beurt</button></span>
+    <button class="dact" id="dBoard">${ico('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>',20)}<span>2D-bord</span></button><button class="dact" id="dTpl">${ico('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8"/>',20)}<span>Kopie</span></button><button class="dact" id="dSave">${ico('<path d="M12 15V4M8 7.5L12 4l4 3.5M7 11H5v9h14v-9h-2"/>',20)}<span>Deel foto</span></button><button class="dtog" id="dKeep">Bewaren</button><button class="primary" id="dDone">Klaar</button></div>`;
 const TIPS={arrow:'Sleep aan een blauw bolletje voor een bocht', line:'Sleep aan een blauw bolletje voor een bocht', chain:'Tik speler voor speler aan', move:'Pak een speler op en sleep hem naar de nieuwe plek', select:'Tik een vorm aan om hem aan te passen', ring:'Tik op een speler, de markering klikt vast op zijn voeten', spot:'Tik op een speler', text:'Tik waar de tekst moet komen'};
 // welke eigenschap een knop aanpast: bij een linie apart voor de lijnen en de rondjes
 const styleKey=k=>{ const t=DR.sel?DR.sel.tool:DR.tool; return t==='chain'&&DR.part==='node'?({color:'nc',w:'nw'}[k]||k):t==='zone'&&DR.part==='fill'&&k==='color'?'fc':k; };
@@ -2946,16 +2953,16 @@ function drawUI(){
   has('#dArr',kind==='move'); cls('#dArr',arrow); has('#dDash',(line&&!node&&!inner)||arrow); cls('#dDash',st.dash); has('#dBack',line&&kind!=='spot'&&!field); cls('#dBack',st.back); has('#dTolL',line&&kind!=='spot'&&st.back&&!field); if(DR.cur) $('#dTol').value=DR.cur.tol||TOL; has('#dText',!!DR.sel&&(kind==='text'||DR.sel.kind==='name'));
   const end=DR.sel?trackEnd(DR.sel):0; has('#dTrack',DR.sel&&man&&!field); cls('#dTrack',end); $('#dTrack').textContent=end?'Volgt '+secs(+end.toFixed(1)):'Volg speler'+(kind==='chain'?'s':''); has('#dTrL',DR.sel&&man&&!field); { const v=end?Math.round(end*2)/2:S.settings.trackSecs||4; $('#dTrS').value=v; $('#dTrV').textContent=secs(v); }
   $('#dTip').textContent=field&&kind==='select'?'Sleep een speler, de bal of een vorm':kind==='zone'?(DR.sel?(DR.sel.shape==='free'&&!DR.sel.smooth?'Tik voor nog een hoek':''):DR.shape==='free'?'Teken de vorm in één keer, of tik de hoeken aan':'Sleep over het veld'):DR.sel&&kind!=='chain'&&!TIPS[kind]?.startsWith('Sleep')?'':TIPS[kind]||'';
-  $('#dDel span').textContent=DR.sel?'Wis deze':'Wis alles'; $('#dUndo').disabled=!DR.undo.length; $('#dRedo').disabled=!DR.redo.length; if(DR.cur) $('#dBoard').classList.toggle('on',!!DR.cur.board);
-  cls('#dWait',DR.cur&&DR.cur.wait); if(DR.cur) $('#dHold').textContent=pauseOf(DR.cur)?secs(pauseOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
+  $('#dDel span').textContent=DR.sel||DR.grp?'Wis deze':'Wis alles'; $('#dUndo').disabled=!DR.undo.length; $('#dRedo').disabled=!DR.redo.length; if(DR.cur) $('#dBoard').classList.toggle('on',!!DR.cur.board);
+  cls('#dWait',DR.cur&&DR.cur.wait); cls('#dTurns',DR.cur&&DR.cur.turns); if(DR.cur) $('#dHold').textContent=pauseOf(DR.cur)?secs(pauseOf(DR.cur)):'uit'; if(DR.surf){ DR.surf.dirty=true; if(field) fieldUI(field); } drawBar.querySelectorAll('input[type=range]').forEach(paintRange); }
 const paintRange=e=>e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%');
 drawBar.addEventListener('input',e=>{ if(e.target.type==='range') paintRange(e.target); });
 const snap=()=>{ const F=DR.surf.field; return JSON.stringify(F?{i:F.i,f:F.doc.frames,up:F.doc.up,part:F.doc.part,col:F.doc.col,secs:F.doc.secs,goals:F.doc.goals}:DR.cur.strokes); };
 function unsnap(j){ const F=DR.surf.field, v=JSON.parse(j); if(F){ F.doc.frames=v.f; F.doc.up=v.up; F.doc.part=v.part; F.doc.col=v.col; F.doc.secs=v.secs; F.doc.goals=v.goals; F.sel=-1; goFrame(F,v.i); } else DR.cur.strokes=v; }
 function remember(before){ if(before!==snap()){ DR.undo.push(before); DR.redo=[]; } drawUI(); }
 function change(fn){ const b=snap(); fn(); remember(b); }
-function history(from,to){ if(!from.length) return; to.push(snap()); unsnap(from.pop()); DR.sel=null; drawUI(); }
-drawBar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ DR.tool=b.dataset.tool; DR.sel=null; if(DR.surf.field) DR.surf.field.sel=-1; drawUI(); });
+function history(from,to){ if(!from.length) return; to.push(snap()); unsnap(from.pop()); DR.sel=null; DR.grp=null; drawUI(); }
+drawBar.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ DR.tool=b.dataset.tool; DR.sel=null; DR.grp=null; if(DR.surf.field) DR.surf.field.sel=-1; drawUI(); });
 drawBar.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{ DR.part=b.dataset.part; drawUI(); });
 const setStyle=(k,v)=>{ k=styleKey(k); DR[k]=v; if(DR.sel) change(()=>{ DR.sel[k]=v; }); else drawUI(); };
 drawBar.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setStyle('color',b.dataset.col));
@@ -2973,12 +2980,25 @@ $('#dDash').onclick=()=>setStyle('dash',!(DR.sel||DR).dash);
 $('#dArr').onclick=()=>{ const v=!(DR.sel?DR.sel.arr:S.settings.moveArrow); S.settings.moveArrow=v; saveSettings(); if(DR.sel) change(()=>{ DR.sel.arr=v; }); else drawUI(); };
 $('#dUndo').onclick=()=>history(DR.undo,DR.redo);
 $('#dRedo').onclick=()=>history(DR.redo,DR.undo);
-$('#dDel').onclick=()=>change(()=>{ DR.cur.strokes=DR.sel?DR.cur.strokes.filter(s=>s!==DR.sel):[]; DR.sel=null; if(!DR.cur.strokes.length) DR.cur.keep=false; });
+$('#dDel').onclick=()=>change(()=>{ DR.cur.strokes=DR.sel?DR.cur.strokes.filter(s=>s!==DR.sel):DR.grp?DR.cur.strokes.filter(s=>!DR.grp.includes(s)):[]; DR.grp=null; DR.sel=null; if(!DR.cur.strokes.length) DR.cur.keep=false; });
 const setHold=d=>{ const h=clamp(Math.round((pauseOf(DR.cur)+d)*2)/2,0,30); DR.cur.hold=h; DR.cur.keep=h>0; if(!h) DR.cur.wait=false; if(h){ S.settings.drawHold=h; saveSettings(); } drawUI(); };
 $('#dWait').onclick=()=>toggleWait(DR.cur);
 function toggleWait(d){ d.wait=!d.wait; if(d.wait){ d.keep=true; if(!holdOf(d)) d.hold=2; toast('Bij het afspelen gaat het beeld pas verder als je erop tikt'); } drawUI(); }
+$('#dTurns').onclick=()=>{ const d=DR.cur; d.turns=!d.turns; if(d.turns){ d.keep=true; if(!holdOf(d)) d.hold=2; toast(d.wait?'Bij elke tik komt de volgende vorm in beeld':'De vormen komen tijdens de pauze één voor één in beeld'); } drawUI(); };
 $('#dMin').onclick=()=>setHold(-.5); $('#dPlus').onclick=()=>setHold(.5);
 $('#dDone').onclick=()=>stopDrawing(true);
+/* kopiëren, plakken en sjablonen: zonder wat bij dit ene beeld hoort (uitgeknipte of gevolgde speler) */
+const bareStrokes=l=>l.filter(s=>s.tool!=='move').map(s=>{ const c=JSON.parse(JSON.stringify(s)); ['tr','trLen','stay','sil','sbox','soff'].forEach(k=>delete c[k]); if(c.kind==='glow') c.kind='ring'; return c; });
+function putStrokes(l){ if(!DR.on||DR.surf.field) return; change(()=>{ const n=bareStrokes(l); DR.cur.strokes.push(...n); DR.tool='select'; if(n.length===1){ DR.sel=n[0]; DR.grp=null; } else { DR.sel=null; DR.grp=n; } }); if(l.length>1) toast('Sleep het geheel naar de goede plek'); }
+function grpBox(R){ const q=DR.grp.flatMap(s=>s.tool==='ring'||s.tool==='spot'?[[2*s.pts[0][0]-(s.pts[1]||s.pts[0])[0],s.pts[0][1]],...s.pts]:s.pts), x=q.map(a=>a[0]), y=q.map(a=>a[1]), a=toPx([Math.min(...x),Math.min(...y)],R), b=toPx([Math.max(...x),Math.max(...y)],R); return {x:a[0]-16,y:a[1]-16,w:b[0]-a[0]+32,h:b[1]-a[1]+32}; }
+$('#dTpl').onclick=()=>{ const own=S.settings.drawTpl||(S.settings.drawTpl=[]), one=DR.sel, src=bareStrokes(one?[one]:DR.cur.strokes), lost=(one?[one]:DR.cur.strokes).length-src.length;
+  modal(`<h3>Kopiëren en sjablonen</h3><div class="row" style="flex-wrap:wrap;gap:8px"><button id="tpCopy" ${src.length?'':'disabled'}>${one?'Kopieer deze vorm':'Kopieer alles'}</button><button id="tpPaste" ${DR.clip?'':'disabled'}>Plak</button><button id="tpKeep" ${src.length?'':'disabled'}>Bewaar als sjabloon</button></div>
+    ${lost?'<p class="muted small">Een verplaatste speler hoort bij dit beeld en gaat niet mee.</p>':''}<h2 style="margin:18px 0 8px">Sjablonen</h2><div class="row" id="tpList" style="flex-wrap:wrap;gap:10px;align-items:stretch"></div><div class="actions"><button class="ghost" id="tpX">Sluiten</button></div>`,(m,close)=>{
+    const list=()=>{ $('#tpList',m).innerHTML=own.map((t,i)=>`<div style="width:172px"><button data-tp="${i}" aria-label="${esc(t.name)}" style="display:block;width:100%;height:auto;padding:0;overflow:hidden;border-radius:10px"><canvas width="344" height="194" style="width:100%;display:block"></canvas></button><div class="row" style="flex-wrap:nowrap;gap:4px"><span class="small" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</span>${dots(`data-tm="${i}"`)}</div></div>`).join('')||'<span class="muted small">Nog geen sjablonen. Teken iets en kies Bewaar als sjabloon.</span>';
+      m.querySelectorAll('[data-tp]').forEach(b=>{ const t=own[b.dataset.tp], g=$('canvas',b).getContext('2d'); g.fillStyle='#4d6b35'; g.fillRect(0,0,344,194); { const q=t.strokes.flatMap(x=>x.pts), X=q.map(v=>v[0]), Y=q.map(v=>v[1]), x0=Math.min(...X), y0=Math.min(...Y), dx=Math.max(...X)-x0, dy=Math.max(...Y)-y0, k=clamp(.72/Math.max(dx,dy,.01),.5,2.6), w=344*k, h=194*k; if(q.length) paintStrokes(g,t.strokes,{x:172-(x0+dx/2)*w,y:97-(y0+dy/2)*h,w,h,flat:false,u:0,g},null); } b.onclick=()=>{ close(); putStrokes(t.strokes); }; });
+      m.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{ const t=own[b.dataset.tm]; popMenu(b,[['tp-name','Naam wijzigen',async()=>{ const n=await prompt2('Naam van het sjabloon',t.name); if(n){ t.name=n; await saveSettings(); list(); } }],['tp-new',src.length?'Vervangen door deze tekening':'',async()=>{ t.strokes=src; await saveSettings(); list(); }],['tp-del','Verwijderen',async()=>{ own.splice(own.indexOf(t),1); await saveSettings(); list(); },true]].filter(x=>x[1])); }); };
+    list(); $('#tpX',m).onclick=close; $('#tpCopy',m).onclick=()=>{ DR.clip=src; close(); toast('Gekopieerd. Ga naar een ander moment, tik op Teken, Kopie en dan Plak.'); }; $('#tpPaste',m).onclick=()=>{ close(); putStrokes(DR.clip); };
+    $('#tpKeep',m).onclick=async()=>{ const n=await prompt2('Naam van het sjabloon','Sjabloon '+(own.length+1)); if(!n) return; own.push({id:shortId(),name:n,strokes:src}); await saveSettings(); list(); }; }); };
 $('#dTrack').onclick=()=>{ const st=DR.sel; if(!st) return; if(st.tr) return change(()=>{ delete st.tr; delete st.trLen; }); trackSel(); };
 async function trackSel(){ const st=DR.sel, s=DR.surf, d=DR.cur; if(DR.busy) return;
   const job={}; DR.busy=job; const bg=document.createElement('div'); bg.className='dbusy'; bg.innerHTML='<div><b>Speler volgen…</b><i><u></u></i><button class="small">Stop</button></div>'; s.box.parentNode.appendChild(bg); $('button',bg).onclick=()=>{ job.stop=true; }; job.say=k=>{ $('u',bg).style.width=k*100+'%'; };
@@ -3055,7 +3075,7 @@ function miniRect(b,R,editing){ const show=b.show==='l'||b.show==='r'?'box':b.sh
 const heldFor=(s,d)=>s.hold?holdOf(d)-(s.hold.until-performance.now())/1000:null, boardFrom=d=>d.board.show==='full'&&d.strokes.length?playsOn(d)?pauseOf(d):holdOf(d)/2:0;
 function boardAlpha(d,on,el){ if(on||!d.board||d.board.show!=='full') return 0; if(!d.strokes.length) return 1; if(el===null) return 0; return clamp((el-boardFrom(d))/.35+.5,0,1); }
 const boardMoves=d=>!!(d.board&&d.board.show&&(d.board.frames||d.board.lines!==false&&(d.board.strokes||[]).length));
-const heldLive=d=>boardMoves(d)||!!(d.board&&d.board.show==='full'&&d.strokes.length)||d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment'); // beweegt er iets tijdens de pauze?
+const heldLive=d=>!!(d.turns&&d.strokes.length>1)||boardMoves(d)||!!(d.board&&d.board.show==='full'&&d.strokes.length)||d.strokes.some(q=>['segment','radar','pointer'].includes(q.kind)||q.node==='segment'); // beweegt er iets tijdens de pauze?
 function paintMini(g,d,R,on,full,el){ const b=d.board; if(!b) return;
   const t=on||el==null||!boardMoves(d)?null:Math.max(0,el-boardFrom(d)), put=(k,x,y,w,o)=>t===null?paintBoard(k,x,y,w,{...b,win:winFor(b,0)},o):paintAnim(k,x,y,w,b.frames?b:{...b,frames:[{pl:b.pl,strokes:b.strokes||[]}]},t,{big:false,...o});
   if(full>0){ g.save(); g.globalAlpha=full; g.fillStyle='#16351d'; g.fillRect(R.x,R.y,R.w,R.h); const w=Math.min(R.w,R.h*animAsp(b)), y0=R.y+(R.h-w/animAsp(b))/2; if(full<1){ const c=layer('board',g); put(c,R.x+(R.w-w)/2,y0,w,{big:true}); stamp(g,c); } else put(g,R.x+(R.w-w)/2,y0,w,{big:true}); g.restore(); return; }
@@ -3221,7 +3241,7 @@ async function filmClip(film,sheet,v,c,t,done){ const {c:cv,g,R}=sheet, V=fitIn(
   const run=async(a,b)=>{ for(let x=a;x<b-.02;){ const y=Math.min(b,x+2), busy=t&&drawingsOf(t).some(d=>drawEndOf(d)>x&&d.t<y), n=busy?y:Math.min(b,x+4); // gevolgde spelers: de markering loopt mee over de video
       await film.video(v,x,n,busy?T=>{ const l=followersAt(t,T); if(!l.length) return null; clock=T; g.clearRect(0,0,cv.width,cv.height); paintStrokes(g,l,A,null); return cv; }:null); done(n-x); x=n; } };
   let T=c.start; for(const d of holdsIn(t,c.start,end)){ await run(T,d.t); T=Math.max(T,d.t); await drawingReady(d); const base=filmSheet(cv.width,cv.height); base.g.fillStyle='#000'; base.g.fillRect(0,0,cv.width,cv.height); base.g.drawImage(await frameAt(v,d.t),...V);
-    const len=holdOf(d), live=heldLive(d), dt=live?FRAME:len, mask=maskOf(d); for(let e=0;e<len-.001;e+=dt){ const q=Math.min(dt,len-e), full=boardAlpha(d,false,e); clock=e+1; g.globalAlpha=1; g.drawImage(base.c,0,0); if(full<1) paintStrokes(g,d.strokes,A,mask); paintMini(g,d,A,false,full,e); await film.still(cv,q); done(q); } }
+    const len=holdOf(d), live=heldLive(d), dt=live?FRAME:len, mask=maskOf(d); for(let e=0;e<len-.001;e+=dt){ const q=Math.min(dt,len-e), full=boardAlpha(d,false,e); clock=e+1; g.globalAlpha=1; g.drawImage(base.c,0,0); if(full<1) paintStrokes(g,turnList(d,e),A,mask); paintMini(g,d,A,false,full,e); await film.still(cv,q); done(q); } }
   await run(T,end); }
 // clips = lijst uit een playlist (ook 2D-animaties); m = de wedstrijd, of src = het adres van de video
 async function shareFilm(name,clips,m,src){ const list=clips.filter(c=>c.anim?S.anims[c.anim]:c.end>c.start); if(!list.length) return toast('Hier staan nog geen clips in'); const needs=list.some(c=>!c.anim); const srcOf=typeof src==='function'?src:null; if(srcOf&&list.some(c=>!c.anim&&!srcOf(c))) return toast('Van een clip ontbreekt het filmpje'); if(needs&&!src) src=m&&await videoUrlOf(m); if(needs&&!src) return toast('Open eerst de tijdlijn en kies de video');
@@ -3277,7 +3297,7 @@ function startDrawing(s){
   const t=s.tl(); if(!t) return toast('Dit moment staat niet meer in een tijdlijn');
   const ran=!s.video.paused||!!s.hold; s.video.pause(); s.hold=null; s.want=null; if(s===mainSurf) closeMomentPanel();
   const T=+s.video.currentTime.toFixed(3);
-  Object.assign(DR,{on:true, surf:s, tl:t, cur:drawingAt(t,T)||{id:shortId(), t:T, hold:S.settings.drawHold, strokes:[]}, live:null, sel:null, drag:null, undo:[], redo:[], frame:null, cal:null, busy:null});
+  Object.assign(DR,{on:true, surf:s, tl:t, cur:drawingAt(t,T)||{id:shortId(), t:T, hold:S.settings.drawHold, strokes:[]}, live:null, sel:null, grp:null, drag:null, undo:[], redo:[], frame:null, cal:null, busy:null});
   DR.ran=ran; DR.was=drawingsOf(t).includes(DR.cur)?JSON.stringify(DR.cur):''; if(s.brief&&!DR.was) DR.cur={...DR.cur,hold:S.settings.drawHold};
   DR.cur.strokes.forEach(st=>{ if(st.mid){ st.pts=nodesOf(st); delete st.mid; } });
   lookAtField(s, DR.cur, t); s.box.parentNode.classList.add('drawing'); s.box.parentNode.appendChild(drawBar); drawBar.classList.remove('hidden'); dock(); drawUI(); keepUI(); }
@@ -3297,7 +3317,7 @@ function stopDrawing(say){
 const evPos=(s,e)=>{ const r=s.box.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
 const evNorm=(s,p)=>{ const R=videoRect(s); return [+((p[0]-R.x)/R.w).toFixed(4),+((p[1]-R.y)/R.h).toFixed(4)]; };
 const near=(a,b,d)=>Math.hypot(a[0]-b[0],a[1]-b[1])<d;
-function drawAbort(){ if(!DR.drag) return; unsnap(DR.drag.before); DR.drag=null; DR.live=null; DR.sel=null; drawUI(); }
+function drawAbort(){ if(!DR.drag) return; unsnap(DR.drag.before); DR.drag=null; DR.live=null; DR.sel=null; DR.grp=null; drawUI(); }
 async function drawStart(s,e){
   if(DR.busy) return; if(DR.drag) drawAbort(); const p=evPos(s,e), n=evNorm(s,p), R=videoRect(s), before=snap(), g=R.g=s.g, pen=e.pointerType==='pen', F=s.field; if(F&&F.play) return stopPlay(F);
   { const b=!F&&DR.cur.board, q=b&&miniRect(b,R,true); if(q&&!DR.cal&&p[0]>q.x-14&&p[1]>q.y-14&&p[0]<q.x+q.w+14&&p[1]<q.y+q.h+14&&!(DR.sel&&handlesOf(DR.sel,R).some(k=>near(k.p,p,20)))){ DR.drag={id:e.pointerId,pen,before,start:p,mini:near(p,[q.x+q.w,q.y+q.h],34)?'size':near(p,[q.x,q.y],34)?'top':'move',o:(b.box||[0,0,.27]).slice(),q}; return; } } // het 2D-bord in beeld: slepen, groter maken of openen
@@ -3308,6 +3328,7 @@ async function drawStart(s,e){
     return grab(DR.sel, h.i===0&&['ring','spot'].includes(DR.sel.tool)?'all':h.i); }
   const hits=st=>{ const P=shapePath(g,st,R); g.save(); g.setTransform(1,0,0,1,0,0); g.setLineDash([]); g.lineWidth=30;
     const ok=g.isPointInStroke(P,p[0],p[1])||(['ring','spot','zone','text','move'].includes(st.tool)&&g.isPointInPath(P,p[0],p[1])); g.restore(); return ok; };
+  if(DR.grp&&!F){ const b=grpBox(R), sz=near(p,[b.x+b.w,b.y+b.h],26); if(sz||p[0]>b.x&&p[0]<b.x+b.w&&p[1]>b.y&&p[1]<b.y+b.h){ DR.drag={id:e.pointerId,pen,start:p,before,last:n,grp:sz?'size':'all',b,pts:DR.grp.map(s=>s.pts.map(a=>[...a]))}; return; } DR.grp=null; }
   if(F&&DR.tool==='select'){ const go=(F.doc.goals||[])[F.goal], px=R.u/(PW+2*MG); if(go&&near(p,toPx(toBoard(...goalKnob(go,px),F.doc.up),R),20)){ DR.drag={id:e.pointerId,pen,start:p,before,goal:F.goal,turn:true}; return; }
     const was=F.goal; F.goal=-1; if(F.near(p,R)<0&&F.bend(p,R,false)<0){ const j=goalHit(F,p,R); if(j>=0){ DR.sel=null; F.sel=-1; F.goal=j; DR.drag={id:e.pointerId,pen,start:p,before,goal:j,last:n,o:F.doc.goals[j].slice(0,2)}; return drawUI(); } } if(was>=0) s.dirty=true;
     const k=F.near(p,R), c=F.bend(p,R,k>=0); if(c>=0){ DR.sel=null; F.sel=c; DR.drag={id:e.pointerId,pen,start:p,before,bend:c}; return drawUI(); } if(k>=0){ DR.sel=null; F.sel=k; DR.drag={id:e.pointerId,pen,start:p,before,man:k,last:n,o:DR.cur.pl[k].slice(0,2)}; return drawUI(); } F.sel=-1; }
@@ -3327,6 +3348,8 @@ async function drawStart(s,e){
 function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live; e.preventDefault();
   if(d.cal!==undefined){ const c=DR.cal; if(!c) return; const was=c.dst[d.cal]; c.dst[d.cal]=[d.o[0]+n[0]-d.last[0],d.o[1]+n[1]-d.last[1]]; const M=quadM(c.src,c.dst); if(M) c.M=M; else c.dst[d.cal]=was; s.dirty=true; return; }
   if(!st&&!d.far){ if(near(p,d.start,d.man!==undefined||d.bend!==undefined?4:7)) return; d.far=true; } // een tik met een trillende vinger verschuift niets
+  if(d.grp){ const dx=n[0]-d.last[0], dy=n[1]-d.last[1], k=clamp(Math.max((p[0]-d.b.x)/d.b.w,.01),.2,4), o=evNorm(s,[d.b.x,d.b.y]), f=v=>+v.toFixed(4);
+    DR.grp.forEach((q,i)=>{ q.pts=d.pts[i].map(a=>d.grp==='all'?[f(a[0]+dx),f(a[1]+dy),...a.slice(2)]:[f(o[0]+(a[0]-o[0])*k),f(o[1]+(a[1]-o[1])*k),...a.slice(2).map(h=>h*k)]); }); s.dirty=true; return; }
   if(d.mini){ const R=videoRect(s), b=DR.cur.board, k=R.w/animAsp(b)/R.h, dx=(p[0]-d.start[0])/R.w, dy=(p[1]-d.start[1])/R.h; let [x,y,w]=d.o; if(d.mini==='move'){ x+=dx; y+=dy; } else { const z=d.mini==='size'?1:-1, was=w; w=clamp(w+z*(dx+dy/k)/2,.14,Math.min(1,1/k)); if(z<0){ x+=was-w; y+=(was-w)*k; } }
     b.box=[clamp(x,0,1-w),clamp(y,0,1-w*k),w].map(v=>+v.toFixed(4)); s.dirty=true; return; }
   if(d.goal!==undefined){ const F=s.field, q=F.doc.goals[d.goal], b=fromBoard(n,F.doc.up); if(d.turn){ const v=(Math.atan2(b[1]-q[1],b[0]-q[0])*180/Math.PI+360)%360, c=Math.round(v/45)*45; q[2]=Math.round(Math.abs(v-c)<6?c:v)%360; } else { const a=fromBoard(d.last,F.doc.up); q[0]=+clamp(d.o[0]+b[0]-a[0],-3,PL+3).toFixed(1); q[1]=+clamp(d.o[1]+b[1]-a[1],-3,PW+3).toFixed(1); } s.dirty=true; return; }
@@ -3344,7 +3367,7 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
       else { const b=textBox(s.g,q,R); q.w=clamp((b.fs*Math.max(.1,Math.abs(turned(c,p,-(q.rot||0))[0]-c[0]))/(b.w/2)/(R.u||R.h)-.018)/.01,0,14); $('#dW').value=q.w; } }
     else q.pts[d.i]=[...n,...(q.pts[d.i]||[]).slice(2)]; }
   s.dirty=true; }
-function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; let ask=null;
+function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; if(d.grp) return remember(d.before); let ask=null;
   if(d.mini){ if(!d.far) return openBoard(); S.settings.boardBox=DR.cur.board.box; return saveSettings(); } if(d.man!==undefined||d.bend!==undefined||d.goal!==undefined) return remember(d.before);
   if(s.field&&DR.sel&&DR.sel.tool==='chain') linkChain(DR.sel,DR.cur.pl,s.field.doc.up,true);
   if(st){
@@ -3709,13 +3732,13 @@ const ANGLE1='00000001-0001-0000-0000-000000000001';
 function myvaDrawings(t, c){
   const R={x:0,y:0,w:1920,h:1080}, r4=v=>+v.toFixed(4), pt=p=>({x:r4(p[0]/R.w),y:r4(1-p[1]/R.h)}), hex=h=>h.replace('#','').toUpperCase(), stills=[], tracks=[], g=document.createElement('canvas').getContext('2d'); let shift=0;
   const ds=drawingsOf(t).filter(d=>d.t>=c.start-.05&&d.t<=c.end&&(holdOf(d)>0||d.strokes.some(s=>s.tr||s.stay))).sort((a,b)=>a.t-b.t);
-  for(const d of ds){ const at=Math.max(0,d.t-c.start), hold=holdOf(d), from=at+shift, to=from+hold; let fin=to; if(hold>0) stills.push({start:r4(at),duration:hold,uuid:uuid()});
+  for(const d of ds){ const at=Math.max(0,d.t-c.start), hold=holdOf(d), begin=at+shift, to=begin+hold; let from=begin, fin=to, nth=0; if(hold>0) stills.push({start:r4(at),duration:hold,uuid:uuid()});
     const base=(st,type,a,b,color=st.color,alpha=1)=>({type,uniqueID:uuid(),start:r4(a),end:r4(b),alpha:r4(alpha),color:hex(color),animate:false,shadow:false,'3D':false,sortingOrderPrefered:0,lineWidth:r4(strokeW(st,R)/R.w),rect:{x:0,y:0,width:0,height:0}});
     const line=(st,p,q,head,ctl)=>({...base(st,2,from,fin),startPoint:pt(p),endPoint:pt(q),...(ctl?{controlPoint:pt(ctl)}:{}),arrowHeadStart:0,arrowHeadEnd:head?1:0,arrowType:2,isArc:false,lineType:st.dash?1:0,controlHeight:.05,threeDPerspective:1.3});
     const thin=(pts,n)=>pts.length<=n?pts:Array.from({length:n},(_,i)=>pts[Math.round(i*(pts.length-1)/(n-1))]);
     const mark=(st,o,a,b,col,kind,text)=>({...base(st,7,a,b,col,kind==='disc'?.75:.95),rect:{x:r4((o.x-o.rx)/R.w),y:r4(1-(o.y+o.ry)/R.h),width:r4(2*o.rx/R.w),height:r4(2*o.ry/R.h)},beam:false,pillar:kind==='beam',flag:false,fill:kind==='disc',startAngle:0,endAngle:360,font:'Verdana',fontSize:64,text:text||'',textColor:'FFFFFFFF',textPosition:5,textSize:1,
       shapeFillColor:hex(col)+Math.round((st.fill??.28)*255).toString(16).padStart(2,'0').toUpperCase(),shapeGradientColor:hex(col)+'FF',shapeStrokeColor:hex(col)+'FF',shapeOrbital:kind==='segment'||kind==='radar',shapeOrbitalColor:hex(col)+'FF',shapePoints:0,shapeRotation:0,connectorConfig:{color:hex(st.color)+'FF'},connectorEndPointUUIDs:[],threeDPerspective:1.18});
-    for(let st of d.strokes){ if(st.tool==='move'){ if(!st.arr) continue; st=moveArrow(st); } const pts=st.pts.map(p=>toPx(p,R)); fin=to+(st.tr?0:Math.min(st.stay||0,Math.max(0,c.end-d.t)));
+    for(let st of d.strokes){ if(d.turns&&hold>0) from=begin+turnGap(d)*nth++; if(st.tool==='move'){ if(!st.arr) continue; st=moveArrow(st); } const pts=st.pts.map(p=>toPx(p,R)); fin=to+(st.tr?0:Math.min(st.stay||0,Math.max(0,c.end-d.t)));
       if(fin>from){
         if(st.tool==='arrow'||st.tool==='line'){ const n=nodesOf(st).map(p=>toPx(p,R)), head=st.tool==='arrow'; if(n.length<3) tracks.push([line(st,n[0],n[1]||n[0],head)]); else if(n.length===3) tracks.push([line(st,n[0],n[2],head,[2*n[1][0]-(n[0][0]+n[2][0])/2,2*n[1][1]-(n[0][1]+n[2][1])/2])]);
           else { const l=thin(linePts(st,R),14); for(let i=1;i<l.length;i++) tracks.push([line(st,l[i-1],l[i],head&&i===l.length-1)]); } }
@@ -3943,13 +3966,13 @@ function makeBeam(surf,v){ let sent='', clip='', last=null, look=0, sig='', blac
   const zoomNow=()=>{ const z=surf.zoom(), w=surf.box.clientWidth, h=surf.box.clientHeight, r=videoRect(surf); return z.s>1.001?[z.s,(w/2-r.x)/r.w,(h/2-r.y)/r.h]:[1,.5,.5]; };
   return {again, black(x){ black=x; }, zoom(k){ if(k==='hold') held=zoom==='full'?[1,.5,.5]:zoomNow(); if(k==='hold'&&held[0]<1.01) toast('Zoom eerst in met Zoom: scherm doet mee, en zet hem dan vast'); zoom=k; }, stop(){ Beam.change=null; Beam.close(); Beam.on=false; },
     tick(c,f,ap,t,rate){ if(!Beam.on) return; const n=performance.now(), film=f?f.id||c.anim:'', d=f?null:shownDrawing(surf), live=!f&&DR.on&&DR.surf===surf;
-      if(n>look||live){ if(!live) look=n+400; sig=f?String(f.changed||0):drawsOf(t,c).map(x=>x.id+x.t+'/'+holdOf(x)+drawSig(x)+'/'+(x.mask||'').length+'/'+x.strokes.map(q=>(q.tr?q.tr.length+'.'+(q.trLen||''):'')+(q.back?'b':'')).join()).join(); }
+      if(n>look||live){ if(!live) look=n+400; sig=f?String(f.changed||0):drawsOf(t,c).map(x=>x.id+x.t+'/'+holdOf(x)+(x.turns?'b':'')+(x.wait?'w':'')+drawSig(x)+'/'+(x.mask||'').length+'/'+x.strokes.map(q=>(q.tr?q.tr.length+'.'+(q.trLen||''):'')+(q.back?'b':'')).join()).join(); }
       const k=[c.uuid||c.id||c.m,c.start,film,sig,v.videoWidth,v.currentSrc||''].join('|'); if(k!==clip){ clip=k; sent=''; Beam.post({k:'clip',key:k,film:f||null,draws:f?[]:drawsOf(t,c),vw:v.videoWidth||16,vh:v.videoHeight||9,src:v.currentSrc||''}); }
       const T=f?ap.t:v.currentTime, runs=f?ap.play:!v.paused&&!v.seeking&&!surf.hold, el=d&&!live?heldFor(surf,d):null;
       if(live&&d&&d.strokes.some(q=>q.back)||live&&DR.live&&DR.live.back){ const mk=masks.get(d); if(mk&&mk!==maskSent){ maskSent=mk; Beam.post({k:'mask',id:d.id,mask:mk.toDataURL()}); } } // zodat een lijn ook op het grote scherm achter de spelers langs gaat
-      const s={k:'now',key:k,T,rate:runs?rate:0,at:Date.now(),show:d?d.id:'',from:el===null?0:Date.now()-el*1000,zoom:zoom==='follow'?zoomNow():zoom==='hold'?held:[1,.5,.5],black}, near=last&&Math.abs(last.T+(s.at-last.at)/1000*last.rate-T)<.05;
+      const s={k:'now',key:k,T,rate:runs?rate:0,at:Date.now(),show:d?d.id:'',from:el===null?0:Date.now()-el*1000,...(el!==null&&d.turns&&d.wait?{step:stepOf(surf)[0],stepAt:Date.now()-stepOf(surf)[1]*1000}:{}),zoom:zoom==='follow'?zoomNow():zoom==='hold'?held:[1,.5,.5],black}, near=last&&Math.abs(last.T+(s.at-last.at)/1000*last.rate-T)<.05;
       if(live&&d) s.pen={id:d.id,t:d.t,hold:d.hold,strokes:DR.live?[...d.strokes,DR.live]:d.strokes,board:d.board}; else if(d&&!drawsOf(t,c).includes(d)) s.pen=d;
-      const q=[s.rate,s.show,el!==null,s.zoom.map(x=>x.toFixed(3)),black,s.pen?JSON.stringify(s.pen.strokes)+JSON.stringify(s.pen.board||0):''].join('|'); if(q===sent&&near&&n<beat) return; sent=q; last=s; beat=n+1000; Beam.post(s); } }; } // elke seconde nog eens, zodat een gemist bericht zich herstelt
+      const q=[s.rate,s.show,el!==null,s.step||'',s.zoom.map(x=>x.toFixed(3)),black,s.pen?JSON.stringify(s.pen.strokes)+JSON.stringify(s.pen.board||0):''].join('|'); if(q===sent&&near&&n<beat) return; sent=q; last=s; beat=n+1000; Beam.post(s); } }; } // elke seconde nog eens, zodat een gemist bericht zich herstelt
 
 // waar het beeld op het grote scherm staat; ScreenShow.swift rekent het voor de video op dezelfde manier uit
 function bigRect(vw,vh,W,H,[z,cx,cy]){ const k=Math.min(W/vw,H/vh)*z, w=vw*k, h=vh*k, put=(size,room,c)=>size<=room?(room-size)/2:clamp(room/2-c*size,room-size,0); return {x:put(w,W,cx),y:put(h,H,cy),w,h,flat:false,u:0}; }
@@ -3961,7 +3984,7 @@ function startBig(){ document.body.className='big'; document.body.innerHTML='<vi
     g.setTransform(q,0,0,q,0,0); g.globalAlpha=1; g.clearRect(0,0,W,H); if(s.black){ g.fillStyle='#000'; g.fillRect(0,0,W,H); return; }
     if(c.film){ g.fillStyle='#000'; g.fillRect(0,0,W,H); const r=animAsp(c.film), w=Math.min(W,H*r); clock=.35; paintAnim(g,(W-w)/2,(H-w/r)/2,w,c.film,clamp(T,0,animLen(c.film))); return; }
     const R=bigRect(c.vw,c.vh,W,H,s.zoom); R.g=g; if(web) Object.assign(v.style,{left:R.x+'px',top:R.y+'px',width:R.w+'px',height:R.h+'px'}); clock=s.from||!d?performance.now()/1000:.35; if(!d){ if(follow.length) paintStrokes(g,follow,R,null); return; }
-    const el=s.from?(now-s.from)/1000:null, full=boardAlpha(d,!!s.pen,el), m=s.pen&&cut[d.id]?imageOf(cut[d.id]):maskOf(d); if(full<1) paintStrokes(g,d.strokes,R,m); paintMini(g,d,R,false,full,el); };
+    const el=s.from?(now-s.from)/1000:null, full=boardAlpha(d,!!s.pen,el), m=s.pen&&cut[d.id]?imageOf(cut[d.id]):maskOf(d); if(full<1) paintStrokes(g,turnList(d,el,s.step,(now-s.stepAt)/1000),R,m); paintMini(g,d,R,false,full,el); };
   loop(); setInterval(()=>{ if(Date.now()-seen>200) draw(); },200); /* als iPadOS de beeldverversing hier even stilzet */ if(web){ window.addEventListener('message',e=>{ if(e.origin===location.origin&&e.source===window.opener&&!bigOn(e.data)) window.opener.postMessage('opnieuw',location.origin); }); window.opener.postMessage('klaar',location.origin); } }
 
 /* ================= Start ================= */
