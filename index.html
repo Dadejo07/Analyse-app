@@ -826,8 +826,7 @@ async function firstVideo(m,f,meta){
 function pickMany(){ return new Promise(res=>{ const i=$('#fileMany'); i.value=''; i.onchange=()=>res([...i.files]); i.click(); }); } // de iPad-app vervangt dit
 const wordsOf=x=>new Set(baseName(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>1&&!/^(v\d+|json|mp4|mov|myva\w*|overview|fc|playlist)$/.test(w)));
 const alike=(a,b)=>{ const x=wordsOf(a), y=wordsOf(b); wordsOf(S.settings.team1||'').forEach(w=>{ x.delete(w); y.delete(w); }); /* de eigen club staat in elke naam */ let n=0; x.forEach(w=>y.has(w)&&n++); return n/Math.max(1,Math.min(x.size,y.size)); };
-async function readAny(f){ const name=f.name||'bestand', bad=why=>({k:'bad',name,why}); if(f.error) return bad(f.error);
-  if(/myvastandaloneplaylist$/i.test(name)) return bad('Open deze bij Playlists met Standalone playlist openen');
+async function readAny(f){ const name=f.name||'bestand', bad=why=>({k:'bad',name,why}); if(/myvastandaloneplaylist$/i.test(name)) return bad('Open deze bij Playlists met Standalone playlist openen'); if(f.error) return bad(f.error);
   if(f.token||/^video\//.test(f.type||'')||/\.(mp4|mov|m4v)$/i.test(name)){ try{ const meta=await videoMeta(f); return {k:'video',name,f,meta}; }catch(e){ return bad('Deze video kan niet worden gelezen'); } }
   if(/\.(csv|tsv|txt)$/i.test(name)){ const l=await filePlayers(f); return l.length?{k:'squad',name,list:l}:bad('Geen spelers in gevonden. Nodig is een kolom Naam'); }
   let d; try{ d=JSON.parse(await f.text()); }catch(e){ return bad('Dit soort bestand kent de app niet'); } if(!d||typeof d!=='object') return bad('Dit soort bestand kent de app niet');
