@@ -39,7 +39,7 @@ function fakeNative() {
     resolve: m => Array.isArray(binds[m.key]) ? hoek(m.key) : binds[m.key] ? video : null,
     unbind: m => { delete binds[m.key]; return true; },
     filmStart: m => { window.__film = [m]; return true; }, filmVideo: m => { __film.push(m); return true; }, filmStill: m => { __film.push(m); return true; }, filmEnd: () => { __film.push({ cmd: 'filmEnd' }); return true; }, filmStop: () => true,
-    share: m => { window.__shared = m.files; return true; },
+    share: m => { window.__shared = m.files; return true; }, preview: m => { window.__prev = [m.name, atob(m.data)]; return true; },
     frame: () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; return c.toDataURL('image/jpeg').split(',')[1]; }
   };
   setInterval(() => Object.values(P).forEach(p => p.playing && report(p)), 250);
@@ -143,6 +143,7 @@ function fakeNative() {
   await ev(() => { localStorage.inFiles = 'project'; __ana.on({ type: 'incoming' }); }); await page.waitForSelector('.dbusy.film'); await page.waitForSelector('#pjOk'); assert.match(await page.textContent('.modal'), /Staat al in de app/); await page.click('#pjX'); assert.equal(await ev(() => __app.S.matches.filter(m => m.proj).length), 1); ok('MyVA-project na een herstart, en nog eens geopend vanuit Bestanden');
   await ev(id => go('match', id), mp.id); assert.match(await page.textContent('#app'), /onthoudt waar het MyVA-project/); await page.click('#mMore'); await page.click('#delM'); await page.click('.modal [data-a="1"]'); await wait(200); assert.deepEqual(await ev(() => __log.filter(m => m.cmd === 'unbind').map(m => m.key).sort()), [mp.id, mp.id + '~A2'].sort()); ok('verwijderen vergeet de plek van elke hoek');
 
+  await ev(() => window.previewFile(new File(['abc'], 'plan.pdf'))); assert.deepEqual(await ev(() => window.__prev), ['plan.pdf', 'abc']);
   assert.deepEqual(errors, []); console.log('Alles goed');
   await browser.close(); srv.close();
 })().catch(e => { console.error('MISLUKT', e); process.exit(1); });

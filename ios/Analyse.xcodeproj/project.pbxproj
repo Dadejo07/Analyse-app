@@ -168,6 +168,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Analyse proef";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Om een foto te maken voor een bijlage, tekening of rapport.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -190,6 +191,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Analyse proef";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Om een foto te maken voor een bijlage, tekening of rapport.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;

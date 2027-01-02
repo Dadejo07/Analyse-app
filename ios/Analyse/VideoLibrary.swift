@@ -59,7 +59,8 @@ final class VideoLibrary {
     /// Opent een video op zijn eigen plek. De toegang blijft open zolang de app draait.
     func add(_ url: URL) async throws -> Video {
         if let known = open.values.first(where: { $0.url == url && $0.film == nil }) { return known }
-        guard url.startAccessingSecurityScopedResource() else { throw Failure.noAccess }
+        // een video in de map van de app zelf heeft geen toestemming nodig
+        guard url.startAccessingSecurityScopedResource() || FileManager.default.isReadableFile(atPath: url.path) else { throw Failure.noAccess }
         do {
             let size = try await Self.prepare(url)
             let video = Video(token: UUID().uuidString, url: url, name: url.lastPathComponent, size: size)

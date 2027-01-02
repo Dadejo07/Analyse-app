@@ -1,4 +1,5 @@
 import AVKit
+import QuickLook
 import UIKit
 import WebKit
 import UniformTypeIdentifiers
@@ -14,6 +15,7 @@ final class AppViewController: UIViewController {
     private var pickReply: ((Any?, String?) -> Void)?
     private enum Picking { case video, playlist, backup, files, project }
     private var picking = Picking.video
+    fileprivate var previewURL: URL?  // de bijlage die nu open staat
     private let backups = BackupFolder()
     private var bigScreen: Any?       // UISceneAccessoryRegistration, bestaat vanaf iPadOS 27
     private var routePicker: AVRoutePickerView?
@@ -54,12 +56,17 @@ final class AppViewController: UIViewController {
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(stage)
         view.addSubview(webView)
+        view.addInteraction(UIDropInteraction(delegate: self))
         webView.load(URLRequest(url: WebFiles.start))
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         webView.becomeFirstResponder()   // toetsenbord en pedaal
+        // WebKit zou een gesleept bestand zelf openen in plaats van het aan de app te geven
+        for part in [webView as UIView] + webView.scrollView.subviews {
+            part.interactions.filter { $0 is UIDropInteraction }.forEach { part.removeInteraction($0) }
+        }
     }
 
     private func emit(_ message: [String: Any]) {
@@ -171,10 +178,22 @@ final class AppViewController: UIViewController {
         present(picker, animated: true)
     }
 
+    fileprivate static let dropFolder = "gesleept-tijdelijk"
+
     static func receive(_ url: URL) {
+        sort(url)
+        current?.emit(["type": "incoming"])
+    }
+
+    fileprivate static func receive(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        urls.forEach(sort)
+        current?.emit(["type": "incoming"])
+    }
+
+    private static func sort(_ url: URL) {
         let kind = url.pathExtension.lowercased()
         if kind != ProjectLibrary.type, kind == "myvastandaloneplaylist" || url.hasDirectoryPath { incoming = url } else { incomingFiles.append(url) }
-        current?.emit(["type": "incoming"])
     }
 
     // MARK: Een heel MyVA-project
@@ -223,7 +242,7 @@ final class AppViewController: UIViewController {
                         let access = url.startAccessingSecurityScopedResource()
                         defer { if access { url.stopAccessingSecurityScopedResource() } }
                         out.append(["name": name, "data": try await Self.read(url).base64EncodedString()])
-                        if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }   // kopie van Mail of AirDrop
+                        if url.path.contains("/Documents/Inbox/") || url.path.contains("/\(Self.dropFolder)/") { try? FileManager.default.removeItem(at: url) }   // kopie van Mail of AirDrop
                     }
                 } catch { out.append(["name": name, "error": error.localizedDescription]) }
             }
@@ -282,6 +301,31 @@ final class AppViewController: UIViewController {
         } catch {
             reply(nil, error.localizedDescription)
         }
+    }
+
+    // MARK: Bijlage bekijken
+
+    /// Zet de bijlage in een tijdelijke map en toont hem in de voorvertoning van de iPad.
+    private func preview(_ name: String, _ text: String, _ reply: @escaping (Any?, String?) -> Void) {
+        guard let data = Data(base64Encoded: text) else { return reply(nil, "dit bestand is niet te lezen") }
+        do {
+            closePreview()
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
+            try data.write(to: url)
+            previewURL = url
+            let screen = QLPreviewController()
+            screen.dataSource = self
+            screen.delegate = self
+            present(screen, animated: true)
+            reply(true, nil)
+        } catch { reply(nil, error.localizedDescription) }
+    }
+
+    fileprivate func closePreview() {
+        if let url = previewURL { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        previewURL = nil
     }
 
     private func present(_ urls: [URL], done: @escaping (Bool) -> Void) {
@@ -450,9 +494,76 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             }
         case "share":
             share(body["files"] as? [[String: Any]] ?? [], reply)
+        case "preview":
+            preview(body["name"] as? String ?? "Bijlage", body["data"] as? String ?? "", reply)
         default:
             reply(nil, "onbekende opdracht \(cmd)")
         }
+    }
+}
+
+extension AppViewController: QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { previewURL == nil ? 0 : 1 }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+        (previewURL ?? URL(fileURLWithPath: "/")) as NSURL
+    }
+    func previewControllerDidDismiss(_ controller: QLPreviewController) { closePreview() }
+}
+
+/// Een bestand uit een andere app naar de app slepen. Het komt daarna binnen als een bestand dat van buiten is geopend.
+extension AppViewController: UIDropInteractionDelegate {
+    private final class Found: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [Int: URL] = [:]
+        func add(_ url: URL, at index: Int) { lock.lock(); list[index] = url; lock.unlock() }
+        var urls: [URL] { lock.lock(); defer { lock.unlock() }; return list.sorted { $0.key < $1.key }.map(\.value) }
+    }
+
+    /// Losse tekst en links zijn geen bestanden.
+    private static func fileType(_ item: UIDragItem) -> String? {
+        let text: [UTType] = [.plainText, .utf8PlainText, .utf16PlainText, .html, .rtf, .url, .fileURL]
+        return item.itemProvider.registeredTypeIdentifiers.first { id in
+            guard let type = UTType(id) else { return false }
+            return !text.contains(type) && (type.conforms(to: .data) || type.conforms(to: .package) || type.conforms(to: .directory))
+        }
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+        session.localDragSession == nil && session.items.contains { Self.fileType($0) != nil }
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
+        UIDropProposal(operation: .copy)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
+        let found = Found(), group = DispatchGroup()
+        for (index, item) in session.items.enumerated() {
+            guard let type = Self.fileType(item) else { continue }
+            group.enter()
+            _ = item.itemProvider.loadInPlaceFileRepresentation(forTypeIdentifier: type) { url, inPlace, _ in
+                // een bestand uit Bestanden blijft op zijn plek; een kopie (uit Foto's of Mail) verdwijnt straks, dus die verplaatsen we nu
+                if let url, let kept = inPlace ? url : Self.keep(url) { found.add(kept, at: index) }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { MainActor.assumeIsolated { Self.receive(found.urls) } }
+    }
+
+    /// Een video bewaart de app in zijn eigen map, van de rest is alleen de inhoud nodig.
+    nonisolated private static func keep(_ url: URL) -> URL? {
+        let files = FileManager.default
+        let video = UTType(filenameExtension: url.pathExtension)?.conforms(to: .audiovisualContent) == true
+        let root = video ? files.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Gesleept")
+                         : files.temporaryDirectory.appendingPathComponent("gesleept-tijdelijk").appendingPathComponent(UUID().uuidString)
+        do {
+            try files.createDirectory(at: root, withIntermediateDirectories: true)
+            let base = url.deletingPathExtension().lastPathComponent
+            var to = root.appendingPathComponent(url.lastPathComponent), n = 2
+            while files.fileExists(atPath: to.path) { to = root.appendingPathComponent("\(base) \(n).\(url.pathExtension)"); n += 1 }
+            do { try files.moveItem(at: url, to: to) } catch { try files.copyItem(at: url, to: to) }
+            return to
+        } catch { return nil }
     }
 }
 

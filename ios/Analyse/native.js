@@ -191,6 +191,8 @@
       pick: async say => { importing = say; try { return asProject(await call({ cmd: 'pickProject' })); } finally { importing = null; } },
       bind: async (key, token, parts, now) => { const d = await call({ cmd: 'bindParts', key, project: token, parts, now: !!now }); return d && d.token ? fileFor(d) : d; }
     };
+    // een bijlage openen in de voorvertoning van de iPad
+    window.previewFile = async f => call({ cmd: 'preview', name: f.name, data: await b64(f) });
     window.pickMany = async () => (await bringFiles('pickFiles') || []).map(asFile);
     window.dropSoloFiles = pl => call({ cmd: 'dropPlaylist', key: pl.solo });
     window.appReady = () => { ready = true; takeIn(); };
