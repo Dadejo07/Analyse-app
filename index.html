@@ -84,6 +84,7 @@ button.dots{background:none;padding:4px 10px;color:var(--muted);font-weight:700;
 .tile.ghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;transform:scale(1.05)}
 .tile .tn{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:27px}
 .tile .tn>span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stars{display:inline-flex;gap:2px;vertical-align:middle}.stars button{padding:4px 5px;background:none;border:0;font-size:22px;line-height:1.2;color:var(--muted);opacity:.55}.stars button.on,.gold{color:#FFD60A!important;background:none!important;opacity:1}
 .tile .ts{color:var(--muted);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rhead{display:flex;align-items:center;gap:9px;margin:20px 0 9px;font-size:19px;font-weight:600}
 .rhead .dot{border-radius:50%}
@@ -320,6 +321,7 @@ body.playing #app,body.playing #coder{visibility:hidden}
 .player .bar:first-child{padding-top:calc(var(--safe-t) + 8px)}
 .player .bar:last-of-type{padding-bottom:calc(var(--safe-b) + 10px)}
 .player .bar button.on{background:var(--accent);color:#fff}
+#cpRev .rvE{display:inline-flex;align-items:center;gap:6px;margin-left:10px}#rvBad.on{background:var(--danger)!important;color:#fff!important}
 #cpFilm{position:absolute;inset:0;width:100%;height:100%;background:#16351d}
 .player #cpTitle{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .player #cpTime{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -397,7 +399,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 #cpSide h4{margin:0 0 5px;font-size:13px;font-weight:500;color:var(--muted)}#cpNote{font-size:21px;line-height:1.35;white-space:pre-wrap}#cpTags{color:var(--muted);margin-top:8px}
 #cpNext2{display:block;width:100%;text-align:left;padding:0;background:none}#cpNext2 .pic{margin-bottom:8px}
 #cpLink{font-size:14px;line-height:1.4;padding:11px 13px;border-radius:12px;background:var(--panel2)}#cpLink.ok{color:var(--ok)}
-.present-only{display:none!important}.player.present .present-only{display:inline-flex!important}
+.player.present .bar>button,.player.present .bar>select{font-size:14px;padding-left:10px;padding-right:10px}.present-only{display:none!important}.player.present .present-only{display:inline-flex!important}
 .player.present.drawing,.player.present.nonotes{padding-right:0}.player.present.drawing #cpSide,.player.present.nonotes #cpSide{display:none}
 #drawBar #dKeep{display:none}.player.present #drawBar #dKeep{display:inline-flex}.player.present:not(.keepdraw) #drawBar .dhold{display:none!important}
 #cpBlack.on{background:#fff!important;color:#111!important}
@@ -526,6 +528,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 .nph0 .nm,.gbtn.nph0>div{justify-content:flex-start!important;text-align:left!important}.nph1 .nm,.gbtn.nph1>div{justify-content:center!important;text-align:center!important}.nph2 .nm,.gbtn.nph2>div{justify-content:flex-end!important;text-align:right!important}
 .npg{margin:8px 0;display:grid;grid-template-columns:repeat(3,44px);gap:3px}.npg button{height:34px;min-height:0;padding:0;border-radius:7px;display:flex;align-items:center;justify-content:center}.npg i{width:14px;height:4px;border-radius:2px;background:currentColor;opacity:.45}.npg .on{background:#fff;color:#000}.npg .on i{opacity:1}
 #grid.px{container-type:inline-size;background:#12161c!important}#grid.px .gbtn{padding:0}#grid.px .gbtn>div{border-radius:5px;padding:0 3%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-size:max(5px,calc(var(--n)*100cqw/var(--vw)))!important}#grid.px .gbtn.ev>div{border-radius:999px}#grid.px .gbtn small{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sw>div::after{font-size:.6em;right:4px;bottom:1px}#grid.px .gbtn.sel{z-index:5}
+#nag{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:9px 10px 9px 16px;background:rgba(20,23,29,.96);border:1px solid rgba(255,255,255,.16);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}#nag b{overflow:hidden;text-overflow:ellipsis}#nag i{width:11px;height:11px;border-radius:50%;flex:none}#nag button{padding:9px 14px;border-radius:999px;font-size:15px}#nag span{font-variant-numeric:tabular-nums}body.playing #nag{display:none}
 #quick{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 62px);max-width:min(760px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:rgba(20,23,29,.94);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:9px 12px;display:flex;flex-direction:column;gap:8px}
 #coder.strip:not(.nopad) #quick{left:calc(50% - var(--stripw,250px)/2);max-width:min(760px,calc(100vw - var(--stripw,250px) - 24px))}#coder.lefty.strip:not(.nopad) #quick{left:calc(50% + var(--stripw,250px)/2)}
 #quick>div{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
@@ -607,7 +610,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.26.0';
+const APP_VERSION = '4.27.0';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -778,6 +781,29 @@ const hiddenRuns=t=>(t.extraRows||[]).filter(b=>t.open[b.id]!==undefined), padsO
 const sheetBtn=(t,id,cls='')=>{ const n=hiddenRuns(t).length; return padsOf(t).length>1||n||!C.live?`<button id="${id}" class="${cls}${n?' run':''}"><span class="sn">${esc(t.sheet.name)}</span>${n?' · '+n+' loopt nog':''} ▾</button>`:''; };
 const sheetMenu=(btn,t)=>popMenu(btn,[...hiddenRuns(t).map(b=>['sr-'+b.id,'■ '+b.name+' stoppen',()=>{ codeTap(b.id); if(C.live) relive(); else { buildPad(); updateActive(); } }]),...padsOf(t).map(s=>['sw-'+s.id,(s.id===t.sheet.id?'✓ ':'')+s.name,()=>{ if(s.id!==t.sheet.id) swapSheet(s); }]),allVars(t).length&&['padVars','Variabelen wijzigen',()=>editVars(t,()=>varsRedraw(t))],!C.live&&['padEdit','✎ Knoppen aanpassen',()=>editPad(t)]]);
 // tijdlijn wisselen, codeblad en spelers: hetzelfde menu bij de video en bij live
+/* ---------- twee of meer tijdlijnen van dezelfde wedstrijd samenvoegen ---------- */
+// Er komt een nieuwe tijdlijn; de oude blijven staan. Rijen met dezelfde naam worden één rij, dezelfde clip in twee tijdlijnen wordt één clip.
+// Playlists en rapporten wijzen daarna naar de nieuwe clips (t.from: nieuw -> oud, zodat het terug kan als je de nieuwe weggooit).
+const sameClip=(a,b)=>{ const o=Math.min(a.e,b.e)-Math.max(a.s,b.s), d=Math.max(a.e-a.s,b.e-b.s); return Math.abs(a.s-b.s)<1&&Math.abs(a.e-b.e)<1||o>0&&o>=.8*d; };
+function mergeTls(m,list,title){ const copy=x=>JSON.parse(JSON.stringify(x)), base=list[0], t=copy(base); let dbl=0; const own=new Map(rowsOf(t).map(b=>[b.id,b])), from=t.from={};
+  Object.assign(t,{id:shortId(),version:tlsOf(m.id).reduce((a,x)=>Math.max(a,x.version),0)+1,created:Date.now(),title,open:{},drawings:copy(base.drawings||[])}); ['openL','openC','openA','sw','changed','jumpTo'].forEach(k=>delete t[k]); if(t.src) delete t.src.id;
+  t.moments.forEach(x=>{ const u=uuid(); from[u]=[x.uuid]; x.uuid=u; }); t.drawings.forEach(d=>{ d.id=shortId(); });
+  for(const o of list.slice(1)){ const to=new Map([['__start','__start']]), seen=new Map(); for(const b of rowsOf(o)){ if(b.id==='__start'||!o.moments.some(x=>x.b===b.id)) continue; const k=normName(b.name), l=[...own.values()].filter(x=>x.id!=='__start'&&normName(x.name)===k), hit=l.find(x=>String(x.color).toUpperCase()===String(b.color).toUpperCase())||l[0]; if(hit){ to.set(b.id,hit.id); continue; }
+      const n=copy(b); Object.assign(n,{id:own.has(b.id)?shortId():b.id,uuid:uuid(),key:''}); if(n.of&&!own.has(n.of)) delete n.of; (t.extraRows=t.extraRows||[]).push(n); own.set(n.id,n); to.set(b.id,n.id); }
+    for(const x of o.moments){ const b=to.get(x.b); if(!b) continue; let y=null; for(const q of t.moments) if(q.b===b&&!seen.has(q)&&sameClip(q,x)){ y=q; break; } // één clip uit deze tijdlijn hoort bij hooguit één clip die er al was
+      if(y){ seen.set(y,1); if(b!=='__start') dbl++; from[y.uuid].push(x.uuid); y.l=[...new Set([...(y.l||[]),...(x.l||[])])]; if(x.ev) y.ev={...x.ev,...(y.ev||{})}; const a=(y.c||'').trim(), c=(x.c||'').trim(); if(c&&!a.includes(c)) y.c=a&&!c.includes(a)?a+' / '+c:c; setStar(y,Math.max(y.star||0,x.star||0)); continue; }
+      const n=copy(x), u=uuid(); from[u]=[x.uuid]; Object.assign(n,{uuid:u,b}); delete n.ck; t.moments.push(n); seen.set(n,1); }
+    for(const l of labelsOf(o)) if(!t.sheet.labels.includes(l)&&t.moments.some(x=>(x.l||[]).includes(l))) t.sheet.labels.push(l);
+    for(const d of o.drawings||[]) if(!t.drawings.some(q=>Math.abs(q.t-d.t)<.05&&(q.a||'')===(d.a||'')&&drawSig(q)===drawSig(d))) t.drawings.push({...copy(d),id:shortId()}); }
+  return {t,dbl}; }
+async function repoint(m,map){ for(const pl of playlistsOf(m.id)){ let ch=false; allClips(pl).forEach(c=>{ const q=c.m&&map.get(c.m); if(q){ c.m=q; ch=true; } }); if(ch) await savePl(pl); } let ch=false; ((m.report||{}).items||[]).forEach(x=>{ const q=x.mo&&map.get(x.mo); if(q){ x.mo=q; ch=true; } }); if(ch) await saveMatch(m); }
+function mergeDialog(m){ const all=tlsOf(m.id).filter(x=>x.moments.length), main=mainTl(m), on=new Set(all.map(x=>x.id)); let base=all.includes(main)?main.id:all[0].id;
+  modal(`<h3>Tijdlijnen samenvoegen</h3><p class="muted small">Je krijgt een nieuwe tijdlijn. De oude blijven staan. Playlists horen daarna bij de nieuwe.</p><div class="list" id="mgL"></div><p id="mgN" class="small" style="margin:12px 0 0"></p><div class="actions"><button class="ghost" id="mgX">Annuleren</button><button class="primary" id="mgOk">Voeg samen</button></div>`,(w,close)=>{ let out=null;
+    const draw=()=>{ if(!on.has(base)) base=[...on][0]||''; $('#mgL',w).innerHTML=all.map(x=>`<div class="card row"><label class="row" style="flex:1;min-width:0"><input type="checkbox" data-mg="${x.id}" ${on.has(x.id)?'checked':''}> <span>${esc(tlName(x,m))}<br><span class="muted small">${many(coded(x).length,'clip','clips')} · ${esc(x.sheet.name||'Geen codeblad')}</span></span></label><button class="small${base===x.id?' on':''}" data-mb="${x.id}" ${on.has(x.id)?'':'disabled'}>${base===x.id?'✓ Dit codeblad':'Dit codeblad'}</button></div>`).join('');
+      const l=[all.find(x=>x.id===base),...all.filter(x=>x.id!==base&&on.has(x.id))].filter(Boolean); out=l.length>1?mergeTls(m,l,'Samengevoegd'):null; $('#mgOk',w).disabled=!out; $('#mgN',w).textContent=out?`Samen ${many(coded(out.t).length,'clip','clips')}.${out.dbl?` ${many(out.dbl,'clip stond','clips stonden')} er dubbel in en ${out.dbl===1?'wordt':'worden'} er één.`:''}`:'Kies minstens twee tijdlijnen.';
+      w.querySelectorAll('[data-mg]').forEach(x=>x.onchange=()=>{ x.checked?on.add(x.dataset.mg):on.delete(x.dataset.mg); draw(); }); w.querySelectorAll('[data-mb]').forEach(x=>x.onclick=()=>{ base=x.dataset.mb; draw(); }); }; draw();
+    $('#mgX',w).onclick=close; $('#mgOk',w).onclick=async()=>{ if(!out) return; close(); const t=out.t; S.tls[t.id]=t; await saveTl(t); await repoint(m,new Map(Object.entries(t.from).flatMap(([n,l])=>l.map(o=>[o,n])))); pickedTl[m.id]=t.id; render(); toast('Samengevoegd. De oude tijdlijnen staan er nog.'); }; }); }
+async function dropTl(m,t){ if(t.from){ const left=new Set(tlsOf(m.id).filter(x=>x!==t).flatMap(x=>x.moments.map(y=>y.uuid))); await repoint(m,new Map(Object.entries(t.from).map(([n,l])=>[n,l.find(o=>left.has(o))]).filter(x=>x[1]))); } delete S.tls[t.id]; await DB.del('tl:'+t.id); }
 async function addTl(m){ const s=S.sheets.length===1?S.sheets[0]:await chooseSheet('Codeblad voor de nieuwe tijdlijn'); if(!s) return null; const from=mainTl(m), x=newTimeline(m,s); if(from) x.moments=from.moments.filter(q=>q.b==='__start').map(q=>({...JSON.parse(JSON.stringify(q)),uuid:uuid()})); await saveTl(x); pickedTl[m.id]=x.id; return x; } // de aftrap gaat mee
 function matchTools(t,m){ const to=id=>{ closeRuns(t,m); pickedTl[m.id]=id; if(C&&!C.live) savePos(true); go('code',id); };
   return [...tlsOf(m.id).map(x=>['tl-'+x.id,(x===t?'✓ ':'')+'Tijdlijn '+(x.title||'V'+x.version)+' ('+x.sheet.name+')',()=>{ if(x!==t) to(x.id); }]),['mt-new','＋ Nieuwe tijdlijn',async()=>{ const x=await addTl(m); if(x) to(x.id); }],allVars(t).length&&['mt-vars','Variabelen wijzigen',()=>editVars(t,()=>varsRedraw(t))],['mt-edit','Codeblad aanpassen',()=>editPad(t)],['mt-pad','Ander codeblad',async()=>{ if(await padFor(t)){ S.settings.padOff=false; go('code',t.id); } }],['mt-sq','Spelers invullen',()=>fillPlayers(m)]]; }
@@ -1102,10 +1128,15 @@ const coded=t=>t?t.moments.filter(x=>x.b!=='__start'):[];
 const matchPic=(m,inner,big)=>pic({key:m.id+'|w',t:m.lastPos||Math.min(60,(m.duration||0)/4),src:()=>videoUrlOf(m)},inner,big);
 const drawnIn=(t,a,b,ang)=>{ const l=t?drawingsOf(t).filter(d=>d.t>=a-.05&&d.t<=b&&(d.strokes.length||d.board&&d.board.show)):[]; return l.find(d=>(d.a||'')===(ang||''))||l[0]||null; };
 const dots=(attr)=>`<button class="dots" ${attr} aria-label="Meer">···</button>`;
+// sterren bij een clip (mo.star 1 t/m 5): alleen in deze app, MyVA kent ze niet
+const starTxt=n=>'★'.repeat(n||0), STARS=[1,2,3,4,5].map(n=>[n,'★'.repeat(n)+(n<5?' en meer':'')]), setStar=(mo,n)=>{ if(n) mo.star=n; else delete mo.star; };
+const starBtns=mo=>`<span class="stars">${[1,2,3,4,5].map(n=>`<button data-star="${n}" class="${(mo.star||0)>=n?'on':''}" aria-label="${many(n,'ster','sterren')}">★</button>`).join('')}</span>`;
+function bindStars(root,mo,save){ const l=root.querySelectorAll('[data-star]'); l.forEach(b=>b.onclick=()=>{ const n=+b.dataset.star; setStar(mo,mo.star===n?0:n); l.forEach(x=>x.classList.toggle('on',(mo.star||0)>=+x.dataset.star)); save(); }); }
+const starPick=(btn,fn,none='Geen sterren')=>popMenu(btn,[...[5,4,3,2,1].map(n=>['st-'+n,starTxt(n),()=>fn(n)]),['st-0',none,()=>fn(0)]]);
 const inSecs=n=>Math.max(1,Math.round(n))+' s';
 function momentTile(t,m,mo,withRow){ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, d=drawnIn(t,mo.s,mo.e), c=(mo.c||'').trim();
   return `<div class="tile" data-mo="${mo.uuid}">${pic({key:m.id+'|'+mo.uuid,t:d?d.t:mo.s+(mo.e-mo.s)*.4,d,a:d&&d.a,src:()=>videoUrlOf(m,d&&d.a)},`${d?'<u>✎</u>':''}<em>${inSecs(mo.e-mo.s)}</em>`)}
-    <div class="tn">${withRow?`<span class="dot" style="flex:none;border-radius:50%;background:${b.color}"></span>`:''}<span>${esc(c||(withRow?b.name:timeIn(m,mo)))}</span>${dots(`data-mom="${mo.uuid}"`)}</div><div class="ts">${esc([withRow==='all'?m.name:'',c||withRow?timeIn(m,mo):'',(mo.l||[]).join(', ')].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>`; }
+    <div class="tn">${withRow?`<span class="dot" style="flex:none;border-radius:50%;background:${b.color}"></span>`:''}<span>${esc(c||(withRow?b.name:timeIn(m,mo)))}</span>${dots(`data-mom="${mo.uuid}"`)}</div><div class="ts">${mo.star?`<span class="gold">${starTxt(mo.star)}</span> `:''}${esc([withRow==='all'?m.name:'',c||withRow?timeIn(m,mo):'',(mo.l||[]).join(', ')].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>`; }
 async function playMoments(m,t,list,at,title,draw,present){ if(!list.length) return toast('Geen clips om af te spelen'); const src=await videoUrlOf(m); if(!src) return needVideo(m,()=>playMoments(m,t,list,at,title,draw,present)); const sorted=list.slice().sort((a,c)=>a.s-c.s);
   openClipList(clipsOfMoments(t,sorted),Math.max(0,sorted.indexOf(at)),{src,title,draw,present,onGo:c=>{ t.jumpTo=c.m; go('code',t.id); }}); }
 // de app weet niet waar de video is: hier meteen kiezen
@@ -1117,7 +1148,7 @@ function bindMoments(m,listOf,title){ const tl=u=>tlsOf(m.id).find(t=>t.moments.
   $('#app').querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{ const t=tl(x.dataset.mo), mo=at(t,x.dataset.mo); playMoments(m,t,listOf(mo,t),mo,title); });
   $('#app').querySelectorAll('[data-mom]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const t=tl(x.dataset.mom); momentMenu(x,m,t,at(t,x.dataset.mom)); }); }
 function momentMenu(btn,m,t,mo){ const b=rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'};
-  popMenu(btn,[['mi-play','Speel af',()=>playMoments(m,t,[mo],mo,b.name)],['mi-pl','Naar playlist…',()=>addToPlaylistPopup(mo,b,m.id)],!unlinked(m)&&['mi-show','Op groot scherm',()=>playMoments(m,t,[mo],mo,b.name,false,true)],['mi-rep',repOf(m).items.some(x=>x.mo===mo.uuid)?'Uit het rapport':'In het rapport',()=>inReport(m,mo)],!unlinked(m)&&['mi-draw','Teken op deze clip',()=>playMoments(m,t,[mo],mo,b.name,true)],!unlinked(m)&&['mi-share','Deel filmpje',()=>shareFilm(clipName(mo,b),clipsOfMoments(t,[mo]),m)],!unlinked(m)&&['mi-go','Toon in tijdlijn',()=>{ t.jumpTo=mo.uuid; go('code',t.id); }]]); }
+  popMenu(btn,[['mi-play','Speel af',()=>playMoments(m,t,[mo],mo,b.name)],['mi-pl','Naar playlist…',()=>addToPlaylistPopup(mo,b,m.id)],['mi-star','Sterren…',()=>starPick(btn,async n=>{ setStar(mo,n); await saveTl(t); render(); })],!unlinked(m)&&['mi-show','Op groot scherm',()=>playMoments(m,t,[mo],mo,b.name,false,true)],['mi-rep',repOf(m).items.some(x=>x.mo===mo.uuid)?'Uit het rapport':'In het rapport',()=>inReport(m,mo)],!unlinked(m)&&['mi-draw','Teken op deze clip',()=>playMoments(m,t,[mo],mo,b.name,true)],!unlinked(m)&&['mi-share','Deel filmpje',()=>shareFilm(clipName(mo,b),clipsOfMoments(t,[mo]),m)],!unlinked(m)&&['mi-go','Toon in tijdlijn',()=>{ t.jumpTo=mo.uuid; go('code',t.id); }]]); }
 
 /* ---------- Beginscherm ---------- */
 const staleBackup=()=>S.matches.some(needsBackup)||Object.values(S.anims).some(a=>(a.changed||0)>Math.max(S.settings.backupAt||0,S.settings.autoAt||0));
@@ -1153,15 +1184,15 @@ const AC={m:'',row:'',label:'',draw:false,q:'',max:60};
 function renderAll(){ const all=byUse().flatMap(m=>{ const t=mainTl(m); return coded(t).slice().sort((a,b)=>a.s-b.s).map(mo=>({m,t,mo,b:rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}})); }), norm=x=>x.trim().toLowerCase(), rows=new Map(), labels=new Set(); all.forEach(x=>{ if(!rows.has(norm(x.b.name))) rows.set(norm(x.b.name),x.b); (x.mo.l||[]).forEach(l=>labels.add(l)); });
   if(AC.m&&!S.matches.some(m=>m.id===AC.m)) AC.m=''; if(AC.row&&!rows.has(AC.row)) AC.row=''; if(AC.label&&!labels.has(AC.label)) AC.label='';
   $('#app').innerHTML=`<div class="phead"><h1>Alle clips</h1><button id="acPl">Maak playlist</button><button class="white" id="acPlay">▶︎&nbsp; Speel af</button></div>
-    ${all.length?`<div class="chips"><select id="acM" style="border-radius:999px;max-width:260px"><option value="">Alle wedstrijden</option>${byUse().map(m=>`<option value="${m.id}"${AC.m===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input type="text" id="acQ" placeholder="Zoeken" value="${esc(AC.q)}" style="flex:1;min-width:170px"><button class="small flt-chip${AC.draw?' on':''}" id="acD">✎ Met tekening</button></div>
+    ${all.length?`<div class="chips"><select id="acM" style="border-radius:999px;max-width:260px"><option value="">Alle wedstrijden</option>${byUse().map(m=>`<option value="${m.id}"${AC.m===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input type="text" id="acQ" placeholder="Zoeken" value="${esc(AC.q)}" style="flex:1;min-width:170px"><button class="small flt-chip${AC.draw?' on':''}" id="acD">✎ Met tekening</button>${AC.star||all.some(x=>x.mo.star)?`<button class="small flt-chip${AC.star?' on':''}" id="acS">${AC.star?STARS[AC.star-1][1]:'★ Sterren'}</button>`:''}</div>
     <div class="chips">${[...rows].map(([k,b])=>`<button class="small flt-chip${AC.row===k?' on':''}" data-r="${esc(k)}"><span class="dot" style="border-radius:50%;background:${b.color}"></span>${esc(b.name)}</button>`).join('')}</div>${labels.size?`<div class="chips">${[...labels].map(l=>`<button class="small flt-chip${AC.label===l?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''}<div class="muted small" id="acN" style="margin:12px 0"></div>`:'<p class="muted">Hier komen de clips van al je wedstrijden, zodra je er een hebt gecodeerd.</p>'}<div class="tiles" id="acL"></div><div class="row" style="justify-content:center;margin-top:18px"><button id="acMore">Toon meer</button></div>`;
-  const hits=()=>{ const q=AC.q.trim().toLowerCase(); return all.filter(x=>(!AC.m||x.m.id===AC.m)&&(!AC.row||norm(x.b.name)===AC.row)&&(!AC.label||(x.mo.l||[]).includes(AC.label))&&(!AC.draw||drawnIn(x.t,x.mo.s,x.mo.e))&&(!q||[x.mo.c||'',x.b.name,x.m.name,...(x.mo.l||[])].join(' ').toLowerCase().includes(q))); };
+  const hits=()=>{ const q=AC.q.trim().toLowerCase(); return all.filter(x=>(!AC.m||x.m.id===AC.m)&&(!AC.row||norm(x.b.name)===AC.row)&&(!AC.label||(x.mo.l||[]).includes(AC.label))&&(!AC.star||(x.mo.star||0)>=AC.star)&&(!AC.draw||drawnIn(x.t,x.mo.s,x.mo.e))&&(!q||[x.mo.c||'',x.b.name,x.m.name,...(x.mo.l||[])].join(' ').toLowerCase().includes(q))); };
   const play=async at=>{ const l=hits(), urls={}; if(!l.length) return toast('Geen clips om af te spelen'); if(at){ urls[at.m.id]=await videoUrlOf(at.m); if(!urls[at.m.id]) return needVideo(at.m,()=>play(at)); } for(const m of new Set(l.map(x=>x.m))) if(!urls[m.id]) urls[m.id]=await videoUrlOf(m); const ok=l.filter(x=>urls[x.m.id]), of=new Map(); if(!ok.length) return needVideo(l[0].m,()=>play()); if(ok.length<l.length) toast(many(l.length-ok.length,'clip','clips')+' overgeslagen: de app weet niet waar die video staat');
     const flat=ok.map(x=>{ const c=clipsOfMoments(x.t,[x.mo])[0]; of.set(c,x); c.url=urls[x.m.id]; return c; }); openClipList(flat,at?ok.findIndex(x=>x.mo===at.mo):0,{multi:true,srcOf:c=>c.url,title:'Alle clips',onGo:c=>{ const x=of.get(c); x.t.jumpTo=c.m; go('code',x.t.id); }}); };
   const list=()=>{ picSpecs=[]; const l=hits(); if($('#acN')) $('#acN').textContent=l.length+' van '+many(all.length,'clip','clips'); $('#acL').innerHTML=l.slice(0,AC.max).map(x=>momentTile(x.t,x.m,x.mo,'all')).join(''); $('#acMore').classList.toggle('hidden',l.length<=AC.max);
     document.querySelectorAll('#acL [data-mo]').forEach(e=>e.onclick=()=>play(all.find(x=>x.mo.uuid===e.dataset.mo))); document.querySelectorAll('#acL [data-mom]').forEach(e=>e.onclick=v=>{ v.stopPropagation(); const x=all.find(x=>x.mo.uuid===e.dataset.mom); momentMenu(e,x.m,x.t,x.mo); }); };
   list(); $('#acMore').onclick=()=>{ AC.max+=60; list(); fillPics(); }; $('#acPlay').onclick=()=>play();
-  if(all.length){ $('#acM').onchange=e=>{ AC.m=e.target.value; render(); }; $('#acQ').oninput=e=>{ AC.q=e.target.value; list(); fillPics(); }; $('#acD').onclick=()=>{ AC.draw=!AC.draw; render(); }; document.querySelectorAll('#app [data-r]').forEach(b=>b.onclick=()=>{ AC.row=AC.row===b.dataset.r?'':b.dataset.r; render(); }); document.querySelectorAll('#app [data-l]').forEach(b=>b.onclick=()=>{ AC.label=AC.label===b.dataset.l?'':b.dataset.l; render(); }); }
+  if(all.length){ $('#acM').onchange=e=>{ AC.m=e.target.value; render(); }; $('#acQ').oninput=e=>{ AC.q=e.target.value; list(); fillPics(); }; $('#acD').onclick=()=>{ AC.draw=!AC.draw; render(); }; if($('#acS')) $('#acS').onclick=e=>starPick(e.currentTarget,n=>{ AC.star=n; render(); },'Alle clips'); document.querySelectorAll('#app [data-r]').forEach(b=>b.onclick=()=>{ AC.row=AC.row===b.dataset.r?'':b.dataset.r; render(); }); document.querySelectorAll('#app [data-l]').forEach(b=>b.onclick=()=>{ AC.label=AC.label===b.dataset.l?'':b.dataset.l; render(); }); }
   $('#acPl').onclick=async()=>{ const l=hits(), ms=new Set(l.map(x=>x.m)); if(!l.length) return toast('Geen clips om toe te voegen'); if(ms.size>1) return toast('Een playlist hoort bij één wedstrijd. Kies eerst een wedstrijd.'); const m=l[0].m, n=await prompt2('Naam van de playlist',m.name+' - '+(AC.label||(AC.row&&rows.get(AC.row).name)||'Clips')); if(!n) return; const pl=newPlaylist(m.id,n); l.forEach(x=>addToPlaylist(pl,'',x.mo,x.b)); await savePl(pl); go('playlist',pl.id); }; }
 
 /* ---------- Rapporten: cijfers uit de eigen codering, met pdf ---------- */
@@ -1552,7 +1583,7 @@ function renderLive(){ const t=S.tls[view.arg], m=t&&S.matches.find(x=>x.id===t.
     !runs&&['lv-on',(n===1?'Toch nog geen rust':'Toch nog niet afgelopen'),async()=>{ L[L.length-1].end=null; await saveMatch(m); render(); }],!runs&&n>=2&&next&&['lv-et','Aftrap '+next[0],kick]]);
   $('#lvTlBtn').onclick=()=>{ LV.tl=!LV.tl; render(); }; $('#lvPad2').onclick=()=>editPad(t); if($('#lvSheet')) $('#lvSheet').onclick=e=>sheetMenu(e.currentTarget,t); if($('#lvPart')) $('#lvPart').onclick=e=>partMenu(e.currentTarget,t.sheet,()=>{ saveTl(t); render(); }); paintAlts($('#lvPad')); fitWatch($('#lvPad')); if(needVars(t)) askVars(t,()=>render());
   const root=$('#lvPad'); root.querySelectorAll('.code').forEach(el=>el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!el.dataset.b) return; codeTap(el.dataset.b); draw(true); }));
-  const evs=new Map(t.sheet.buttons.filter(b=>b.mode==='event').map(b=>[b.id,b.name])); let sig='', barAt=-1; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00'; root.querySelectorAll('.shclk').forEach(x=>x.textContent=$('#lvClock').textContent);
+  const evs=new Map(t.sheet.buttons.filter(b=>b.mode==='event').map(b=>[b.id,b.name])); let sig='', barAt=-1; const draw=force=>{ if(!$('#lvClock')||!C||!C.live) return; const now=liveNow(m), q=L[h], end=q?(q.end?(q.end-L[0].start)/1000:now):0, from=q?halfAt(m,h):0, span=Math.max(300,end-from); $('#lvClock').textContent=q?playTime(m,h,end):'00:00'; Nag.look(now,runs); root.querySelectorAll('.shclk').forEach(x=>x.textContent=$('#lvClock').textContent);
     const names=new Map(rowsOf(t).map(b=>[b.id,b])), list=t.moments.filter(x=>x.b!=='__start'), mine=playlistsOf(m.id), k=[LV.side,LV.side==='rep'&&Object.keys(t.open).length?Math.floor(now/5):'',LV.open,h,runs,Math.floor(span/60),Object.keys(t.open).join(),list.map(x=>x.uuid+x.s+x.e+x.c+x.l).join(),mine.map(p=>p.name+allClips(p).map(c=>c.uuid+c.name).join()).join()].join('|');
     root.querySelectorAll('[data-b]').forEach(el=>{ const id=el.dataset.b, o=t.open[id], ev=evs.get(id), c=list.filter(x=>ev?(x.l||[]).includes(ev):x.b===id||(names.get(x.b)||{}).of===id).length; const sw=(t.sw||{})[id]; el.classList.toggle('active',o!==undefined||!!sw); $('.cnt',el).textContent=el.classList.contains('sw')?'':o!==undefined?(root.classList.contains('px')?'':'Loopt nu, ')+mmss(now-o):c?c+' keer':''; });
     const bar2=Math.floor(end); if(bar2!==barAt||force){ barAt=bar2; const here=list.filter(x=>x.h===h).map(x=>[x.s,x.e,names.get(x.b)]).concat(Object.entries(t.open).map(([id,o])=>[o,end,names.get(id)])).filter(x=>x[2]);
@@ -1640,16 +1671,17 @@ function renderMatch(){
     ${!Auto.fine()&&needsBackup(m)?`<div class="bkwarn"><span style="flex:1"><b>Nog geen back-up van je laatste codering.</b> Bewaar hem in Bestanden of iCloud.</span><button class="small white" id="bkNow">Back-up maken</button></div>`:''}
     ${tls.length>1?`<div class="chips" style="margin-top:16px"><span class="muted small">Tijdlijn</span>${tls.map(x=>`<button class="small flt-chip${x===t?' on':''}" data-tl="${x.id}">${esc(tlName(x,m))}</button>`).join('')}</div>`:''}
     <div class="rhead">Playlists</div><div class="hrow" data-g="pls">${pls.map(pl=>`<div class="plc" data-pl="${pl.id}">${plPic(pl)}<div><b>${esc(pl.name)}</b><span class="muted small">${plInfo(pl)}</span></div></div>`).join('')}<button class="plus" id="newPl" aria-label="Nieuwe playlist">＋</button></div>
-    ${rows.map(b=>{ const l=t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s); return `<div class="rhead"><span class="dot" style="background:${b.color}"></span>${esc(b.name)} <span class="n">${l.length}</span><span class="spacer"></span><button class="small" data-rowp="${b.id}">▶︎ Speel rij</button></div><div class="hrow" data-g="${esc(b.id)}">${l.map(mo=>momentTile(t,m,mo)).join('')}</div>`; }).join('')||(t?'<p class="muted">Nog geen clips. Tik op Coderen om te beginnen.</p>':'')}
+    ${rows.map(b=>{ const l=t.moments.filter(x=>x.b===b.id).sort((a,c)=>a.s-c.s); return `<div class="rhead"><span class="dot" style="background:${b.color}"></span>${esc(b.name)} <span class="n">${l.length}</span><span class="spacer"></span><button class="small" data-rowk="${b.id}">Nakijken</button><button class="small" data-rowp="${b.id}">▶︎ Speel rij</button></div><div class="hrow" data-g="${esc(b.id)}">${l.map(mo=>momentTile(t,m,mo)).join('')}</div>`; }).join('')||(t?'<p class="muted">Nog geen clips. Tik op Coderen om te beginnen.</p>':'')}
     <div class="rhead">Video</div>${unlinked(m)?'<div class="card">Live gecodeerd, nog zonder video. Koppel de video als je hem hebt: je wijst per helft de aftrap aan en alle clips schuiven naar de juiste tijd.</div>':m.dataOnly?'<div class="card">Alleen de tijdlijn, zonder video. De cijfers tellen mee in je rapporten. Koppel de video om clips te bekijken of verder te coderen.</div>':`<div class="card" id="storeInfo">${storeInfoHtml(m)}</div>`}<p class="muted small">${m.videoName?esc(m.videoName)+' · '+fmt(m.duration)+' · ':''}${camsOf(m).length?'Camerahoeken: '+esc(camsOf(m).map(a=>a.title).join(', '))+' · ':''}${t?`${t.src?'Tijdlijn uit MyVA'+(t.src.file?' ('+esc(t.src.file)+')':''):'Codeblad: '+esc(t.sheet.name)}`:''}</p>`;
   const make=async()=>{ if(await addTl(m)) render(); };
   bindMoments(m,(mo,x)=>x.moments.filter(y=>y.b===mo.b),m.name); bindStoreInfo(m); $('#back').onclick=()=>go('home'); if($('#newTl')) $('#newTl').onclick=make; if($('#toRep')) $('#toRep').onclick=()=>{ Object.assign(RP,{m:m.id,mode:'match'}); go('reports'); }; if($('#bkNow')) $('#bkNow').onclick=backupAll; $('#newPl').onclick=()=>makePl(m);
   document.querySelectorAll('#app [data-code]').forEach(b=>b.onclick=()=>go('code',b.dataset.code)); document.querySelectorAll('#app [data-pl]').forEach(c=>c.onclick=()=>go('playlist',c.dataset.pl)); document.querySelectorAll('#app [data-tl]').forEach(b=>b.onclick=()=>{ pickedTl[m.id]=b.dataset.tl; render(); });
   document.querySelectorAll('#app [data-rowp]').forEach(b=>b.onclick=()=>playMoments(m,t,t.moments.filter(x=>x.b===b.dataset.rowp),null,rows.find(x=>x.id===b.dataset.rowp).name));
+  document.querySelectorAll('#app [data-rowk]').forEach(b=>b.onclick=()=>reviewClips(m,t,t.moments.filter(x=>x.b===b.dataset.rowk).sort((a,c)=>a.s-c.s),rows.find(x=>x.id===b.dataset.rowk).name));
   if($('#lvLink')) $('#lvLink').onclick=()=>linkVideo(m); if($('#toMyVA')) $('#toMyVA').onclick=e=>pls.length?popMenu(e.currentTarget,[['ex-tl','Tijdlijn',()=>exportTl(t)],...pls.map((p,i)=>['ex-'+i,'Playlist '+p.name,()=>exportPl(p)])]):exportTl(t);
-  $('#mMore').onclick=e=>popMenu(e.currentTarget,[n&&['mi-report','Rapport',()=>{ Object.assign(RP,{m:m.id,mode:'match'}); go('reports'); }],t&&['mi-filter','Clips filteren',()=>go('clips',t.id)],m.live&&!unlinked(m)&&['mi-relink','Aftrap opnieuw aanwijzen',()=>linkVideo(m)],['rename','Naam wijzigen',async()=>{ const x=await prompt2('Naam van de wedstrijd',m.name); if(x){ m.name=x; await saveMatch(m); render(); } }],['mi-info','Wedstrijdgegevens',()=>matchInfo(m)],['mi-sq','Spelers invullen',()=>fillPlayers(m)],t&&allVars(t).length&&['mi-vars','Variabelen wijzigen',()=>editVars(t,()=>render())],t&&['mi-padedit','Codeblad aanpassen',()=>{ shFrom=''; go('sheet','tl:'+t.id); }],t&&['mi-pad','Ander codeblad',async()=>{ if(await padFor(t)) render(); }],['mi-newtl','Nieuwe tijdlijn',make],['mi-files','Bestanden toevoegen',async()=>addFiles(await pickMany(),m)],['impTl','MyVA-tijdlijn openen',async()=>{ const x=await importMyVA(m); if(x){ pickedTl[m.id]=x.id; render(); } }],
+  $('#mMore').onclick=e=>popMenu(e.currentTarget,[n&&['mi-report','Rapport',()=>{ Object.assign(RP,{m:m.id,mode:'match'}); go('reports'); }],t&&['mi-filter','Clips filteren',()=>go('clips',t.id)],m.live&&!unlinked(m)&&['mi-relink','Aftrap opnieuw aanwijzen',()=>linkVideo(m)],['rename','Naam wijzigen',async()=>{ const x=await prompt2('Naam van de wedstrijd',m.name); if(x){ m.name=x; await saveMatch(m); render(); } }],['mi-info','Wedstrijdgegevens',()=>matchInfo(m)],['mi-sq','Spelers invullen',()=>fillPlayers(m)],t&&allVars(t).length&&['mi-vars','Variabelen wijzigen',()=>editVars(t,()=>render())],t&&['mi-padedit','Codeblad aanpassen',()=>{ shFrom=''; go('sheet','tl:'+t.id); }],t&&['mi-pad','Ander codeblad',async()=>{ if(await padFor(t)) render(); }],['mi-newtl','Nieuwe tijdlijn',make],tls.filter(x=>x.moments.length).length>1&&['mi-merge','Tijdlijnen samenvoegen',()=>mergeDialog(m)],['mi-files','Bestanden toevoegen',async()=>addFiles(await pickMany(),m)],['impTl','MyVA-tijdlijn openen',async()=>{ const x=await importMyVA(m); if(x){ pickedTl[m.id]=x.id; render(); } }],
     tplsOf().some(tp=>!pls.some(pl=>pl.name===tp.name))&&['addTpl','Vaste playlists toevoegen',async()=>{ const x=await applyTemplates(m); toast(x+' vaste playlist'+(x===1?'':'s')+' toegevoegd'); render(); }],['backup','Back-up van deze wedstrijd',()=>backupMatch(m)],
-    t&&['mi-deltl','Tijdlijn verwijderen',async()=>{ if(!await ask('Tijdlijn verwijderen?',`${esc(tlName(t,m))} met ${t.moments.length} momenten wordt verwijderd.`,'Verwijder',true)) return; delete S.tls[t.id]; await DB.del('tl:'+t.id); render(); },true],
+    t&&['mi-deltl','Tijdlijn verwijderen',async()=>{ if(!await ask('Tijdlijn verwijderen?',`${esc(tlName(t,m))} met ${t.moments.length} momenten wordt verwijderd.`,'Verwijder',true)) return; await dropTl(m,t); render(); },true],
     ['delM','Wedstrijd verwijderen',async()=>{ if(!await ask('Wedstrijd verwijderen?',`Alle tijdlijnen en playlists van <b>${esc(m.name)}</b> worden verwijderd. Maak eerst een back-up als je twijfelt.`,'Verwijder',true)) return;
       for(const x of tlsOf(m.id)){ delete S.tls[x.id]; await DB.del('tl:'+x.id); } for(const pl of playlistsOf(m.id)){ delete S.pls[pl.id]; await DB.del('pl:'+pl.id); await dropLoose(pl.id); } await dropVideos(m); Pics.drop(m.id); S.matches=S.matches.filter(x=>x!==m); await DB.del('match:'+m.id); go('home'); },true]]);
 }
@@ -2083,6 +2115,7 @@ function renderSettings(){
   $('#app').innerHTML = `<h1>Instellingen</h1>
     <h2>Coderen</h2>
     <label class="row card"><input type="checkbox" id="pause" ${st.pauseAfterTap?'checked':''}> Na een tik pauzeren voor comment en event</label>
+    <label class="row card"><input type="checkbox" id="stNag" ${st.nag!==false?'checked':''}> Seintje als een highlight veel langer loopt dan anders, omdat je misschien vergat hem te stoppen</label>
     <label class="row card"><input type="checkbox" id="stQuick" ${st.quick?'checked':''}> Na elke tik een pop-up met events, comment en playlist (de video loopt door). Staat dit uit, dan komt hij alleen bij knoppen die om een speler vragen of eigen events hebben</label>
     <label class="row card" style="margin-top:10px"><input type="checkbox" id="keepV" ${st.keepVideo?'checked':''}> Video's in de app bewaren, zodat je ze niet steeds opnieuw hoeft te kiezen (kost opslagruimte op de iPad)</label>
     <label class="row card" style="margin-top:10px"><input type="checkbox" id="stopC" ${st.stopInCoder?'checked':''}> Ook tijdens het coderen even stilstaan bij een tekening</label>
@@ -2098,6 +2131,7 @@ function renderSettings(){
     <div class="card"><div class="row"><button class="primary" id="bkAll">Back-up van alles maken</button><button id="restore">Back-up terugzetten</button></div><p class="muted small" style="margin:10px 0 0">In de back-up zitten je wedstrijden, playlists, 2D-animaties, codebladen, selecties en instellingen. Video's zitten er niet in. ${st.backupAt?'Laatste back-up van alles: '+new Date(st.backupAt).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'})+'.':Auto.dir?'':'Je hebt nog geen back-up van alles gemaakt.'}</p></div>
     <h2>Opslag</h2><div class="card muted" id="storage">…</div>`;
   
+  $('#stNag').onchange=e=>{st.nag=e.target.checked;saveSettings()};
   $('#stQuick').onchange=e=>{st.quick=e.target.checked;saveSettings()}; $('#pause').onchange=e=>{st.pauseAfterTap=e.target.checked;saveSettings()};
   $('#keepV').onchange=e=>{st.keepVideo=e.target.checked;saveSettings()};
   $('#stopC').onchange=e=>{st.stopInCoder=e.target.checked;saveSettings()};
@@ -2309,7 +2343,7 @@ function startCoder(tlId){
   if(C.t.jumpTo){ const mo=C.t.moments.find(x=>x.uuid===C.t.jumpTo); delete C.t.jumpTo;
     if(mo){ const j=()=>{ vid.currentTime=mo.s; openDrawer(); openMomentPanel(mo); }; if(vid.readyState>=1) j(); else vid.addEventListener('loadedmetadata',j,{once:true}); } }
 }
-function stopCoder(){ if(!C) return; hideQuick(); if(C.live){ C=null; clearInterval(liveTick); keepAwake(false); return; } stopDrawing(); mainSurf.hold=null; $('#plPanel').classList.remove('open'); rpShow(false); vid.pause(); savePos(true); C=null; }
+function stopCoder(){ if(!C) return; hideQuick(); Nag.hide(); if(C.live){ C=null; clearInterval(liveTick); keepAwake(false); return; } stopDrawing(); mainSurf.hold=null; $('#plPanel').classList.remove('open'); rpShow(false); vid.pause(); savePos(true); C=null; }
 function askVideo(m, t){
   $('#app').innerHTML = `<div class="topnav"><button id="back">‹ Terug</button></div><h1>Kies de video</h1>
     <p>Kies de video van <b>${esc(m.name)}</b> uit Bestanden${m.dataOnly?'. Neem de mp4 van dezelfde camerahoek als in MyVA.':`:<br><span class="muted">${esc(m.videoName)} · ${fmt(m.duration)}</span>`}</p>
@@ -2617,12 +2651,14 @@ function surfaceInput(s){
     return p.length?{cx:p[0].x-r.left, cy:p[0].y-r.top, d:0}:null; };
   const start=()=>{ const g=info(); g0=g?{...g, z:{...s.zoom()}, n:ptrs.size}:null; };
   const drawing=()=>DR.on&&DR.surf===s;
-  box.addEventListener('pointerdown',e=>{ if(!s.tl()) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{ box.setPointerCapture(e.pointerId); }catch(x){}
+  box.addEventListener('pointerdown',e=>{ const dot=s.dot&&s.dot.on&&!DR.on; if(!s.tl()&&!dot) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{ box.setPointerCapture(e.pointerId); }catch(x){}
     if(drawing()){ e.preventDefault(); if(e.pointerType==='pen') DR.pen=true;
       if(e.pointerType==='pen'||(ptrs.size===1&&!(e.pointerType==='touch'&&DR.pen))) return drawStart(s,e); // met de Pencil tekent je vinger niet mee
       if(DR.drag&&!DR.drag.pen) drawAbort(); return start(); }
+    if(dot){ e.preventDefault(); if(ptrs.size===1) return s.dot.add(e,true); s.dot.up(); return s.tl()?start():undefined; } // een vinger wijst aan, twee vingers zoomen
     const now=Date.now(); if(ptrs.size===1&&now-lastTap<300){ Object.assign(s.zoom(),{s:1,x:0,y:0}); applyZoom(s); } lastTap=now; start(); });
   box.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(s.dot&&s.dot.on&&!DR.on&&(ptrs.size===1||!s.tl())){ if(s.dot.down) s.dot.add(e); return; }
     if(DR.drag&&drawing()){ if(DR.drag.id===e.pointerId) drawMove(s,e); return; }
     const g=info(); if(!g0||!g||ptrs.size!==g0.n) return start(); const z=s.zoom();
     if(g0.n>=2){ const k=clamp(g0.z.s*g.d/g0.d,1,6); z.x=g.cx-(g0.cx-g0.z.x)/g0.z.s*k; z.y=g.cy-(g0.cy-g0.z.y)/g0.z.s*k; z.s=k; }
@@ -2630,8 +2666,20 @@ function surfaceInput(s){
     else if(!drawing()){ const dx=g.cx-g0.cx; if(!scrub&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(g.cy-g0.cy)){ scrub={t:s.video.currentTime,x:g.cx,play:!s.video.paused||!!s.hold}; s.hold=null; s.video.pause(); }
       if(scrub){ const [a,b]=s.range(); seekTo(s,clamp(scrub.t+(g.cx-scrub.x)/box.clientWidth*s.span,a,b)); } return; }
     else return; clampZoom(s); applyZoom(s); });
-  ['pointerup','pointercancel'].forEach(ev=>box.addEventListener(ev,e=>{ if(!ptrs.has(e.pointerId)) return; const r=box.getBoundingClientRect(), tap=ev==='pointerup'&&ptrs.size===1&&g0&&g0.n===1&&Math.hypot(e.clientX-r.left-g0.cx,e.clientY-r.top-g0.cy)<12; ptrs.delete(e.pointerId); if(tap&&!drawing()&&waiting(s)) goOn(s);
+  ['pointerup','pointercancel'].forEach(ev=>box.addEventListener(ev,e=>{ if(!ptrs.has(e.pointerId)) return; const r=box.getBoundingClientRect(), tap=ev==='pointerup'&&ptrs.size===1&&g0&&g0.n===1&&Math.hypot(e.clientX-r.left-g0.cx,e.clientY-r.top-g0.cy)<12; ptrs.delete(e.pointerId); if(s.dot) s.dot.up(); if(tap&&!drawing()&&!(s.dot&&s.dot.on)&&waiting(s)) goOn(s);
     if(DR.drag&&drawing()&&DR.drag.id===e.pointerId) drawEnd(s,e); if(scrub){ if(scrub.play) s.video.play().catch(()=>{}); scrub=null; } start(); })); }
+// de aanwijzer bij presenteren: een lichtpunt met een spoor dat vanzelf vervaagt. Wordt nergens bewaard.
+const DOTMS=1100;
+function paintDot(g,R,d){ const now=Date.now(), l=d.pts.filter(p=>now-p[2]<DOTMS); if(!l.length) return; const X=p=>R.x+p[0]*R.w, Y=p=>R.y+p[1]*R.h, w=Math.max(4,R.w*.0055), fade=p=>1-(now-p[2])/DOTMS; g.save(); g.lineCap=g.lineJoin='round';
+  for(let i=1;i<l.length;i++){ if(l[i][3]) continue; const a=fade(l[i]); g.globalAlpha=a; g.strokeStyle='#FF3B30'; g.lineWidth=w*(.35+.65*a); g.beginPath(); g.moveTo(X(l[i-1]),Y(l[i-1])); g.lineTo(X(l[i]),Y(l[i])); g.stroke(); }
+  const p=l[l.length-1], x=X(p), y=Y(p); g.globalAlpha=d.down?1:fade(p); const q=g.createRadialGradient(x,y,0,x,y,w*4.5); q.addColorStop(0,'rgba(255,59,48,.85)'); q.addColorStop(1,'rgba(255,59,48,0)'); g.fillStyle=q; g.beginPath(); g.arc(x,y,w*4.5,0,7); g.fill(); g.fillStyle='#fff'; g.beginPath(); g.arc(x,y,w*.95,0,7); g.fill(); g.restore(); }
+function makeDot(s,cv,film,post){ let shown=false; const g=cv.getContext('2d'), rect=()=>{ const f=film(); if(!f) return videoRect(s); const W=s.box.clientWidth, H=s.box.clientHeight, r=animAsp(f), w=Math.min(W,H*r); return {x:(W-w)/2,y:(H-w/r)/2,w,h:w/r}; };
+  return s.dot={on:false, down:false, pts:[],
+    add(e,first){ const b=s.box.getBoundingClientRect(), R=rect(); this.down=true; this.pts.push([+((e.clientX-b.left-R.x)/R.w).toFixed(4),+((e.clientY-b.top-R.y)/R.h).toFixed(4),Date.now(),first?1:0]); },
+    up(){ this.down=false; const p=this.pts[this.pts.length-1]; if(p) p[2]=Math.max(p[2],Date.now()-DOTMS*.3); },
+    clear(){ this.down=false; this.pts=[]; },
+    tick(){ const now=Date.now(); if(this.down&&this.pts.length) this.pts[this.pts.length-1][2]=now; this.pts=this.pts.filter(p=>now-p[2]<DOTMS); const live=this.pts.length>0; if(!live&&!shown) return; shown=live;
+      const q=window.devicePixelRatio||1, W=s.box.clientWidth, H=s.box.clientHeight; if(cv.width!==Math.round(W*q)||cv.height!==Math.round(H*q)){ cv.width=Math.round(W*q); cv.height=Math.round(H*q); } g.setTransform(q,0,0,q,0,0); g.clearRect(0,0,W,H); if(live) paintDot(g,rect(),this); if(post) post({k:'dot',pts:this.pts,down:this.down}); } }; }
 // spoelen: steeds het nieuwste doel, nooit twee sprongen tegelijk
 function seekTo(s,t){ s.want=t; pumpSeek(s); }
 function pumpSeek(s){ if(s.want!=null&&!s.video.seeking){ const t=s.want; s.want=null; s.video.currentTime=t; } }
@@ -3723,6 +3771,15 @@ function updateSel(){
 $('#selEdit').onclick=()=>{ if(C&&C.selected) openMomentPanel(C.selected); };
 
 
+/* ---------- seintje als een knop waarschijnlijk vergeten is ---------- */
+// Loopt een highlight veel langer dan anders, dan vraagt de app of hij nog loopt. Hij stopt nooit vanzelf.
+function longRun(t,b){ const k=normName(b.name), l=Object.values(S.tls).flatMap(x=>{ const ids=new Set(rowsOf(x).filter(q=>normName(q.name)===k).map(q=>q.id)); return ids.size?x.moments.filter(y=>ids.has(y.b)).map(y=>y.e-y.s):[]; }).sort((a,c)=>a-c); return l.length<4?180:Math.max(60,3*l[l.length>>1],1.3*l[Math.floor(l.length*.9)]); }
+const Nag={el:null,id:'',next:{},hide(){ if(this.el) this.el.remove(); this.el=null; this.id=''; },
+  look(now,runs){ const t=C&&C.t, open=t?t.open:{}; if(this.el&&open[this.id]===undefined) this.hide(); if(!t||S.settings.nag===false) return this.hide(); for(const k in this.next) if(open[k.split('|')[1]]!==this.next[k].o) delete this.next[k];
+    if(this.el) return void($('span',this.el).textContent=mmss(now-open[this.id])); if(!runs||document.querySelector('.modalbg')||DR.on||!quick.classList.contains('hidden')) return;
+    for(const id in open){ const b=rowsOf(t).find(x=>x.id===id), k=t.id+'|'+id; if(!b) continue; const q=this.next[k]=this.next[k]||{o:open[id],at:longRun(t,b)}; if(now-open[id]<q.at) continue;
+      const e=this.el=document.createElement('div'); this.id=id; e.id='nag'; e.innerHTML=`<i style="background:${b.color}"></i><b>${esc(b.name)}</b> loopt al <span>${mmss(now-open[id])}</span><button data-n="ok">Loopt nog</button><button data-n="stop" class="primary">Stop nu</button>`; document.body.appendChild(e);
+      e.querySelector('[data-n="ok"]').onclick=()=>{ q.at=(C.live?liveNow(C.m):vid.currentTime)-open[id]+Math.max(60,longRun(t,b)); this.hide(); }; e.querySelector('[data-n="stop"]').onclick=()=>{ this.hide(); if(C&&C.t===t&&t.open[id]!==undefined) codeTap(id); }; return; } } };
 /* hoofdlus */
 let raf=0;
 function loop(){
@@ -3730,7 +3787,7 @@ function loop(){
   const step=()=>{ if(!C||C.live) return;
     const T=vid.currentTime||0; $('#timecode').textContent=fmt(T)+' / '+fmt(vid.duration||C.m.duration);
     pad.querySelectorAll('.code').forEach(el=>{ const o=C.t.open[el.dataset.b]; $('.run',el).textContent = o!==undefined ? fmt(Math.abs(T-o)) : ''; });
-    if(!(C.paintT>performance.now())){ C.paintT=performance.now()+250; paintAlts(pad); }
+    if(!(C.paintT>performance.now())){ C.paintT=performance.now()+250; paintAlts(pad); Nag.look(T,!vid.paused); }
     pad.querySelectorAll('.shclk').forEach(el=>{ const x=sheetClock(C.m,C.t,T); if(el.textContent!==x) el.textContent=x; });
     pad.classList.toggle('idle',coder.classList.contains('float')&&!vid.paused&&Date.now()-C.idleT>3000);
     if(C.clipEnd!=null && T>=C.clipEnd){ vid.pause(); C.clipEnd=null; }
@@ -3756,7 +3813,7 @@ function openMomentPanel(mo){
   const pls=playlistsOf(C.m.id);
   const inPl=pl=>allClips(pl).some(c=>c.m===mo.uuid);
   mp.innerHTML=`<div class="row"><h3><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)}</h3>
-      <span class="muted small" id="mpLen"></span><span class="spacer"></span>
+      <span class="muted small" id="mpLen"></span>${mo.b==='__start'?'':starBtns(mo)}<span class="spacer"></span>
       <button class="small" id="mpPlay">▶︎ Speel clip</button><button class="small ghost" id="mpClose">Klaar</button></div>
     <div class="mp-grid"><div>
       <div class="edge"><span class="lab">Begin</span><button data-e="s" data-d="-1">−1</button><button data-e="s" data-d="-0.2">−0,2</button><span class="val" id="mpS"></span><button data-e="s" data-d="0.2">+0,2</button><button data-e="s" data-d="1">+1</button></div>
@@ -3785,6 +3842,7 @@ function openMomentPanel(mo){
   $('#mpSetS',mp).onclick=()=>{ mo.s=+clamp(vid.currentTime,0,mo.e-0.2).toFixed(3); commit(); };
   $('#mpSetE',mp).onclick=()=>{ mo.e=+clamp(vid.currentTime,mo.s+0.2,dur).toFixed(3); commit(); };
   $('#mpPlay',mp).onclick=()=>{ vid.currentTime=mo.s; mainSurf.last=mo.s-0.01; C.clipEnd=mo.e; vid.play().catch(()=>{}); };
+  bindStars(mp,mo,()=>{ saveTl(C.t); updateSel(); });
   $('#mpClose',mp).onclick=closeMomentPanel;
   $('#mpC',mp).oninput=e=>{ mo.c=e.target.value; saveTl(C.t); updateSel(); };
   mp.querySelectorAll('[data-l]').forEach(c=>c.onclick=()=>{ const l=c.dataset.l; mo.l=mo.l||[]; mo.l.includes(l)?mo.l.splice(mo.l.indexOf(l),1):mo.l.push(l); c.classList.toggle('on'); saveTl(C.t); updateSel(); });
@@ -3810,7 +3868,7 @@ function openMomentPanel(mo){
 // Filter per tijdlijn (alleen deze sessie): rijen, labels en zoektekst. In de tijdlijn worden andere clips gedimd.
 const FILTERS={};
 const filterOf=t=>FILTERS[t.id]||(FILTERS[t.id]={rows:[],labels:[],q:''});
-const filterActive=t=>{ const f=FILTERS[t.id]; return !!f && (f.rows.length||f.labels.length||f.q.trim()||f.check); };
+const filterActive=t=>{ const f=FILTERS[t.id]; return !!f && (f.rows.length||f.labels.length||f.q.trim()||f.check||f.star); };
 /* ---------- nakijken: clips die waarschijnlijk niet kloppen ---------- */
 const CHECKS=[['kort','Heel kort'],['lang','Heel lang'],['dubbel','Dubbel in één rij'],['event','Zonder event'],['speler','Zonder speler']];
 function checkClips(t,m){ // geeft per soort een Set met uuids; 'gat' is een lijst met stukken waar niets is gecodeerd
@@ -3832,7 +3890,7 @@ async function bulkBack(t){ const b=PICK.back; if(!b) return; PICK.back=null; co
   for(const x of b.pl){ const p=S.pls[x.p]; if(!p) continue; const c=JSON.parse(x.j), q=clipSpots(p).find(y=>y.k===x.k); if(q) q.l[q.i]=c; else if(x.gone){ const f=x.f&&p.items.find(n=>n.id===x.f), l=f?f.children:p.items; l.splice(Math.min(x.i,l.length),0,c); } else continue; ch.add(p); }
   for(const p of ch) await savePl(p); PICK.ids=new Set(b.ids); await saveTl(t); render(); toast('Teruggedraaid'); }
 function moveRow(t,mo,nb){ const ob=rowsOf(t).find(x=>x.id===mo.b), before=clipName(mo,ob); mo.b=nb.id; Object.values(S.pls).forEach(pl=>{ let ch=false; allClips(pl).forEach(c=>{ if(c.m===mo.uuid){ c.color=nb.color.replace('#','').toUpperCase(); ch=true; } }); if(ch) savePl(pl); }); renameClips(mo,before,clipName(mo,nb)); }
-function joinClips(t,l){ const q=l.slice().sort((a,c)=>a.s-c.s), a=q[0], b=rowsOf(t).find(x=>x.id===a.b), before=clipName(a,b); a.e=Math.max(...q.map(x=>x.e)); a.l=[...new Set(q.flatMap(x=>x.l||[]))]; a.c=[...new Set(q.map(x=>(x.c||'').trim()).filter(Boolean))].join(' / '); const gone=new Set(q.slice(1).map(x=>x.uuid)); t.moments=t.moments.filter(x=>!gone.has(x.uuid)); gone.forEach(removeClipsOf); syncClips(a); renameClips(a,before,clipName(a,b)); return a; }
+function joinClips(t,l){ const q=l.slice().sort((a,c)=>a.s-c.s), a=q[0], b=rowsOf(t).find(x=>x.id===a.b), before=clipName(a,b); a.e=Math.max(...q.map(x=>x.e)); a.l=[...new Set(q.flatMap(x=>x.l||[]))]; setStar(a,Math.max(...q.map(x=>x.star||0))); a.c=[...new Set(q.map(x=>(x.c||'').trim()).filter(Boolean))].join(' / '); const gone=new Set(q.slice(1).map(x=>x.uuid)); t.moments=t.moments.filter(x=>!gone.has(x.uuid)); gone.forEach(removeClipsOf); syncClips(a); renameClips(a,before,clipName(a,b)); return a; }
 function splitClip(t,mo,at){ const b=JSON.parse(JSON.stringify(mo)); Object.assign(b,{uuid:uuid(),s:+at.toFixed(3),made:Date.now()}); mo.e=+at.toFixed(3); t.moments.push(b); syncClips(mo); return b; }
 function bulkEvents(t,m,l){ const own=labelsOf(t), people=squadsOf(m).flatMap(q=>q.players.map(playerName)), names=[...new Set([...own,...eventNames(t.sheet),...people])], add=new Set(), del=new Set(), n=e=>add.has(e)?l.length:del.has(e)?0:l.filter(x=>(x.l||[]).includes(e)).length;
   modal(`<h3>Events en spelers</h3><p class="muted small">Tik om een event op alle ${l.length} clips te zetten, tik nog eens om het overal weg te halen. Het getal is op hoeveel van je gekozen clips het staat.</p><div id="beL"></div><div class="actions"><button id="beNew">＋ Nieuw event</button><span class="spacer"></span><button class="ghost" id="beX">Annuleren</button><button class="primary" id="beOk">Opslaan</button></div>`,(w,close)=>{
@@ -3849,9 +3907,12 @@ function matchesFilter(t,mo){
   if(f.rows.length && !f.rows.includes(mo.b)) return false;
   if(f.labels.length && !(mo.l||[]).some(l=>f.labels.includes(l))) return false;
   if(f.check && PICK.found && PICK.found[f.check] && !PICK.found[f.check].has(mo.uuid)) return false;
+  if(f.star&&(mo.star||0)<f.star) return false;
   const q=f.q.trim().toLowerCase(); if(q && !String(mo.c||'').toLowerCase().includes(q)) return false;
   return true;
 }
+async function reviewClips(m,t,list,title){ list=list.filter(x=>x.b!=='__start'); if(!list.length) return toast('Geen clips om na te kijken'); let l=list.filter(x=>!x.ok); if(!l.length){ if(!await ask('Alles is al nagekeken',`Je hebt ${many(list.length,'deze clip','deze clips')} al eens goedgekeurd. Nog een keer langslopen?`,'Nog een keer')) return; l=list; }
+  const src=await videoUrlOf(m); if(!src) return needVideo(m,()=>reviewClips(m,t,list,title)); openClipList(clipsOfMoments(t,l),0,{src,title,review:t,onGo:c=>{ t.jumpTo=c.m; go('code',t.id); }}); }
 function renderClips(){
   const t=S.tls[view.arg]; if(!t) return go('home');
   const m=S.matches.find(x=>x.id===t.matchId); const f=filterOf(t);
@@ -3862,9 +3923,10 @@ function renderClips(){
     <h1>Clips filteren</h1><div class="muted small" style="margin-top:-10px">${esc(tlName(t,m))}</div>
     <h2>Rijen</h2><div class="row" style="gap:6px">${rows.map(b=>`<button class="small flt-chip${f.rows.includes(b.id)?' on':''}" data-fr="${b.id}"><span class="dot" style="background:${b.color};${b.color==='#000000'?'outline:1px solid #ccc':''}"></span>${esc(b.name)} <span class="muted">${cnt(b.id)}</span></button>`).join('')}</div>
     ${labels.length?`<h2>Events</h2><div class="row" style="gap:6px">${labels.map(l=>`<button class="small flt-chip${f.labels.includes(l)?' on':''}" data-fl="${esc(l)}">${esc(l)} <span class="muted">${lcnt(l)}</span></button>`).join('')}</div>`:''}
+    ${f.star||t.moments.some(x=>x.star)?`<h2>Sterren</h2><div class="row" style="gap:6px">${STARS.map(([n,x])=>`<button class="small flt-chip${f.star===n?' on':''}" data-fs="${n}">${x} <span class="muted">${t.moments.filter(y=>(y.star||0)>=n).length}</span></button>`).join('')}</div>`:''}
     ${CHECKS.some(([k])=>found[k].size)||found.gat.length?`<h2>Nakijken</h2><div class="row" style="gap:6px">${CHECKS.filter(([k])=>found[k].size).map(([k,n])=>`<button class="small flt-chip${f.check===k?' on':''}" data-fc="${k}">${n} <span class="muted">${found[k].size}</span></button>`).join('')}${found.gat.length?`<button class="small flt-chip" id="fGaps">Niets gecodeerd <span class="muted">${found.gat.length}</span></button>`:''}</div>`:''}
     <div class="row" style="margin-top:14px"><input type="text" id="fq" placeholder="Zoek in comments" value="${esc(f.q)}" style="flex:1;min-width:200px">
-      <button class="primary" id="fplay">▶︎ Speel deze clips af</button><button id="fclear">Filter wissen</button><button id="f2pl">Maak playlist van deze clips</button><button id="fpick" class="${P.on?'on':''}">${P.on?'Klaar met kiezen':'Clips kiezen'}</button></div>
+      <button class="primary" id="fplay">▶︎ Speel deze clips af</button><button id="fclear">Filter wissen</button><button id="frev">Nakijkronde</button><button id="f2pl">Maak playlist van deze clips</button><button id="fpick" class="${P.on?'on':''}">${P.on?'Klaar met kiezen':'Clips kiezen'}</button></div>
     <div class="muted small" id="fcount" style="margin:10px 0"></div>
     <div class="tiles${P.on?' picking':''}" id="clist"></div>${P.on?'<div id="pickBar"></div>':''}`;
   const list=()=>{
@@ -3877,15 +3939,16 @@ function renderClips(){
   };
   const picking=all=>{ const live=new Set(t.moments.map(x=>x.uuid)); P.ids.forEach(u=>live.has(u)||P.ids.delete(u)); const mine=()=>t.moments.filter(x=>P.ids.has(x.uuid)&&x.b!=='__start'), open=all.filter(x=>x.b!=='__start');
     const bar=()=>{ const l=mine(), n=l.length, full=open.length&&open.every(x=>P.ids.has(x.uuid)), same=n>1&&l.every(x=>x.b===l[0].b), no=n?'':'disabled'; $('#clist').querySelectorAll('[data-mo]').forEach(x=>x.classList.toggle('sel',P.ids.has(x.dataset.mo)));
-      $('#pickBar').innerHTML=`<b>${many(n,'clip','clips')}</b><button class="small" id="pkAll">${full?'Niets kiezen':'Alles kiezen'}</button><span class="spacer"></span><button class="small" id="pkRow" ${no}>Andere rij</button><button class="small" id="pkEv" ${no}>Events en spelers</button><button class="small" id="pkEdge" ${no}>Begin en einde</button><button class="small" id="pkPl" ${no}>Naar playlist</button>${same?'<button class="small" id="pkJoin">Voeg samen</button>':''}<button class="small danger" id="pkDel" ${no}>Verwijder</button>${P.back?'<button class="small" id="pkBack">Ongedaan maken</button>':''}`;
+      $('#pickBar').innerHTML=`<b>${many(n,'clip','clips')}</b><button class="small" id="pkAll">${full?'Niets kiezen':'Alles kiezen'}</button><span class="spacer"></span><button class="small" id="pkRow" ${no}>Andere rij</button><button class="small" id="pkEv" ${no}>Events en spelers</button><button class="small" id="pkStar" ${no}>Sterren</button><button class="small" id="pkEdge" ${no}>Begin en einde</button><button class="small" id="pkPl" ${no}>Naar playlist</button>${same?'<button class="small" id="pkJoin">Voeg samen</button>':''}<button class="small danger" id="pkDel" ${no}>Verwijder</button>${P.back?'<button class="small" id="pkBack">Ongedaan maken</button>':''}`;
       const on=(id,fn)=>{ const e=$(id); if(e) e.onclick=fn; };
-      on('#pkAll',()=>{ open.forEach(x=>full?P.ids.delete(x.uuid):P.ids.add(x.uuid)); bar(); }); on('#pkRow',()=>bulkRow(t,mine())); on('#pkEv',()=>bulkEvents(t,m,mine())); on('#pkEdge',()=>bulkEdges(t,m,mine())); on('#pkBack',()=>bulkBack(t));
+      on('#pkAll',()=>{ open.forEach(x=>full?P.ids.delete(x.uuid):P.ids.add(x.uuid)); bar(); }); on('#pkRow',()=>bulkRow(t,mine())); on('#pkEv',()=>bulkEvents(t,m,mine())); on('#pkEdge',()=>bulkEdges(t,m,mine())); on('#pkBack',()=>bulkBack(t)); on('#pkStar',e=>{ const k=mine().length; starPick(e.currentTarget,n=>bulk(t,q=>q.forEach(x=>setStar(x,n)),n?`${starTxt(n)} op ${many(k,'clip','clips')}`:`Sterren weg bij ${many(k,'clip','clips')}`)); });
       on('#pkJoin',async()=>{ const q=mine().sort((a,c)=>a.s-c.s), secs=q[0]&&Math.max(...q.map(x=>x.e))-q[0].s; if(await ask('Samenvoegen?',`${many(q.length,'clip wordt','clips worden')} één clip van ${inSecs(secs)}, van ${fmt(q[0].s)} tot ${fmt(q[0].s+secs)}. Ook wat ertussen zit, hoort er dan bij.`,'Voeg samen')) bulk(t,x=>{ const a=joinClips(t,x); P.ids=new Set([a.uuid]); },'Samengevoegd'); });
       on('#pkDel',async()=>{ const q=mine(); if(await ask(`${many(q.length,'clip','clips')} verwijderen?`,'Ze verdwijnen ook uit de playlists.','Verwijder',true)) bulk(t,x=>{ const g=new Set(x.map(y=>y.uuid)); t.moments=t.moments.filter(y=>!g.has(y.uuid)); g.forEach(removeClipsOf); },`${many(q.length,'clip','clips')} verwijderd`); });
       on('#pkPl',e=>{ const q=mine().sort((a,c)=>a.s-c.s), put=async pl=>{ q.forEach(mo=>addToPlaylist(pl,'',mo,rowsOf(t).find(x=>x.id===mo.b))); await savePl(pl); toast(`${many(q.length,'clip','clips')} in ${pl.name}`); }; popMenu(e.currentTarget,[...playlistsOf(m.id).map((pl,i)=>['pk-pl'+i,pl.name,()=>put(pl)]),['pk-new','＋ Nieuwe playlist',async()=>{ const n=await prompt2('Naam van de playlist',m.name+' - Playlist'); if(n) put(newPlaylist(m.id,n)); }]]); }); };
     $('#clist').querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{ const u=x.dataset.mo, mo=t.moments.find(y=>y.uuid===u); if(mo.b==='__start') return toast('Een aftrap pas je aan in de tijdlijn'); P.ids.has(u)?P.ids.delete(u):P.ids.add(u); bar(); }); bar(); };
   list(); $('#fpick').onclick=()=>{ P.on=!P.on; if(!P.on){ P.ids.clear(); P.back=null; } render(); };
   document.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{ f.check=f.check===b.dataset.fc?'':b.dataset.fc; render(); });
+  document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{ f.star=f.star===+b.dataset.fs?0:+b.dataset.fs; render(); });
   if($('#fGaps')) $('#fGaps').onclick=()=>modal(`<h3>Hier is niets gecodeerd</h3><p class="muted small">Stukken van een minuut of langer zonder clip. Tik om te kijken of je iets mist.</p><div class="row" style="gap:8px;flex-wrap:wrap">${found.gat.map(([a,b],i)=>`<button class="small" data-gp="${i}">${fmt(a)} tot ${fmt(b)} <span class="muted">${fmt(b-a)}</span></button>`).join('')}</div><div class="actions"><button class="ghost" id="gpX">Sluiten</button></div>`,(w,close)=>{ $('#gpX',w).onclick=close; w.querySelectorAll('[data-gp]').forEach(x=>x.onclick=()=>{ close(); m.lastPos=found.gat[x.dataset.gp][0]; go('code',t.id); }); });
   $('#back').onclick=()=>go('match', m.id);
   $('#toCode').onclick=()=>go('code', t.id);
@@ -3896,8 +3959,9 @@ function renderClips(){
   $('#fplay').onclick=async()=>{ const all=list(); if(!all.length) return toast('Geen clips om af te spelen');
     const src=await videoUrlOf(m); if(!src) return toast('Open eerst de tijdlijn en kies de video');
     openClipList(clipsOfMoments(t, all), 0, {src, title:'Clips', onGo:c=>{ t.jumpTo=c.m; go('code', t.id); }}); };
+  $('#frev').onclick=()=>reviewClips(m,t,list(),'Nakijken');
   $('#f2pl').onclick=async()=>{ const all=list(); if(!all.length) return toast('Geen clips om toe te voegen');
-    const name=[...f.labels, ...f.rows.map(id=>(rowsOf(t).find(x=>x.id===id)||{}).name).filter(Boolean)].join(' + ')||'Alle clips';
+    const name=[f.star?starTxt(f.star):'', ...f.labels, ...f.rows.map(id=>(rowsOf(t).find(x=>x.id===id)||{}).name)].filter(Boolean).join(' + ')||'Alle clips';
     const n=await prompt2('Naam van de playlist', m.name+' - '+name); if(!n) return;
     const pl=newPlaylist(m.id,n); all.forEach(mo=>addToPlaylist(pl,'',mo,rowsOf(t).find(x=>x.id===mo.b))); await savePl(pl);
     toast(all.length+' clips in '+n); go('playlist', pl.id); };
@@ -4146,11 +4210,12 @@ function openClipList(flat, idx, opts){
   const wasPlaying=!vid.paused||!!mainSurf.hold; vid.pause(); mainSurf.hold=null; stopDrawing();
   let i=clamp(idx,0,flat.length-1), loop=false, cont=true, dragging=false, wasDrawing=false;
   modal(`<div class="bar"><b id="cpTitle"></b><span class="muted small" id="cpPos"></span><button class="small" id="cpPl">＋ Playlist</button><button class="small${opts.pl?'':' hidden'}" id="cpAdd">＋ Animatie</button><button class="small hidden" id="cpAngle"></button><button class="small" id="cpShare">Deel filmpje</button><button class="small" id="cpGo">Toon in tijdlijn</button><button class="small present-only" id="cpAir">AirPlay</button><select class="small present-only" id="cpZoom" aria-label="Zoom op het grote scherm"><option value="follow">Zoom: scherm doet mee</option><option value="hold">Zoom: scherm vasthouden</option><option value="full">Zoom: alleen op iPad</option></select><button class="small present-only" id="cpNotes">Notities</button><button class="small primary" id="cpClose">Sluiten</button></div>
-    <div class="stage" id="cpStage"><video id="cpVid" playsinline webkit-playsinline></video><canvas id="cpDraw" class="drawcv"></canvas><canvas id="cpFilm" class="hidden"></canvas></div>
+    <div class="stage" id="cpStage"><video id="cpVid" playsinline webkit-playsinline></video><canvas id="cpDraw" class="drawcv"></canvas><canvas id="cpFilm" class="hidden"></canvas><canvas id="cpDot" class="drawcv"></canvas></div>
     <div class="bar" id="cpMeta"><input type="text" id="cpC" placeholder="Comment bij deze clip"><div id="cpL"></div></div>
+    ${opts.review?`<div class="bar" id="cpRev"><button class="danger" id="rvBad">Weg</button><span class="rvE"><span class="muted small">Begin</span><button class="small" data-rv="s" data-d="-1">−1</button><button class="small" data-rv="s" data-d="1">+1</button></span><span class="rvE"><span class="muted small">Einde</span><button class="small" data-rv="e" data-d="-1">−1</button><button class="small" data-rv="e" data-d="1">+1</button></span><span class="spacer"></span><span class="small muted" id="rvN"></span><button class="primary" id="rvOk">✓ Goed</button></div>`:''}
     <div class="bar"><button id="cpPrev" aria-label="Vorige clip">⏮</button><button id="cpBack" aria-label="1 beeld terug">‹|</button><button id="cpPlay">▶︎</button><button id="cpFwd" aria-label="1 beeld vooruit">|›</button><button id="cpNext" aria-label="Volgende clip">⏭</button>
       <span class="cpbar"><input type="range" id="cpProg" min="0" max="1" step="0.001" value="0"><span id="cpHolds"></span></span><span class="small muted" id="cpTime"></span>
-      <button id="cpDrawBtn">✎ Teken</button><button class="small" id="cpLoop">Herhalen</button><button class="small on" id="cpCont">Doorspelen</button>
+      <button id="cpDrawBtn">✎ Teken</button><button class="present-only" id="cpPoint">Aanwijzer</button><button class="small" id="cpLoop">Herhalen</button><button class="small on" id="cpCont">Doorspelen</button>
       <select id="cpRate" class="small"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
     <div id="cpSide"><div id="cpLink"></div><div><h4>Jouw notitie</h4><div id="cpNote"></div><div id="cpTags" class="small"></div></div><span style="flex:1"></span><div id="cpThen"><h4>Hierna</h4><button id="cpNext2"><div class="pic"></div><b></b></button></div><button id="cpBlack">Groot scherm zwart</button></div>`,
   (m,close)=>{
@@ -4160,16 +4225,18 @@ function openClipList(flat, idx, opts){
     // presenteren: het grote scherm volgt deze speler; notities en de volgende clip staan alleen hier
     const beam=opts.present?makeBeam(surf,v):null, side=()=>{ if(!beam) return; const c=cur(), {mo}=film()?{}:clipMoment(c), n=flat[i+1], q=n&&(n.anim?{}:clipMoment(n)).mo; $('#cpNote',m).textContent=mo&&(mo.c||'').trim()||'Geen notitie bij deze clip'; $('#cpNote',m).classList.toggle('muted',!(mo&&(mo.c||'').trim())); $('#cpTags',m).textContent=mo&&(mo.l||[]).join(', ')||'';
       $('#cpThen',m).classList.toggle('hidden',!n); if(n){ const p=$('#cpNext2 .pic',m); $('#cpNext2 b',m).textContent=q&&(q.c||'').trim()||n.name; p.style.backgroundImage=''; p.classList.add('leeg'); p.innerHTML=''; if(n.anim&&S.anims[n.anim]){ p.innerHTML='<canvas width="560" height="315"></canvas>'; clock=.35; paintAnim(p.firstChild.getContext('2d'),0,0,560,S.anims[n.anim],0,{ratio:16/9}); } else if(opts.picKey) Pics.get(opts.picKey(n)).then(x=>{ if(x&&flat[i+1]===n){ p.style.backgroundImage=`url("${x.src}")`; p.classList.remove('leeg'); } }); } };
-    const link=()=>{ const e=$('#cpLink',m); if(!e) return; e.classList.toggle('ok',Beam.on||Beam.air); e.textContent=Beam.air?'AirPlay staat aan: het scherm toont alleen de video. Tekeningen, inzoomen en zwart zie je alleen hier.':Beam.on?'Groot scherm verbonden':window.__ana?'Nog geen groot scherm. Met tekeningen: open het bedieningspaneel, tik op Synchrone weergave en kies je scherm. Alleen de video: tik bovenin op AirPlay.':'Het tweede venster gaat open.'; $('#cpBlack',m).disabled=Beam.air; };
+    const link=()=>{ const e=$('#cpLink',m); if(!e) return; e.classList.toggle('ok',Beam.on||Beam.air); e.textContent=Beam.air?'AirPlay staat aan: het scherm toont alleen de video. Tekeningen, aanwijzer, inzoomen en zwart zie je alleen hier.':Beam.on?'Groot scherm verbonden':window.__ana?'Nog geen groot scherm. Met tekeningen: open het bedieningspaneel, tik op Synchrone weergave en kies je scherm. Alleen de video: tik bovenin op AirPlay.':'Het tweede venster gaat open.'; $('#cpBlack',m).disabled=Beam.air; };
     if(beam){ const again=Beam.change; Beam.change=()=>{ again(); link(); }; let black=false; $('#cpBlack',m).onclick=e=>{ black=!black; beam.black(black); e.currentTarget.classList.toggle('on',black); e.currentTarget.textContent=black?'Beeld weer tonen':'Groot scherm zwart'; }; $('#cpNext2',m).onclick=()=>$('#cpNext',m).click(); link(); Beam.open(); keepAwake(true);
       const z=$('#cpZoom',m); z.value=S.settings.bigZoom||'follow'; beam.zoom(z.value); z.onchange=()=>{ S.settings.bigZoom=z.value; saveSettings(); beam.zoom(z.value); };
       const nb=$('#cpNotes',m), nu=()=>{ m.classList.toggle('nonotes',!!S.settings.presNoNotes); nb.classList.toggle('on',!S.settings.presNoNotes); }; nu(); nb.onclick=()=>{ S.settings.presNoNotes=!S.settings.presNoNotes; saveSettings(); nu(); };
       const air=$('#cpAir',m); if(!window.airplay) air.remove(); else air.onclick=()=>{ const q=air.getBoundingClientRect(); if(Beam.air) return popMenu(air,[['ap-pick','Ander scherm kiezen of stoppen',()=>airplay(true,q)]]); popMenu(air,[['ap-on','Alleen de video via AirPlay',()=>airplay(true,q)],['ap-sync','Met tekeningen: Synchrone weergave',()=>{ airplay(false); link(); toast('Open het bedieningspaneel, tik op Synchrone weergave en kies je scherm'); }]]); }; }
+    const dot=beam?makeDot(surf,$('#cpDot',m),film,x=>{ if(Beam.on) Beam.post(x); }):null, pointing=x=>{ if(!dot) return; dot.on=x; if(!x) dot.up(); $('#cpPoint',m).classList.toggle('on',x); }; $('#cpPoint',m).onclick=()=>{ pointing(!dot.on); if(dot.on) toast('Wijs aan met je vinger of Pencil. Zoomen gaat met twee vingers'); };
     const measure=()=>{ const c=cur(); holds=holdsIn(dt(),c.start,c.end,cam); total=Math.max(0.1,clipLen({...c,a:cam},dt())); $('#cpHolds',m).innerHTML=holds.map(d=>`<i style="left:${toShown(c,holds,d.t)/total*100}%;width:${holdOf(d)/total*100}%"></i>`).join(''); };
     const title=()=>{ $('#cpTitle',m).textContent=(opts.title?opts.title+' · ':'')+cur().name; $('#cpPos',m).textContent=(i+1)+' / '+flat.length; };
     const events=()=>{ const {t,mo}=now; if(!mo){ $('#cpMeta',m).classList.add('hidden'); return; } $('#cpMeta',m).classList.remove('hidden');
-      $('#cpL',m).innerHTML=labelsOf(t).map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')+'<button class="chip small" id="cpAddL">＋ Event</button>';
+      $('#cpL',m).innerHTML=starBtns(mo)+labelsOf(t).map(l=>`<button class="chip small${(mo.l||[]).includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')+'<button class="chip small" id="cpAddL">＋ Event</button>';
       m.querySelectorAll('#cpL [data-l]').forEach(b=>b.onclick=()=>{ const l=b.dataset.l; mo.l=mo.l||[]; mo.l.includes(l)?mo.l.splice(mo.l.indexOf(l),1):mo.l.push(l); b.classList.toggle('on'); changed(); });
+      bindStars($('#cpL',m),mo,changed);
       $('#cpAddL',m).onclick=async()=>{ v.pause(); const n=await prompt2('Nieuw event',''); if(!n) return; if(!t.sheet.labels) t.sheet.labels=[]; if(!labelsOf(t).includes(n)) t.sheet.labels.push(n);
         mo.l=mo.l||[]; if(!mo.l.includes(n)) mo.l.push(n); changed(); if(now.mo===mo) events(); }; };
     const changed=()=>{ saveTl(now.t); if(C) updateSel(); };
@@ -4177,32 +4244,39 @@ function openClipList(flat, idx, opts){
       flat.forEach(c=>{ if(c.m===mo.uuid&&c.name===before&&!c.uuid) c.name=after; }); renameClips(mo,before,after); changed(); title(); if(C) renderPlPanel(); };
     $('#cpC',m).onfocus=()=>{ surf.hold=null; v.pause(); }; $('#cpC',m).onchange=saveC;
     const angles=()=>{ const c=cur(), l=c.angles||[]; if(cams.length){ $('#cpAngle',m).classList.toggle('hidden',!!film()); $('#cpAngle',m).textContent=camName(home,cam)+' ▾'; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()); return; } $('#cpAngle',m).classList.toggle('hidden',l.length<2||!!film()); if(l.length>1) $('#cpAngle',m).textContent='Hoek '+(ang+1)+' van '+l.length; $('#cpDrawBtn',m).classList.toggle('hidden',!!film()||ang>0); };
-    const load=play=>{ const c=cur(), f=film(); if(cams.length&&!f){ const own=x=>camUrl[x]!==null&&cams.some(q=>q.id===x)?x:'', a=own(stick??c.a??''); if(camUrl[a]===undefined){ v.pause(); videoUrlOf(home,a).catch(()=>null).then(u=>{ camUrl[a]=u||null; if(m.isConnected&&cur()===c) load(play); }); return; } cam=a; setSrc(camUrl[a]); } side(); ang=0; saveC(); surf.hold=null; surf.want=null; $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo'].forEach(q=>$(q,m).classList.toggle('hidden',!!f||own)); angles();
-      if(f){ v.pause(); now={}; holds=[]; total=animLen(f); ap={t:0,play,at:performance.now()}; $('#cpHolds',m).innerHTML=''; title(); events(); return; } if(solo){ const u=opts.srcOf(c); if(!u) toast('Het filmpje van deze clip ontbreekt'); setSrc(u||''); } now=clipMoment(c); $('#cpC',m).value=now.mo?now.mo.c||'':''; title(); events(); measure(); if(now.t) preload(now.t); Object.assign(surf.zoom(),{s:1,x:0,y:0}); applyZoom(surf); surf.dirty=true;
+    const load=play=>{ if(dot) dot.clear(); const c=cur(), f=film(); if(cams.length&&!f){ const own=x=>camUrl[x]!==null&&cams.some(q=>q.id===x)?x:'', a=own(stick??c.a??''); if(camUrl[a]===undefined){ v.pause(); videoUrlOf(home,a).catch(()=>null).then(u=>{ camUrl[a]=u||null; if(m.isConnected&&cur()===c) load(play); }); return; } cam=a; setSrc(camUrl[a]); } side(); ang=0; saveC(); surf.hold=null; surf.want=null; $('#cpFilm',m).classList.toggle('hidden',!f); ['#cpPl','#cpGo'].forEach(q=>$(q,m).classList.toggle('hidden',!!f||own)); angles();
+      if(f){ v.pause(); now={}; holds=[]; total=animLen(f); ap={t:0,play,at:performance.now()}; $('#cpHolds',m).innerHTML=''; title(); events(); return; } if(solo){ const u=opts.srcOf(c); if(!u) toast('Het filmpje van deze clip ontbreekt'); setSrc(u||''); } now=clipMoment(c); $('#cpC',m).value=now.mo?now.mo.c||'':''; title(); if(rv) rv.show(); events(); measure(); if(now.t) preload(now.t); Object.assign(surf.zoom(),{s:1,x:0,y:0}); applyZoom(surf); surf.dirty=true;
       const go=()=>{ if(cur()!==c||ang) return; v.currentTime=c.start; surf.last=c.start-0.01; if(play) v.play().catch(()=>{}); };
       if(v.readyState>=1) go(); else v.addEventListener('loadedmetadata',go,{once:true}); };
     const filmTick=f=>{ const n=performance.now(), cv=$('#cpFilm',m), q=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(ap.play&&!dragging) ap.t+=(n-ap.at)/1000*parseFloat($('#cpRate',m).value); ap.at=n;
       if(ap.t>=total){ ap.t=total; if(ap.play){ if(loop) ap.t=0; else if(cont&&i<flat.length-1){ i++; load(true); return; } else ap.play=false; } } if(!dragging) $('#cpProg',m).value=ap.t/total; $('#cpTime',m).textContent=fmt(ap.t)+' / '+fmt(total); $('#cpPlay',m).textContent=ap.play?'❚❚':'▶︎';
       if(cv.width!==Math.round(W*q)||cv.height!==Math.round(H*q)){ cv.width=Math.round(W*q); cv.height=Math.round(H*q); } const g=cv.getContext('2d'); g.setTransform(q,0,0,q,0,0); g.clearRect(0,0,W,H); const r=animAsp(f), w=Math.min(W,H*r); clock=.35; paintAnim(g,(W-w)/2,(H-w/r)/2,w,f,ap.t); };
-    const tick=()=>{ if(!m.isConnected) return; if(beam) beam.tick(cams.length?{...cur(),a:cam}:cur(),film(),ap,dt(),v.playbackRate); { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, end=solo?Math.min(c.end,(v.duration||1e9)-.06):c.end, x=Math.min(total,toShown(c,holds,t,surf.hold));
+    const tick=()=>{ if(!m.isConnected) return; if(beam){ beam.tick(cams.length?{...cur(),a:cam}:cur(),film(),ap,dt(),v.playbackRate); dot.tick(); } { const f=film(); if(f){ filmTick(f); return requestAnimationFrame(tick); } } const c=cur(), held=stopTick(surf,c.start-0.05,c.end), t=v.currentTime, end=solo?Math.min(c.end,(v.duration||1e9)-.06):c.end, x=Math.min(total,toShown(c,holds,t,surf.hold));
       if(DR.surf!==surf&&wasDrawing) measure(); wasDrawing=DR.surf===surf;
       if(!dragging) $('#cpProg',m).value=x/total; $('#cpTime',m).textContent=fmt(x)+' / '+fmt(total);
       $('#cpPlay',m).textContent=held||!v.paused?'❚❚':'▶︎';
       if(!v.paused && !v.seeking && t>=end){ if(loop){ v.currentTime=c.start; surf.last=c.start-0.01; } else if(cont && i<flat.length-1){ i++; load(true); } else { v.pause(); v.currentTime=end; } }
       drawTick(surf); requestAnimationFrame(tick); };
     const pause=()=>{ surf.hold=null; ap.play=false; v.pause(); };
+    // nakijkronde: per clip goed, aanpassen of weg. Weg gaat pas echt weg als je sluit, dus je kunt tot dan terug.
+    const rv=opts.review?{ok:new Set(),gone:new Set(),
+      show(){ const u=cur().m, n=this.ok.size+this.gone.size; $('#rvN',m).textContent=`${n} van ${flat.length} nagekeken`; $('#rvOk',m).classList.toggle('on',this.ok.has(u)); $('#rvBad',m).classList.toggle('on',this.gone.has(u)); $('#rvBad',m).textContent=this.gone.has(u)?'Gaat weg':'Weg'; },
+      next(){ this.show(); if(this.ok.size+this.gone.size>=flat.length) return $('#cpClose',m).click(); for(let k=1;k<=flat.length;k++){ const j=(i+k)%flat.length, u=flat[j].m; if(!this.ok.has(u)&&!this.gone.has(u)){ saveC(); i=j; return load(true); } } },
+      async end(){ const t=opts.review, gone=t.moments.filter(x=>this.gone.has(x.uuid)); if(gone.length&&await ask(`${many(gone.length,'clip','clips')} verwijderen?`,'Ze verdwijnen ook uit de playlists.','Verwijder',true)){ const g=new Set(gone.map(x=>x.uuid)); t.moments=t.moments.filter(x=>!g.has(x.uuid)); g.forEach(removeClipsOf); await saveTl(t); toast(`${many(this.ok.size,'clip','clips')} goed, ${gone.length} weg`); } else if(this.ok.size) toast(`${many(this.ok.size,'clip','clips')} goed`); if(view.name==='clips'||view.name==='match') render(); }}:null;
+    if(rv){ cont=false; $('#cpCont',m).classList.add('hidden'); $('#rvOk',m).onclick=()=>{ const {mo}=now; if(!mo) return; rv.gone.delete(mo.uuid); rv.ok.add(mo.uuid); mo.ok=1; changed(); rv.next(); }; $('#rvBad',m).onclick=()=>{ const {mo}=now; if(!mo) return; if(rv.gone.delete(mo.uuid)) return rv.show(); rv.ok.delete(mo.uuid); if(mo.ok){ delete mo.ok; changed(); } rv.gone.add(mo.uuid); rv.next(); };
+      m.querySelectorAll('[data-rv]').forEach(x=>x.onclick=()=>{ const {t,mo}=now, c=cur(), k=x.dataset.rv, to=+clamp(mo[k]+ +x.dataset.d,0,v.duration||1e9).toFixed(3); if((k==='s'?mo.e-to:to-mo.s)<.5) return toast('Dan wordt de clip te kort'); const b=rowsOf(t).find(y=>y.id===mo.b), before=clipName(mo,b); mo[k]=to; c.start=mo.s; c.end=mo.e; syncClips(mo); renameClips(mo,before,c.name=clipName(mo,b)); changed(); title(); measure(); surf.hold=null; const at=k==='s'?mo.s:Math.max(mo.s,mo.e-2); v.currentTime=at; surf.last=at-.01; v.play().catch(()=>{}); }); }
     $('#cpPlay',m).onclick=()=>{ const c=cur(); if(film()){ ap.play=!ap.play; if(ap.t>=total) ap.t=0; return; } if(waiting(surf)) return goOn(surf); if(surf.hold||!v.paused) return pause(); if(v.currentTime>=c.end-0.05||v.currentTime<c.start-0.05){ v.currentTime=c.start; } v.play().catch(()=>{}); };
     $('#cpPrev',m).onclick=()=>{ if(i>0) i--; load(true); };
     $('#cpNext',m).onclick=()=>{ if(i<flat.length-1){ saveC(); i++; load(true); } };
     const step=n=>{ pause(); if(film()){ ap.t=clamp(ap.t+n*FRAME,0,total); return; } v.currentTime=clamp((Math.floor(v.currentTime/FRAME+1e-3)+n+0.5)*FRAME,0,v.duration||1e9); };
     $('#cpBack',m).onclick=()=>step(-1); $('#cpFwd',m).onclick=()=>step(1);
     const pr=$('#cpProg',m); pr.oninput=()=>{ if(!dragging){ dragging=true; pause(); } if(film()){ ap.t=pr.value*total; return; } seekTo(surf,fromShown(cur(),holds,pr.value*total)); }; pr.onchange=()=>{ dragging=false; };
-    $('#cpDrawBtn',m).onclick=()=>startDrawing(surf);
+    $('#cpDrawBtn',m).onclick=()=>{ pointing(false); startDrawing(surf); };
     $('#cpLoop',m).onclick=e=>{ loop=!loop; e.currentTarget.classList.toggle('on',loop); };
     $('#cpCont',m).onclick=e=>{ cont=!cont; e.currentTarget.classList.toggle('on',cont); };
     $('#cpRate',m).onchange=e=>{ v.playbackRate=parseFloat(e.target.value); };
     const done=()=>{ if(beam){ if(window.airplay) airplay(false); Beam.air=false; beam.stop(); keepAwake(false); } surfaces.delete(surf); saveC(); stopDrawing(); coder.appendChild(drawBar); pause(); v.removeAttribute('src'); v.load(); document.body.classList.remove('playing'); close(); window.removeEventListener('keydown',kh,true); mainSurf.dirty=true; setTimeout(()=>{ if(['match','playlist','clips','all'].includes(view.name)&&!document.querySelector('.modalbg')) render(); }); };
-    $('#cpClose',m).onclick=()=>{ done(); if(wasPlaying&&C) vid.play().catch(()=>{}); };
+    $('#cpClose',m).onclick=()=>{ done(); if(rv) rv.end(); if(wasPlaying&&C) vid.play().catch(()=>{}); };
     $('#cpPl',m).onclick=()=>{ const c=cur(); pause(); const {t,mo}=now;
       if(!mo) return toast('Dit moment staat niet meer in een tijdlijn');
       addToPlaylistPopup(mo, rowsOf(t).find(x=>x.id===mo.b)||{name:'Clip',color:'#888888'}, t.matchId); };
@@ -4216,7 +4290,7 @@ function openClipList(flat, idx, opts){
       const mo=C&&C.t.moments.find(x=>x.uuid===c.m); if(mo){ openDrawer(); openMomentPanel(mo); } };
     const kh=e=>{ if(document.querySelectorAll('.modalbg').length>1 || (e.target.matches&&e.target.matches('input[type=text],textarea,select'))) return;
       if(DR.on){ if(e.key==='Escape'){ e.preventDefault(); stopDrawing(true); } return; }
-      if(e.key==='Escape'){ e.preventDefault(); done(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
+      if(e.key==='Escape'){ e.preventDefault(); $('#cpClose',m).click(); } else if(e.key===' '){ e.preventDefault(); $('#cpPlay',m).click(); }
       else if(e.key==='ArrowRight'){ e.preventDefault(); $('#cpNext',m).click(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#cpPrev',m).click(); } };
     window.addEventListener('keydown',kh,true);
     load(!opts.draw&&!beam); requestAnimationFrame(tick);
@@ -4251,10 +4325,11 @@ function makeBeam(surf,v){ let sent='', clip='', last=null, look=0, sig='', blac
 
 // waar het beeld op het grote scherm staat; ScreenShow.swift rekent het voor de video op dezelfde manier uit
 function bigRect(vw,vh,W,H,[z,cx,cy]){ const k=Math.min(W/vw,H/vh)*z, w=vw*k, h=vh*k, put=(size,room,c)=>size<=room?(room-size)/2:clamp(room/2-c*size,room-size,0); return {x:put(w,W,cx),y:put(h,H,cy),w,h,flat:false,u:0}; }
-function startBig(){ document.body.className='big'; document.body.innerHTML='<video id="bigVid" muted playsinline></video><canvas id="bigCv"></canvas>'; const cv=$('#bigCv'), g=cv.getContext('2d'), web=!!window.opener, v=$('#bigVid'); let c=null, s=null, seen=0; const cut={}; if(!web) v.remove(); document.documentElement.style.background=web?'#000':'transparent';
-  window.bigOn=m=>{ if(m.k==='mask'){ imageOf(m.mask); cut[m.id]=m.mask; return true; } if(m.k==='clip'){ c=m; c.draws.forEach(d=>{ if(d.mask) imageOf(d.mask); d.strokes.forEach(x=>[x.img,x.gap,x.sil].forEach(u=>u&&imageOf(u))); }); if(web&&!m.film&&m.src&&v.src!==m.src) v.src=m.src; } else s=m; return !!c&&(m.k==='clip'||m.key===c.key); }; // onwaar = de clip hierbij is nooit aangekomen
+function startBig(){ document.body.className='big'; document.body.innerHTML='<video id="bigVid" muted playsinline></video><canvas id="bigCv"></canvas>'; const cv=$('#bigCv'), g=cv.getContext('2d'), web=!!window.opener, v=$('#bigVid'); let c=null, s=null, dot=null, seen=0; const cut={}; if(!web) v.remove(); document.documentElement.style.background=web?'#000':'transparent';
+  window.bigOn=m=>{ if(m.k==='dot'){ dot=m.pts.length?m:null; return true; } if(m.k==='mask'){ imageOf(m.mask); cut[m.id]=m.mask; return true; } if(m.k==='clip'){ c=m; c.draws.forEach(d=>{ if(d.mask) imageOf(d.mask); d.strokes.forEach(x=>[x.img,x.gap,x.sil].forEach(u=>u&&imageOf(u))); }); if(web&&!m.film&&m.src&&v.src!==m.src) v.src=m.src; } else s=m; return !!c&&(m.k==='clip'||m.key===c.key); }; // onwaar = de clip hierbij is nooit aangekomen
   const loop=()=>{ requestAnimationFrame(loop); draw(); }, draw=()=>{ seen=Date.now(); const q=Math.min(2,window.devicePixelRatio||1), W=innerWidth, H=innerHeight, now=Date.now(); if(cv.width!==Math.round(W*q)||cv.height!==Math.round(H*q)){ cv.width=Math.round(W*q); cv.height=Math.round(H*q); }
-    if(!c||!s) return; const T=s.T+(s.rate?(now-s.at)/1000*s.rate:0); if(web&&!c.film&&v.readyState){ if(s.rate){ v.playbackRate=s.rate; if(v.paused) v.play().catch(()=>{}); } else if(!v.paused) v.pause(); if(!v.seeking&&Math.abs(v.currentTime-T)>(s.rate?.15:.01)) v.currentTime=T; }
+    if(!c||!s) return; paintAll(q,W,H,now); if(dot&&!s.black){ g.setTransform(q,0,0,q,0,0); let R; if(c.film){ const r=animAsp(c.film), w=Math.min(W,H*r); R={x:(W-w)/2,y:(H-w/r)/2,w,h:w/r}; } else R=bigRect(c.vw,c.vh,W,H,s.zoom); paintDot(g,R,dot); } };
+  const paintAll=(q,W,H,now)=>{ const T=s.T+(s.rate?(now-s.at)/1000*s.rate:0); if(web&&!c.film&&v.readyState){ if(s.rate){ v.playbackRate=s.rate; if(v.paused) v.play().catch(()=>{}); } else if(!v.paused) v.pause(); if(!v.seeking&&Math.abs(v.currentTime-T)>(s.rate?.15:.01)) v.currentTime=T; }
     const d=s.pen||(s.show&&c.draws.find(x=>x.id===s.show))||null, follow=d||c.film?[]:followersAt({drawings:c.draws},T);
     g.setTransform(q,0,0,q,0,0); g.globalAlpha=1; g.clearRect(0,0,W,H); if(s.black){ g.fillStyle='#000'; g.fillRect(0,0,W,H); return; }
     if(c.film){ g.fillStyle='#000'; g.fillRect(0,0,W,H); const r=animAsp(c.film), w=Math.min(W,H*r); clock=.35; paintAnim(g,(W-w)/2,(H-w/r)/2,w,c.film,clamp(T,0,animLen(c.film))); return; }
