@@ -101,7 +101,9 @@
   function on(m) {
     if (m.type === 'import') return importing && importing(m.part);
     if (m.type === 'screen') return Beam.linked(m.on);
-    if (m.type === 'airplay') {               // alleen de speler van de clip telt
+    if (m.type === 'airplay') {               // de speler bij het coderen of die van de clip
+      const own = byEl.get(document.getElementById('vid'));
+      if (own && own.id === m.id) { if (codeAir !== m.on) coderAir(m.on); return; }
       const s = byEl.get(document.getElementById('cpVid'));
       if (!s || s.id !== m.id || Beam.air === m.on) return;
       Beam.air = m.on; if (Beam.change) Beam.change(); return;
@@ -189,6 +191,7 @@
     // van een camerahoek op hun plek; van de hoek waar je mee begint gaat de video meteen open.
     window.projectIO = {
       pick: async say => { importing = say; try { return asProject(await call({ cmd: 'pickProject' })); } finally { importing = null; } },
+      save: async (project, say) => { importing = say; try { return await call({ cmd: 'saveProject', project }); } finally { importing = null; } },
       bind: async (key, token, parts, now) => { const d = await call({ cmd: 'bindParts', key, project: token, parts, now: !!now }); return d && d.token ? fileFor(d) : d; }
     };
     // een bijlage openen in de voorvertoning van de iPad

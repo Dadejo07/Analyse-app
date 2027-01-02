@@ -168,6 +168,14 @@ final class VideoLibrary {
         return try await resolve(key)
     }
 
+    /// Waar een video nu staat, voor het maken van een MyVA-project. Van een hoek uit stukken is `file` het stuk dat nodig is.
+    func source(_ key: String, file: String) async throws -> URL {
+        guard let video = try await resolve(key) else { throw Failure.noAccess }
+        guard let angle = angles[key] else { return video.url }
+        guard angle.parts.contains(where: { $0.file == file }) else { throw Failure.noAccess }
+        return video.url.deletingLastPathComponent().appendingPathComponent(file)
+    }
+
     private func prepare(_ angle: Angle, for key: String) async throws -> Video {
         if let known = ready[key] { return known }
         var stale = false

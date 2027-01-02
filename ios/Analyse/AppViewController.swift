@@ -13,7 +13,8 @@ final class AppViewController: UIViewController {
     private let stage = UIView()      // het videobeeld, onder de webapp
     private var film: FilmMaker?      // het filmpje dat nu gemaakt wordt
     private var pickReply: ((Any?, String?) -> Void)?
-    private enum Picking { case video, playlist, backup, files, project }
+    private enum Picking { case video, playlist, backup, files, project, place }
+    private var outgoing: [String: Any]?   // de wedstrijd die als MyVA-project wordt opgeslagen
     private var picking = Picking.video
     fileprivate var previewURL: URL?  // de bijlage die nu open staat
     private let backups = BackupFolder()
@@ -213,6 +214,31 @@ final class AppViewController: UIViewController {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [own, .package, .folder], asCopy: false)
         picker.delegate = self
         present(picker, animated: true)
+    }
+
+    /// Kies een map; daar komt een nieuw MyVA-project in te staan.
+    private func saveProject(_ project: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+        pickReply?(nil, nil)
+        pickReply = reply
+        picking = .place
+        outgoing = project
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    private func writeProject(to url: URL, _ reply: @escaping (Any?, String?) -> Void) {
+        guard let project = outgoing else { return reply(nil, nil) }
+        outgoing = nil
+        Task {
+            UIApplication.shared.isIdleTimerDisabled = true   // het scherm blijft aan tot de video's zijn gekopieerd
+            defer { UIApplication.shared.isIdleTimerDisabled = false }
+            do {
+                reply(try await ProjectWriter.write(project, to: url, library: library) { [weak self] part in
+                    Task { @MainActor in self?.emit(["type": "import", "part": part]) }
+                }, nil)
+            } catch { reply(nil, error.localizedDescription) }
+        }
     }
 
     private func readProject(_ url: URL) async throws -> [String: Any] {
@@ -446,6 +472,8 @@ extension AppViewController: WKScriptMessageHandlerWithReply {
             pickVideo(reply)
         case "pickPlaylist":
             pickPlaylist(reply)
+        case "saveProject":
+            saveProject(body["project"] as? [String: Any] ?? [:], reply)
         case "pickProject":
             pickProject(reply)
         case "bindParts":
@@ -587,6 +615,7 @@ extension AppViewController: UIDocumentPickerDelegate {
             }
             return
         }
+        if picking == .place { return writeProject(to: url, reply) }
         if picking == .backup {
             do { reply(try backups.choose(url), nil) } catch { reply(nil, error.localizedDescription) }
             return

@@ -60,8 +60,11 @@ function fakeNative() {
   const wait = ms => page.waitForTimeout(ms), ev = (f, a) => page.evaluate(f, a);
   const ok = t => console.log('✓', t);
 
-  await page.click('#newMatch'); await page.waitForSelector('#coder:not(.hidden)'); await wait(300);
+  await page.click('#newMatch'); assert.deepEqual(await page.locator('[data-nw]').evaluateAll(l => l.map(b => b.dataset.nw)), ['v', 'p', '']); await page.click('[data-nw="v"]'); await page.waitForSelector('#coder:not(.hidden)'); await wait(300);
   assert.equal(await ev(() => __app.vid.duration), 300);
+  // AirPlay bij het coderen: native.js meldt aan en uit
+  assert(await page.isVisible('#airBtn')); await page.click('#airBtn'); await page.click('#ap-on'); assert.equal(await ev(() => __log.filter(m => m.cmd === 'airplay').pop().on), true);
+  const air = on => ev(on => __ana.on({ type: 'airplay', id: __log.filter(m => m.cmd === 'layout' && m.video).pop().video.id, on }), on); await air(true); assert(await ev(() => codeAir && document.querySelector('#airBtn').classList.contains('primary'))); await air(false); assert(!await ev(() => codeAir)); ok('AirPlay-knop bij het coderen');
   assert.equal(await ev(() => __app.S.matches[0].stored), true);
   ok('video gekozen, geopend en plek onthouden');
 
