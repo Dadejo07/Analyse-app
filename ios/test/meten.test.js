@@ -23,7 +23,10 @@ const root = path.join(__dirname, '..', '..'), [video, truth, shots] = process.a
   // buitenspel: evenwijdig aan de doellijn
   await tool('line'); await page.click('[data-lk="off"]'); await tap(men[2]); q = await sel(); const same = a => ev(a => a.map(n => onField().to(n)[0]), a); let xs = await same([...q.pts, q.at]); assert(Math.abs(xs[0] - xs[1]) < .3 && Math.abs(xs[0] - xs[2]) < .3, xs.join()); const [hx, hy] = q.at; await drag([hx, hy], [hx + .06, hy]); q = await sel(); xs = await same([...q.pts, q.at]); assert(q.at[0] > hx + .05 && Math.abs(xs[0] - xs[1]) < .3); await shot('buitenspel'); ok('buitenspellijn loopt evenwijdig aan de doellijn en is te verslepen');
   assert(await page.isVisible('#dCal')); await page.click('#dCal'); await page.click('#calX'); assert(await page.isVisible('#drawBar'));
-  await page.click('#dDel'); await ev(() => { DR.cur.strokes = []; });
+  // een bolletje van het veld verslepen: de volgende tik mag dat niet terugzetten
+  { const fm = await ev(() => JSON.stringify(DR.cur.fm)); await page.click('#dCal'); await wait(100); await shot('veld-bolletje'); assert.equal(await ev(() => { const q = calBar.getBoundingClientRect(), R = videoRect(DR.surf), b = DR.surf.box.getBoundingClientRect(); return DR.cal.dst.filter(p => { const x = b.left + R.x + p[0] * R.w, y = b.top + R.y + p[1] * R.h; return x > q.left && x < q.right && y > q.top && y < q.bottom; }).length; }), 0, 'bolletje onder de balk'); const g = await ev(() => [...DR.cal.dst].sort((a, b) => Math.hypot(a[0] - .5, a[1] - .5) - Math.hypot(b[0] - .5, b[1] - .5))[0].slice()); await drag(g, [g[0] + .02, g[1] + .02]); assert.equal(await ev(() => !!DR.drag), false); await page.click('#calOk'); const na = await ev(() => JSON.stringify(DR.cur.fm)); assert.notEqual(na, fm);
+    await tool('line'); await tap([.5, .6]); assert.equal(await ev(() => JSON.stringify(DR.cur.fm)), na); await ev(x => { DR.cur.fm = JSON.parse(x); }, fm); ok('veld opnieuw gelegd blijft staan na de volgende tik'); }
+  await ev(() => { DR.cur.strokes = []; DR.sel = null; });
 
   // ruimte tussen spelers
   const free = men.map((_, i) => i).filter(i => men[i][0] > .1 && men[i][0] < .9 && men[i][1] > .25 && men[i][1] < .75 && men.every((p, j) => j === i || Math.hypot((p[0] - men[i][0]) * 1.8, p[1] - men[i][1]) > .09)).slice(0, 4);

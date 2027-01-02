@@ -223,6 +223,7 @@ button.plus{border-radius:14px;width:74px;height:74px;font-size:26px;color:var(-
 #drawBar #dHold::after{content:'Pauze';display:block;font-size:10.5px;font-weight:500;color:#c9cdd5}
 #drawBar #dHold{min-width:40px;text-align:center;line-height:1.25;color:#fff;font-variant-numeric:tabular-nums}
 #calBar{position:absolute;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 10px);width:min(640px,calc(100vw - 20px));display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:rgba(24,26,31,.96);border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 44px rgba(0,0,0,.5)}
+#calBar.up{bottom:auto;top:calc(var(--safe-t) + 10px)}
 #field{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:8px;background:#101215;padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px)}
 #field .frow{display:flex;gap:8px;align-items:center;min-height:42px;flex-wrap:wrap}
 #field .fname{font-size:20px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -613,7 +614,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.29.0';
+const APP_VERSION = '4.29.1';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -3410,14 +3411,16 @@ function viewOf(M){ const I=inv3(M), out=[]; [[0,1],[1,1],[1,0],[0,0]].forEach((
 const PRESETS=[['Zestien links',[[16.5,13.84],[16.5,54.16],[0,54.16],[0,13.84]],[52.5,30,15,12,34,.35,0]],['Middencirkel',[[52.5,24.85],[61.65,34],[52.5,43.15],[43.35,34]],[52.5,32,16,52.5,32,.15,0]],['Zestien rechts',[[88.5,13.84],[88.5,54.16],[105,54.16],[105,13.84]],[52.5,30,15,93,34,.35,0]],['Hele veld',[[0,0],[105,0],[105,68],[0,68]],[52.5,45,35,52.5,30,-.15,0]]];
 const calBar=document.createElement('div'); calBar.id='calBar'; calBar.className='hidden';
 calBar.innerHTML=`<div id="calSay"></div><div class="row">${PRESETS.map((p,i)=>`<button class="small" data-pre="${i}">${p[0]}</button>`).join('')}</div><div class="row"><button id="calSnap">Klik vast op de lijnen</button><span class="spacer"></span><button class="ghost" id="calX">Annuleren</button><button class="primary" id="calOk">Zoek spelers</button></div>`;
+// de balk mag geen bolletje bedekken: dan gaat hij naar boven
+function calPlace(){ if(!DR.cal) return; const s=DR.surf, R=videoRect(s), b=s.box.getBoundingClientRect(), n=up=>{ calBar.classList.toggle('up',up); const q=calBar.getBoundingClientRect(); return DR.cal.dst.filter(p=>{ const a=toPx(p,R), x=b.left+a[0], y=b.top+a[1]; return x>q.left-20&&x<q.right+20&&y>q.top-20&&y<q.bottom+20; }).length; }; const low=n(false); if(low&&n(true)>=low) calBar.classList.remove('up'); }
 const calSay=t=>{ $('#calSay',calBar).textContent=t; };
 let calLine=false; // waarvoor het veld gelegd wordt: voor lijnen op het beeld, of voor het 2D-bord
 function askField(){ const d=DR.cur, f=DR.frame; if(!f) return toast('Even wachten, het beeld wordt nog bekeken'); toast('Veld zoeken…'); setTimeout(()=>{ if(DR.cur!==d||DR.cal) return; const li=findLines(f), r=li&&findField(li); openCal(r&&r.fit>.58?r.M:null,true,true); },60); }
-function openCal(M, auto, lines){ calLine=!!lines; $('#calOk',calBar).textContent=calLine?'Klaar':'Zoek spelers'; $('#toast').style.opacity=0; const q=M&&gripsFor(M); DR.cal=q?{...q,M}:null; DR.sel=null; if(!DR.cal) usePreset(1); drawBar.classList.add('hidden'); DR.surf.box.parentNode.appendChild(calBar); calBar.classList.remove('hidden');
+function openCal(M, auto, lines){ calLine=!!lines; $('#calOk',calBar).textContent=calLine?'Klaar':'Zoek spelers'; $('#toast').style.opacity=0; const q=M&&gripsFor(M); DR.cal=q?{...q,M}:null; DR.sel=null; if(!DR.cal) usePreset(1); drawBar.classList.add('hidden'); DR.surf.box.parentNode.appendChild(calBar); calBar.classList.remove('hidden'); calPlace();
   calSay(!M?'Het veld is niet vanzelf gevonden. Kies welk stuk veld je ziet, sleep de vier bolletjes naar die punten en tik op Klik vast.':auto?'Veld gevonden. Liggen de blauwe lijnen op de lijnen van het veld? Zo niet, sleep de bolletjes goed.':'Sleep de bolletjes tot de blauwe lijnen op het veld liggen.'); DR.surf.dirty=true; }
 function closeCal(){ DR.cal=null; calBar.classList.add('hidden'); if(DR.on) drawBar.classList.remove('hidden'); if(DR.surf) DR.surf.dirty=true; }
 function usePreset(i){ const [,src,cam]=PRESETS[i], M=camM(cam,DR.frame.W/DR.frame.H); DR.cal={src,dst:src.map(p=>proj(M,p[0],p[1]).slice(0,2).map(v=>clamp(v,.04,.96)))}; DR.cal.M=quadM(DR.cal.src,DR.cal.dst)||M; }
-calBar.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{ usePreset(+b.dataset.pre); calSay('Sleep de vier bolletjes naar deze punten van het veld en tik op Klik vast.'); DR.surf.dirty=true; });
+calBar.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{ usePreset(+b.dataset.pre); calPlace(); calSay('Sleep de vier bolletjes naar deze punten van het veld en tik op Klik vast.'); DR.surf.dirty=true; });
 $('#calX',calBar).onclick=closeCal;
 $('#calSnap',calBar).onclick=()=>{ const c=DR.cal, li=findLines(DR.frame); if(!li||li.pts.length<60) return toast('Te weinig veldlijnen gevonden in dit beeld'); const mk=p=>quadM(c.src,[0,2,4,6].map(i=>[p[i],p[i+1]])), fn=cap=>p=>{ const M=mk(p); return M?fieldScore(li,M,cap):2; };
   let p=c.dst.flat(), z; for(const [cap,st] of [[26,.02],[12,.01],[5,.004],[3,.001]]) [p,z]=polish(p,p.map(()=>st),fn(cap)); c.dst=[0,2,4,6].map(i=>[p[i],p[i+1]]); c.M=mk(p); calSay(1-fieldScore(li,c.M,5)/2>.6?'Vastgeklikt op de lijnen. Klopt het? Tik dan op '+(calLine?'Klaar':'Zoek spelers')+'.':'Dit past nog niet goed. Sleep de bolletjes dichter bij de lijnen en probeer het nog eens.'); DR.surf.dirty=true; };
@@ -3699,7 +3702,7 @@ function drawMove(s,e){ const d=DR.drag, p=evPos(s,e), n=evNorm(s,p), st=DR.live
       else { const b=textBox(s.g,q,R); q.w=clamp((b.fs*Math.max(.1,Math.abs(turned(c,p,-(q.rot||0))[0]-c[0]))/(b.w/2)/(R.u||R.h)-.018)/.01,0,14); $('#dW').value=q.w; } }
     else q.pts[d.i]=[...n,...(q.pts[d.i]||[]).slice(2)]; if(q.lk) layLine(q); }
   s.dirty=true; }
-function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return; if(d.grp) return remember(d.before); let ask=null;
+function drawEnd(s,e){ const d=DR.drag, st=DR.live, R=videoRect(s), tap=!!d.start&&near(evPos(s,e),d.start,12); DR.drag=null; DR.live=null; if(d.cal!==undefined) return calPlace(); if(d.grp) return remember(d.before); let ask=null;
   if(d.mini){ if(!d.far) return openBoard(); S.settings.boardBox=DR.cur.board.box; return saveSettings(); } if(d.man!==undefined||d.bend!==undefined||d.goal!==undefined) return remember(d.before);
   if(s.field&&DR.sel&&DR.sel.tool==='chain') linkChain(DR.sel,DR.cur.pl,s.field.doc.up,true);
   if(st){
@@ -3990,7 +3993,7 @@ function matchesFilter(t,mo){
   const q=f.q.trim().toLowerCase(); if(q && !String(mo.c||'').toLowerCase().includes(q)) return false;
   return true;
 }
-async function reviewClips(m,t,list,title){ list=list.filter(x=>x.b!=='__start'); if(!list.length) return toast('Geen clips om na te kijken'); let l=list.filter(x=>!x.ok); if(!l.length){ if(!await ask('Alles is al nagekeken',`Je hebt ${many(list.length,'deze clip','deze clips')} al eens goedgekeurd. Nog een keer langslopen?`,'Nog een keer')) return; l=list; }
+async function reviewClips(m,t,list,title){ list=list.filter(x=>x.b!=='__start'); if(!list.length) return toast('Geen clips om na te kijken'); let l=list.filter(x=>!x.ok); if(!l.length){ if(!await ask('Alles is al nagekeken',`Je hebt ${list.length===1?'deze clip':`deze ${list.length} clips`} al eens goedgekeurd. Nog een keer langslopen?`,'Nog een keer')) return; l=list; }
   const src=await videoUrlOf(m); if(!src) return needVideo(m,()=>reviewClips(m,t,list,title)); openClipList(clipsOfMoments(t,l),0,{src,title,review:t,onGo:c=>{ t.jumpTo=c.m; go('code',t.id); }}); }
 function renderClips(){
   const t=S.tls[view.arg]; if(!t) return go('home');
