@@ -614,7 +614,7 @@ body.big{background:transparent;margin:0;overflow:hidden}
 
 <script>
 'use strict';
-const APP_VERSION = '4.29.1';
+const APP_VERSION = '4.29.2';
 
 /* ================= Hulpjes ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -2386,8 +2386,8 @@ function storeInfoHtml(m){
   return (m.storeFailed?'<b>Het bewaren van de video is de vorige keer misgegaan.</b> ':'')+`Video staat niet in de app. <button class="small" id="vKeep">${m.storeFailed?'Opnieuw proberen':'Bewaar in app'}</button>`;
 }
 function bindStoreInfo(m){
-  const d=$('#vDel'); if(d) d.onclick=async()=>{ if(!await ask('Video uit de app verwijderen?','Je codering blijft bewaard. Daarna kies je de video weer uit Bestanden.','Verwijder',true)) return;
-    await dropVideos(m); for(const a of m.angles||[]) if(a.id!==m.angle) delete videoFiles[camKey(m,a.id)]; if(m.proj) delete videoFiles[m.id]; m.stored=false; m.storedSize=0; await saveMatch(m); if(videoFiles[m.id]&&videoFiles[m.id].fromStore){ URL.revokeObjectURL(videoFiles[m.id].url); delete videoFiles[m.id]; } refreshStoreInfo(); };
+  const d=$('#vDel'); if(d) d.onclick=async()=>{ if(!await ask('Video uit de app verwijderen?','Je codering blijft bewaard. Daarna kies je de video weer uit Bestanden.'+(m.copy?' De kopie in de app wordt gewist, het origineel blijft waar het stond.':''),'Verwijder',true)) return;
+    await dropVideos(m); for(const a of m.angles||[]) if(a.id!==m.angle) delete videoFiles[camKey(m,a.id)]; if(m.proj||m.copy) delete videoFiles[m.id]; m.copy=false; m.stored=false; m.storedSize=0; await saveMatch(m); if(videoFiles[m.id]&&videoFiles[m.id].fromStore){ URL.revokeObjectURL(videoFiles[m.id].url); delete videoFiles[m.id]; } refreshStoreInfo(); };
   const k=$('#vKeep'); if(k) k.onclick=async()=>{
     const r=await askProject(m); if(r!==null){ if(r) render(); return; }
     let f=videoFiles[m.id]&&videoFiles[m.id].file;

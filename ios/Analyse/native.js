@@ -138,7 +138,7 @@
 
   /* ---------- video kiezen ---------- */
   function fileFor(d) {
-    const f = { name: d.name, size: d.size, type: 'video/mp4', token: d.token }; files.set(d.token, f); return f;
+    const f = { name: d.name, size: d.size, type: 'video/mp4', token: d.token, copy: !!d.copy }; files.set(d.token, f); return f;
   }
   const click = HTMLElement.prototype.click;
   HTMLInputElement.prototype.click = function () {
@@ -198,12 +198,12 @@
     window.appReady = () => { ready = true; takeIn(); };
     window.storeVideo = async (m, file) => {
       if (m.stored) return;
-      try { await VStore.put(m.id, file); m.stored = true; m.storedSize = file.size; m.storeFailed = false; }
+      try { await VStore.put(m.id, file); m.stored = true; m.storedSize = file.size; m.copy = !!file.copy; m.storeFailed = false; }
       catch (e) { m.storeFailed = true; toast(e.message); }
       m.storing = false; await saveMatch(m); refreshStoreInfo();
     };
     window.storeInfoHtml = m => m.stored
-      ? m.proj ? `De app onthoudt waar het MyVA-project in Bestanden staat (geen kopie). <button class="small danger" id="vDel">Vergeten</button>` : `De app onthoudt waar de video in Bestanden staat (${gb(m.storedSize || 0)}, geen kopie). <button class="small danger" id="vDel">Vergeten</button>`
+      ? m.proj ? `De app onthoudt waar het MyVA-project in Bestanden staat (geen kopie). <button class="small danger" id="vDel">Vergeten</button>` : m.copy ? `Van deze video staat een kopie in de app (${gb(m.storedSize || 0)}). <button class="small danger" id="vDel">Uit app verwijderen</button>` : `De app onthoudt waar de video in Bestanden staat (${gb(m.storedSize || 0)}, geen kopie). <button class="small danger" id="vDel">Vergeten</button>`
       : `De app weet nog niet waar de video staat. <button class="small" id="vKeep">${m.proj ? 'Project' : 'Video'} kiezen</button>`;
     window.grabFrame = async v => {
       const s = byEl.get(v), img = new Image();

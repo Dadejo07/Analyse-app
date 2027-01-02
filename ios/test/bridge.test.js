@@ -144,6 +144,8 @@ function fakeNative() {
   await ev(id => go('match', id), mp.id); assert.match(await page.textContent('#app'), /onthoudt waar het MyVA-project/); await page.click('#mMore'); await page.click('#delM'); await page.click('.modal [data-a="1"]'); await wait(200); assert.deepEqual(await ev(() => __log.filter(m => m.cmd === 'unbind').map(m => m.key).sort()), [mp.id, mp.id + '~A2'].sort()); ok('verwijderen vergeet de plek van elke hoek');
 
   await ev(() => window.previewFile(new File(['abc'], 'plan.pdf'))); assert.deepEqual(await ev(() => window.__prev), ['plan.pdf', 'abc']);
+  // een video die uit Foto's is gesleept staat als kopie in de app, en dat zegt de app ook
+  const kopie = await ev(async () => { const m = { id: 'kp', name: 'Kopie', angles: [] }, f = { name: 'x.mov', size: 5e7, token: 'tk', copy: true }; await storeVideo(m, f); const h = storeInfoHtml(m); S.matches = S.matches.filter(x => x !== m); await DB.del('match:kp'); return [m.stored, m.copy, h]; }); assert.deepEqual(kopie.slice(0, 2), [true, true]); assert.match(kopie[2], /staat een kopie in de app/);
   assert.deepEqual(errors, []); console.log('Alles goed');
   await browser.close(); srv.close();
 })().catch(e => { console.error('MISLUKT', e); process.exit(1); });

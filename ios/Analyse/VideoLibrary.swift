@@ -28,6 +28,8 @@ final class VideoLibrary {
     private var projects: [String: Project] = [:]     // token -> gekozen project (deze sessie)
     private var angles: [String: Angle] = [:]         // wedstrijd of wedstrijd~hoek -> stukken video uit een project
     private var ready: [String: Video] = [:]          // hoeken die deze sessie al klaarstaan
+    private var own: [String: String] = [:]           // wedstrijd -> plek in de map van de app zelf; die blijft kloppen na een update
+    private let ownStore: URL
     private let store: URL
     private let angleStore: URL
 
@@ -36,6 +38,9 @@ final class VideoLibrary {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         store = dir.appendingPathComponent("videos.plist")
         angleStore = dir.appendingPathComponent("hoeken.plist")
+        ownStore = dir.appendingPathComponent("eigen.plist")
+        if let data = try? Data(contentsOf: ownStore),
+           let saved = try? PropertyListDecoder().decode([String: String].self, from: data) { own = saved }
         if let data = try? Data(contentsOf: store),
            let saved = try? PropertyListDecoder().decode([String: Data].self, from: data) { bookmarks = saved }
         if let data = try? Data(contentsOf: angleStore),
@@ -74,31 +79,55 @@ final class VideoLibrary {
 
     func bind(_ key: String, to token: String) throws {
         guard let url = open[token]?.url else { throw Failure.noAccess }
+        let old = own[key]
         bookmarks[key] = try url.bookmarkData(options: .minimalBookmark)
+        own[key] = Self.ownPath(url)
         angles[key] = nil
         ready[key] = nil
         try save()
+        dropCopy(old)
     }
 
     func resolve(_ key: String) async throws -> Video? {
         if let angle = angles[key] { return try await prepare(angle, for: key) }
         guard let data = bookmarks[key] else { return nil }
+        if let path = own[key] {
+            let url = URL.documentsDirectory.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: url.path) { return try await add(url) }
+        }
         var stale = false
         let url = try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
         let video = try await add(url)
-        if stale { try? bind(key, to: video.token) }
+        if stale || Self.ownPath(url) != nil { try? bind(key, to: video.token) }
         return video
     }
 
     func unbind(_ key: String) throws {
+        let old = own[key]
         bookmarks[key] = nil
+        own[key] = nil
         angles[key] = nil
         ready[key] = nil
         try save()
+        dropCopy(old)
+    }
+
+    /// Een video die in de app is gesleept en geen eigen plek had, staat hier als kopie.
+    nonisolated static let copies = "Gesleept"
+
+    static func isCopy(_ url: URL) -> Bool { ownPath(url)?.hasPrefix(copies + "/") == true }
+
+    /// Ruimt zo'n kopie op zodra geen enkele wedstrijd hem nog gebruikt. Andere bestanden blijven altijd staan.
+    private func dropCopy(_ path: String?) {
+        guard let path, path.hasPrefix(Self.copies + "/"), !own.values.contains(path) else { return }
+        let url = URL.documentsDirectory.appendingPathComponent(path)
+        open = open.filter { Self.ownPath($0.value.url) != path }
+        try? FileManager.default.removeItem(at: url)
     }
 
     private func save() throws {
         try PropertyListEncoder().encode(bookmarks).write(to: store, options: .atomic)
+        try PropertyListEncoder().encode(own).write(to: ownStore, options: .atomic)
         try PropertyListEncoder().encode(angles).write(to: angleStore, options: .atomic)
     }
 
@@ -129,9 +158,12 @@ final class VideoLibrary {
             try? root.setResourceValues(values)
         }
         angles[key] = Angle(bookmark: try project.root.bookmarkData(options: .minimalBookmark), own: own, inside: project.inside, parts: parts)
+        let old = self.own[key]
         bookmarks[key] = nil
+        self.own[key] = nil
         ready[key] = nil
         try save()
+        dropCopy(old)
         guard now else { return nil }
         return try await resolve(key)
     }

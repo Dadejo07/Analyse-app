@@ -63,9 +63,15 @@ final class AppViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         webView.becomeFirstResponder()   // toetsenbord en pedaal
-        // WebKit zou een gesleept bestand zelf openen in plaats van het aan de app te geven
+        ownDrops()
+    }
+
+    /// WebKit zou een gesleept bestand zelf openen in plaats van het aan de app te geven. Zonder drop-interactie vraagt iPadOS
+    /// de webweergave nog steeds via pasteConfiguration, en dan sluit de app af; dus die moet ook weg. Plakken in een tekstvak gaat daar buitenom.
+    fileprivate func ownDrops() {
         for part in [webView as UIView] + webView.scrollView.subviews {
             part.interactions.filter { $0 is UIDropInteraction }.forEach { part.removeInteraction($0) }
+            part.pasteConfiguration = nil
         }
     }
 
@@ -376,7 +382,7 @@ final class AppViewController: UIViewController {
     }
 
     private static func describe(_ video: VideoLibrary.Video) -> [String: Any] {
-        ["token": video.token, "name": video.name, "size": video.size]
+        ["token": video.token, "name": video.name, "size": video.size, "copy": VideoLibrary.isCopy(video.url)]
     }
 }
 
@@ -529,7 +535,8 @@ extension AppViewController: UIDropInteractionDelegate {
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
-        session.localDragSession == nil && session.items.contains { Self.fileType($0) != nil }
+        ownDrops()
+        return session.localDragSession == nil && session.items.contains { Self.fileType($0) != nil }
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
@@ -554,7 +561,7 @@ extension AppViewController: UIDropInteractionDelegate {
     nonisolated private static func keep(_ url: URL) -> URL? {
         let files = FileManager.default
         let video = UTType(filenameExtension: url.pathExtension)?.conforms(to: .audiovisualContent) == true
-        let root = video ? files.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Gesleept")
+        let root = video ? files.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(VideoLibrary.copies)
                          : files.temporaryDirectory.appendingPathComponent("gesleept-tijdelijk").appendingPathComponent(UUID().uuidString)
         do {
             try files.createDirectory(at: root, withIntermediateDirectories: true)
@@ -597,6 +604,9 @@ extension AppViewController: UIDocumentPickerDelegate {
 }
 
 extension AppViewController: WKNavigationDelegate {
+    // na (opnieuw) laden kan WebKit het slepen weer aanzetten
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ownDrops() }
+
     // iPadOS kan de webweergave stoppen bij geheugengebrek: spelers opruimen en opnieuw laden
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         players.values.forEach { $0.close() }
